@@ -113,7 +113,7 @@ test('public page is usable on mobile and reveals only public fields', async ({ 
   await page.screenshot({ path: 'docs/screenshots/public-mobile.png', fullPage: true });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
-test('real email OTP application, independent reviewers, and lead evidence', async ({
+test('real email OTP application, independent reviews, and gated staff discussion', async ({
   browser,
 }) => {
   const applicantContext = await browser.newContext();
@@ -226,6 +226,15 @@ test('real email OTP application, independent reviewers, and lead evidence', asy
   await expect(first.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
   const secondContext = await browser.newContext();
   const second = await secondContext.newPage();
+  const preGateComment = 'PRE_GATE_DISCUSSION_FIXTURE';
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+  try {
+    await sql`insert into public.discussion_posts
+      (application_id,organization_id,author_id,author_name,request_id,body)
+      values(${app},${ORG},${id('owner')},'Test fixture',${randomUUID()},${preGateComment})`;
+  } finally {
+    await sql.end();
+  }
   const responses: string[] = [];
   second.on('response', async (r) => {
     if (r.url().includes('127.0.0.1:3000') && r.headers()['content-type']?.match(/text|json/)) {
@@ -244,25 +253,74 @@ test('real email OTP application, independent reviewers, and lead evidence', asy
   ).toBeVisible();
   expect(await second.content()).not.toContain('FIRST_REVIEW_PRIVATE_EVIDENCE');
   expect(responses.join('')).not.toContain('FIRST_REVIEW_PRIVATE_EVIDENCE');
+  expect(await second.content()).not.toContain(preGateComment);
+  expect(responses.join('')).not.toContain(preGateComment);
   await second.setViewportSize({ width: 390, height: 844 });
   await expect(second.getByRole('heading', { name: applicantName })).toBeVisible();
   expect(
     await second.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true);
+  const discussionTab = second.getByRole('button', { name: 'Discussion', exact: true });
+  await discussionTab.press('Enter');
+  await expect(second.getByText(/Discussion and peer reviews unlock/)).toBeVisible();
+  await expect(second.getByRole('textbox', { name: 'Add a comment' })).toHaveCount(0);
   await second.getByRole('button', { name: 'My review', exact: true }).click();
   expect((await new AxeBuilder({ page: second }).analyze()).violations).toEqual([]);
   await fillReview(second, 'SECOND_REVIEW_EVIDENCE');
   await second.evaluate(() => window.scrollTo(0, 0));
   await second.screenshot({ path: 'docs/screenshots/review-mobile.png' });
+  const fixtureDb = postgres(process.env.DATABASE_URL!, { max: 1 });
+  try {
+    await fixtureDb`delete from public.discussion_posts where application_id=${app} and body=${preGateComment}`;
+  } finally {
+    await fixtureDb.end();
+  }
   await second.getByRole('button', { name: 'Submit review', exact: true }).click();
   await expect(second.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
-  await second.getByRole('button', { name: 'Discussion', exact: true }).click();
-  await expect(
-    second
-      .locator('.mobile-discussion')
-      .getByText(/FIRST_REVIEW_PRIVATE_EVIDENCE/)
-      .first(),
-  ).toBeVisible();
+  await discussionTab.press('Enter');
+  await expect(second.getByText(/FIRST_REVIEW_PRIVATE_EVIDENCE/).first()).toBeVisible();
+  const thread = second.getByRole('region', { name: 'Staff discussion' });
+  await expect(thread.getByText('No comments yet.')).toBeVisible();
+  const field = thread.getByRole('textbox', { name: 'Add a comment' });
+  const post = thread.getByRole('button', { name: 'Post comment' });
+  const comment = '<b>PRIVATE_DISCUSSION_BROWSER</b> Follow up about the prototype.';
+  await field.fill(comment);
+  await field.press('Tab');
+  await expect(post).toBeFocused();
+
+  // The action commits, but the browser loses the response to the first attempt.
+  let releaseResponse!: () => void;
+  const waitForPending = new Promise<void>((resolve) => {
+    releaseResponse = resolve;
+  });
+  await second.route('**/review/**', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await route.fetch();
+    await waitForPending;
+    await route.abort();
+  });
+  await post.press('Enter');
+  try {
+    await expect(thread.getByRole('status')).toHaveText('Posting comment…');
+    await expect(post).toBeDisabled();
+  } finally {
+    releaseResponse();
+  }
+  await expect(thread.getByRole('alert')).toHaveText(/Posting could not be confirmed/);
+  await expect(field).toHaveValue(comment);
+  await second.unroute('**/review/**');
+  await post.press('Enter');
+  await expect(thread.getByRole('status')).toHaveText('Comment posted.');
+  await expect(field).toHaveValue('');
+  const posted = thread.getByRole('listitem').filter({ hasText: comment });
+  await expect(posted).toHaveCount(1);
+  await expect(posted.getByText(comment, { exact: true })).toBeVisible();
+  await expect(posted.getByText(reviewerNames[1], { exact: true })).toBeVisible();
+  await expect(posted.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/);
+  expect(
+    await second.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  expect((await new AxeBuilder({ page: second }).analyze()).violations).toEqual([]);
   const leadContext = await browser.newContext();
   const lead = await leadContext.newPage();
   await signIn(lead, 'lead@example.test', '/workspace');
@@ -273,13 +331,32 @@ test('real email OTP application, independent reviewers, and lead evidence', asy
   await expect(lead).toHaveURL(/q=River/);
   await lead.getByRole('link', { name: applicantName }).click();
   await expect(lead.getByText(/FIRST_REVIEW_PRIVATE_EVIDENCE/).first()).toBeVisible();
-  await lead.locator('.desktop-discussion').scrollIntoViewIfNeeded();
+  await lead.locator('.discussion-column').scrollIntoViewIfNeeded();
+  await expect(lead.getByText(comment, { exact: true })).toHaveCount(1);
   await lead.screenshot({ path: 'docs/screenshots/unlocked-evidence.png' });
-  await applicant.reload();
+  const receipt = await applicant.reload();
   expect(await applicant.content()).not.toContain('FIRST_REVIEW_PRIVATE_EVIDENCE');
+  expect(await receipt?.text()).not.toContain('PRIVATE_DISCUSSION_BROWSER');
+  expect(await applicant.content()).not.toContain('PRIVATE_DISCUSSION_BROWSER');
   expect(await applicant.content()).not.toContain('deliberation');
-  await applicant.goto(`/review/${app}`);
+  const denied = await applicant.goto(`/review/${app}`);
   await expect(applicant.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
+  expect(await denied?.text()).not.toContain('PRIVATE_DISCUSSION_BROWSER');
+
+  const revokeDb = postgres(process.env.DATABASE_URL!, { max: 1 });
+  try {
+    await revokeDb`update public.review_assignments set state='revoked'
+      where application_id=${app} and reviewer_id=${id('reviewer:2')}`;
+  } finally {
+    await revokeDb.end();
+  }
+  await field.fill('This open tab has lost access.');
+  await post.click();
+  await expect(thread.getByRole('alert')).toHaveText('Discussion unavailable');
+  await expect(field).toHaveValue('This open tab has lost access.');
+  const revoked = await second.reload();
+  await expect(second.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
+  expect(await revoked?.text()).not.toContain('PRIVATE_DISCUSSION_BROWSER');
   await Promise.all([
     applicantContext.close(),
     firstContext.close(),
@@ -379,7 +456,7 @@ test('recusal and revocation free slots for independent replacement reviews', as
     await lead.getByRole('dialog').getByRole('button', { name: 'Confirm revocation' }).click();
     await expect(management.getByRole('alert')).toContainText('the review was already submitted');
     await lead.getByRole('button', { name: 'Reload application' }).click();
-    const evidence = lead.locator('.desktop-discussion');
+    const evidence = lead.locator('.discussion-column');
     await expect(evidence.getByText(/FIRST_REPLACEMENT_EVIDENCE/).first()).toBeVisible();
     await expect(evidence.getByText(/SECOND_REPLACEMENT_EVIDENCE/).first()).toBeVisible();
     await expect(management).toHaveCount(0);

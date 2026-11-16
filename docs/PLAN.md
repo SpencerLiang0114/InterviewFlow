@@ -94,3 +94,9 @@ Integration coverage includes uneven workloads, shortages, authorization, invali
 Migration 008 lets an active assignee recuse and lets an active lead or owner revoke an unfinished screening assignment. The operation checks live membership under the organization lock, then checks the assignment and application under the application lock. Each successful closure records the actor, assignment, reviewer, and cycle. The application detail shows open slots and uses the same preview and commit as the queue for replacements. Prior assignees remain excluded, and completed reviews and frozen contributor IDs are preserved.
 
 The direct API checks transition authorization, review visibility, audit records, and races with final submission, membership removal, and withdrawal. The OTP browser workflow covers confirmation, loss of task access, selection of eligible replacements, and the conflict shown when a lead tries to revoke a task after the last reviewer submits.
+
+### Staff discussion
+
+Migration 009 adds an append-only thread alongside frozen review evidence. The read policy and posting function use the persisted gate and live staff access. Posting serializes with assignment changes and withdrawal under the application lock, and with membership changes under the organization lock. A caller-supplied request UUID is scoped to one author and application. Retrying the same comment returns the existing post ID. PostgreSQL records the author's display name and the timestamp on insert.
+
+Direct API tests cover pre-gate and unauthorized payload exclusion, concurrent retries, validation, revoked access, and blocked direct writes. The OTP browser workflow tests mobile keyboard posting, plain-text rendering, a lost response followed by a deduplicated retry, and denial from an open tab after revocation.

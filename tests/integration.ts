@@ -19,7 +19,7 @@ import {
   questions,
   subteams,
 } from '../scripts/fixtures';
-import type { Json } from '../src/lib/database.types';
+import type { Database, Json } from '../src/lib/database.types';
 localOnly();
 const sql = postgres(process.env.DATABASE_URL!, { max: 6 });
 let passed = 0;
@@ -34,7 +34,7 @@ function ok<T>(r: { data: T; error: unknown }): NonNullable<T> {
   return r.data!;
 }
 try {
-  const anon = createClient(url, key, { auth: { persistSession: false } });
+  const anon = createClient<Database>(url, key, { auth: { persistSession: false } });
   const [applicant, r1, r2, lead, foreign, unassigned] = await Promise.all([
     login(`integration-${randomUUID()}@example.test`),
     login('reviewer1@example.test'),
@@ -163,6 +163,13 @@ try {
   const a1 = randomUUID(),
     a2 = randomUUID();
   await sql`insert into public.review_assignments(id,organization_id,application_id,reviewer_id) values(${a1},${ORG},${app},${id('reviewer:1')}),(${a2},${ORG},${app},${id('reviewer:2')})`;
+  const commentArgs = {
+    p_application_id: app,
+    p_request_id: randomUUID(),
+    p_body: '<b>PRIVATE_DISCUSSION_COMMENT</b>',
+  };
+  const readComments = (client: typeof anon) =>
+    client.from('discussion_posts').select('*').eq('application_id', app).order('id');
   await test('tenant, assignment and applicant ownership restrictions hold for known IDs', async () => {
     assert.equal(ok(await foreign.client.from('applications').select('*').eq('id', app)).length, 0);
     assert.equal(
@@ -267,6 +274,22 @@ try {
       (await r1.client.from('reviews').update({ content: {} }).eq('assignment_id', a1)).error,
     );
   });
+  await test('discussion API hides existing rows and denies posts before the gate', async () => {
+    const [fixture] = await sql`insert into public.discussion_posts
+      (application_id,organization_id,author_id,author_name,request_id,body)
+      values(${app},${ORG},${lead.user.id},'Test fixture',${randomUUID()},'Pre-gate fixture')
+      returning id`;
+    try {
+      for (const caller of [lead, r1, r2]) {
+        assert.deepEqual(ok(await readComments(caller.client)), []);
+        const denied = await caller.client.rpc('post_discussion', commentArgs);
+        assert.equal(denied.data, null);
+        assert.match(denied.error!.message, /Discussion unavailable/);
+      }
+    } finally {
+      await sql`delete from public.discussion_posts where id=${fixture.id}`;
+    }
+  });
   await test('completed revoked work counts and live revocation removes future access', async () => {
     await sql`update public.memberships set active=false where organization_id=${ORG} and user_id=${id('reviewer:1')}`;
     assert.equal(ok(await r1.client.from('applications').select('*').eq('id', app)).length, 0);
@@ -312,6 +335,94 @@ try {
     await sql`update public.memberships set active=true where organization_id=${ORG} and user_id=${id('reviewer:1')}`;
     // Membership renewal does not revive revoked assignments.
     assert.equal(ok(await r1.client.from('applications').select('*').eq('id', app)).length, 0);
+  });
+  await test('open discussion is append-only, idempotent and subject to live access', async () => {
+    const results = await Promise.all([
+      r2.client.rpc('post_discussion', commentArgs),
+      r2.client.rpc('post_discussion', commentArgs),
+    ]);
+    const first = ok(results[0]);
+    assert.equal(ok(results[1]), first);
+    const author = ok(
+      await lead.client
+        .from('memberships')
+        .select('display_name')
+        .eq('organization_id', ORG)
+        .eq('user_id', r2.user.id)
+        .single(),
+    );
+    const [saved] = ok(await readComments(lead.client));
+    assert.equal(saved.id, first);
+    assert.equal(saved.author_id, r2.user.id);
+    assert.equal(saved.author_name, author.display_name);
+    assert.equal(saved.body, commentArgs.p_body);
+    const gate = ok(
+      await lead.client
+        .from('application_workflow')
+        .select('discussion_unlocked_at')
+        .eq('application_id', app)
+        .single(),
+    );
+    assert.ok(Date.parse(saved.created_at) >= Date.parse(gate.discussion_unlocked_at!));
+    assert.equal(ok(await readComments(r2.client)).length, 1);
+    for (const body of [' \t\n', '🚀'.repeat(2001), 'Different text with the same request ID']) {
+      assert.match(
+        (await r2.client.rpc('post_discussion', { ...commentArgs, p_body: body })).error!.message,
+        /Invalid comment/,
+      );
+    }
+    const second = ok(
+      await lead.client.rpc('post_discussion', {
+        ...commentArgs,
+        p_body: '🚀'.repeat(2000),
+      }),
+    );
+    // Another author can use the same request ID independently.
+    assert.notEqual(second, first);
+    assert.ok((await anon.rpc('post_discussion', commentArgs)).error);
+    const anonymousRead = await readComments(anon);
+    assert.ok(anonymousRead.error || !anonymousRead.data?.length);
+    for (const caller of [applicant, unassigned, r1, foreign]) {
+      assert.deepEqual(ok(await readComments(caller.client)), []);
+      const denied = await caller.client.rpc('post_discussion', commentArgs);
+      assert.equal(denied.data, null);
+      assert.match(denied.error!.message, /Discussion unavailable/);
+    }
+    assert.ok(
+      (
+        await lead.client.from('discussion_posts').insert({
+          application_id: app,
+          organization_id: ORG,
+          author_id: lead.user.id,
+          author_name: 'Spoofed author',
+          request_id: randomUUID(),
+          body: 'Direct insert',
+        })
+      ).error,
+    );
+    assert.ok(
+      (await r2.client.from('discussion_posts').update({ body: 'Edited' }).eq('id', first)).error,
+    );
+    assert.ok((await lead.client.from('discussion_posts').delete().eq('id', first)).error);
+
+    await sql`update public.review_assignments set state='revoked' where id=${a2}`;
+    assert.deepEqual(ok(await readComments(r2.client)), []);
+    for (const requestId of [commentArgs.p_request_id, randomUUID()]) {
+      const denied = await r2.client.rpc('post_discussion', {
+        ...commentArgs,
+        p_request_id: requestId,
+      });
+      assert.equal(denied.data, null);
+      assert.match(denied.error!.message, /Discussion unavailable/);
+    }
+    assert.deepEqual(
+      ok(await readComments(lead.client)).map((p) => p.id),
+      [first, second],
+    );
+    assert.equal(
+      ok(await lead.client.from('reviews').select('id').eq('application_id', app)).length,
+      2,
+    );
   });
   await test('concurrent final reviews serialize into one frozen completion record', async () => {
     const u = await login(`race-${randomUUID()}@example.test`);
@@ -443,7 +554,7 @@ try {
   await testStaffQueue(sql, lead.client, r1.client, foreign.client, applicant.client);
   await testScreeningAssignments(sql, lead, r1, r2, foreign, unassigned, applicant);
   console.log(
-    `Verified ${passed} M1 scenarios, 5 cycle management groups, 3 staff management groups, 3 invitation groups, staff queue pagination, and screening assignment preview and commit against real local OTP sessions and PostgreSQL.`,
+    `Verified ${passed} core workflow and discussion scenarios, 5 cycle management groups, 3 staff management groups, 3 invitation groups, staff queue pagination, and screening assignment preview and commit against real local OTP sessions and PostgreSQL.`,
   );
 } finally {
   await sql.end();

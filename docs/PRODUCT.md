@@ -12,6 +12,8 @@ The workspace now includes cycle configuration for owners and leads, and a staff
 
 Owners can invite staff to any role, and leads can invite reviewers. The staff directory shows each invitation’s status and lets authorized staff revoke pending invitations. The invitee verifies the intended email and accepts a single-use link within seven days to join the team.
 
-Assignment management, invitations, discussion posting, interviews, decisions, email delivery, and résumés belong to subsequent milestones.
+After screening unlocks discussion, active owners, leads, and assigned reviewers can post plain-text comments of up to 2,000 characters. The thread is append-only. Each comment records the author and server time, and stays visible to authorized staff after the author loses access.
+
+Interviews, decisions, email delivery, and résumés belong to subsequent milestones.
 
 Data is fictional; seed addresses use example.test. Proposed pilot retention is deletion 12 months after closure; the deletion implementation is a Milestone 4 prerequisite, not a present guarantee.

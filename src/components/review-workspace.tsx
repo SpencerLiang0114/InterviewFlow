@@ -27,6 +27,7 @@ import { SaveStatus, Conflict } from '@/components/save-status';
 import { ReviewCriterion } from '@/components/review-criterion';
 import { ApplicationDocument } from '@/components/application-document';
 import { CloseScreeningAssignment } from '@/components/close-screening-assignment';
+import { DiscussionThread } from '@/components/discussion-thread';
 import { ScreeningAssignments } from '@/components/screening-assignments';
 import { Button } from '@/components/ui/button';
 type Workspace = NonNullable<Awaited<ReturnType<typeof reviewWorkspace>>>;
@@ -297,13 +298,22 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
         <div className="peer-locked">
           <LockKeyhole size={22} />
           <p>
-            <strong>Peer reviews unlock when all required reviews are submitted.</strong>
+            <strong>
+              Discussion and peer reviews unlock when all required reviews are submitted.
+            </strong>
           </p>
           <p className="muted">
             {queue.row.completed} of {queue.row.required} reviews submitted. Each reviewer gets
             space to form an independent perspective.
           </p>
         </div>
+      )}
+      {data.discussionPosts !== undefined && (
+        <DiscussionThread
+          applicationId={data.application.id}
+          posts={data.discussionPosts}
+          timezone={timezone}
+        />
       )}
     </section>
   );
@@ -466,10 +476,9 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
               )}
             </section>
           )}
-          <div className="desktop-discussion">{discussion}</div>
+          <div className="discussion-column">{discussion}</div>
         </div>
         <div className="evaluation-column">{evaluation}</div>
-        <div className="mobile-discussion">{discussion}</div>
       </main>
     </div>
   );

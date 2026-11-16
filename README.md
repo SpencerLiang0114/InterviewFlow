@@ -57,7 +57,7 @@ This uses `DATABASE_URL` to create the organization and owner transactionally, s
 
 ## Scope and next step
 
-See [Product](docs/PRODUCT.md), [Design](docs/DESIGN.md), and [Plan and verification](docs/PLAN.md). The first milestone deliberately uses a frozen seeded form and rubric. It includes no résumé upload, discussion posting, decision publication, or notification sender. Application receipts enqueue a durable notification intent, while the portal receipt is immediately available. The bounded delivery worker and Resend integration belong to Milestone 3; do not expect a `worker:once` command yet.
+See [Product](docs/PRODUCT.md), [Design](docs/DESIGN.md), and [Plan and verification](docs/PLAN.md). The first milestone deliberately uses a frozen seeded form and rubric. Application receipts enqueue a durable notification intent, while the portal receipt is immediately available. The bounded delivery worker and Resend integration belong to Milestone 3.
 
 Before a real pilot, implement the remaining milestones, including retention/deletion, résumé authorization, rate limits, operational logs, provider setup, and backup/restore verification. The proposed retention default is deletion 12 months after cycle closure; it is not yet implemented. No hosted deployment or real applicant pilot has been verified.
 
@@ -84,6 +84,10 @@ As an owner or lead, choose a published cycle and select applications on the cur
 Review each proposed reviewer and the projected workloads. You can choose a different eligible reviewer or leave a slot open. **Commit assignments** saves the selected reviewers and their tasks appear in **My reviews**. If assignments or eligibility change before commit, refresh the preview and review it again. Existing assignments and completed reviews continue to count, including completed reviews from revoked memberships.
 
 To leave an unfinished task, open it from **My reviews**, choose **Recuse from review**, and confirm. The task disappears from your queue immediately. Leads and owners can open an application and revoke an unfinished task in **Manage screening assignments**. The panel shows how many slots are open and lets leads preview and commit replacements. Previous assignees are excluded from replacement choices. Discussion still opens after two distinct reviewers submit their independent evaluations.
+
+### Staff discussion
+
+After two distinct screening reviewers submit, owners, leads, and active assigned reviewers can read the application’s discussion and add comments. Find it below the application on desktop or open **Discussion** on mobile. Comments are append-only plain text of up to 2,000 characters. Each shows the author’s name at posting time and a server timestamp in the cycle’s timezone. The submitted reviews remain separate, immutable evidence. If posting fails, the editor keeps the comment so you can retry.
 
 ## Manage staff access
 
