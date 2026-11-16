@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { identity } from '@/modules/identity/service';
 import { failure } from '@/lib/action-error';
+import { formDefinitionSchema, rubricDefinitionSchema } from '@/lib/domain';
 
 const identifier = z
   .string()
@@ -15,6 +16,8 @@ const metadata = z.strictObject({
   eligibility: z.string().trim().min(1).max(4000),
   deadline: z.iso.datetime({ offset: true }),
   timezone: z.string().min(1).max(100),
+  form_definition: formDefinitionSchema,
+  rubric: rubricDefinitionSchema,
   subteams: z
     .array(
       z.strictObject({
@@ -35,12 +38,13 @@ export async function saveCycle(orgId: string, id: string | null, version: numbe
   if (
     !z.uuid().safeParse(orgId).success ||
     (id !== null && !z.uuid().safeParse(id).success) ||
-    !revision.safeParse(version).success ||
-    !parsed.success
+    !revision.safeParse(version).success
   )
     return failure({
       message: 'Invalid cycle fields. Check the identifiers, deadline and required fields.',
     });
+  if (!parsed.success)
+    return failure({ message: 'Invalid cycle fields. Check the draft details.' });
   const { db, user } = await identity();
   if (!user) return failure({ message: 'Sign in again to save your work.' });
   // The RPC checks live owner/lead membership, timezone, deadline and revision under locks.
@@ -50,6 +54,16 @@ export async function saveCycle(orgId: string, id: string | null, version: numbe
     p_revision: version,
     p_data: parsed.data,
   });
+  if (error) return failure(error);
+  refresh();
+  return { ok: true as const, data };
+}
+export async function publishCycle(id: string, version: number) {
+  if (!z.uuid().safeParse(id).success || !revision.safeParse(version).success)
+    return failure({ message: 'Invalid cycle or revision.' });
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to publish.' });
+  const { data, error } = await db.rpc('publish_cycle', { p_id: id, p_revision: version });
   if (error) return failure(error);
   refresh();
   return { ok: true as const, data };

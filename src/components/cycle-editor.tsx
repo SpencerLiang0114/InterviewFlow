@@ -1,10 +1,22 @@
 'use client';
 import { useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { saveCycle, manageCycle, saveOrganizationProfile } from '@/app/actions';
+import { saveCycle, publishCycle, manageCycle, saveOrganizationProfile } from '@/app/actions';
+import {
+  CycleDefinitions,
+  CyclePreview,
+  type QuestionFields,
+} from '@/components/cycle-definitions';
 import { Button } from '@/components/ui/button';
 import type { Database } from '@/lib/database.types';
-import type { Subteam } from '@/lib/domain';
+import {
+  formDefinitionSchema,
+  rubricDefinitionSchema,
+  type Criterion,
+  type Question,
+  type Subteam,
+} from '@/lib/domain';
 
 type Cycle = Database['public']['Tables']['cycles']['Row'];
 type Organization = Database['public']['Tables']['organizations']['Row'];
@@ -25,26 +37,74 @@ function SaveMessage({ message, conflict }: { message: string; conflict: boolean
   );
 }
 const deadlineValue = (value: string) => new Date(value).toISOString().slice(0, 16);
-export function CycleEditor({ orgId, cycle }: { orgId: string; cycle: Cycle | null }) {
+export function CycleEditor({
+  orgId,
+  orgSlug,
+  cycle,
+  rubric,
+  initialPreview,
+}: {
+  orgId: string;
+  orgSlug: string;
+  cycle: Cycle | null;
+  rubric: Criterion[];
+  initialPreview: boolean;
+}) {
   const router = useRouter();
   const [saved, setSaved] = useState(cycle);
   const [subteams, setSubteams] = useState<Subteam[]>(
     (cycle?.subteams as unknown as Subteam[]) ?? [{ id: '', name: '', description: '' }],
   );
+  const [questions, setQuestions] = useState<QuestionFields[]>(() =>
+    ((cycle?.form_definition as unknown as Question[]) ?? []).map(({ options, ...q }) => ({
+      ...q,
+      optionLines: options?.join('\n') ?? '',
+    })),
+  );
+  const [criteria, setCriteria] = useState(rubric);
+  const [showPreview, setShowPreview] = useState(initialPreview);
   const [message, setMessage] = useState('');
   const [conflict, setConflict] = useState(false);
   const [pending, startTransition] = useTransition();
   const draft = !saved || saved.state === 'draft';
   const archived = saved?.state === 'archived';
-  function submit(form: FormData) {
+  function submit(form: FormData, preview: boolean) {
     startTransition(async () => {
       setMessage('');
       setConflict(false);
-      const deadline =
-        saved && form.get('deadline') === deadlineValue(saved.deadline)
-          ? saved.deadline
-          : new Date(`${form.get('deadline')}:00Z`).toISOString();
       try {
+        const deadline =
+          saved && form.get('deadline') === deadlineValue(saved.deadline)
+            ? saved.deadline
+            : new Date(`${form.get('deadline')}:00Z`).toISOString();
+        const definition = questions.map(({ optionLines, ...q }) =>
+          q.type.endsWith('_select')
+            ? {
+                ...q,
+                options: optionLines
+                  .split('\n')
+                  .map((line) => line.trim())
+                  .filter(Boolean),
+              }
+            : q,
+        );
+        if (draft) {
+          const formResult = formDefinitionSchema.safeParse(definition);
+          const rubricResult = rubricDefinitionSchema.safeParse(criteria);
+          if (!formResult.success || !rubricResult.success) {
+            const [label, error] = !formResult.success
+              ? (['Question', formResult.error] as const)
+              : (['Criterion', rubricResult.error!] as const);
+            const issue = error.issues[0];
+            const [index, field] = issue.path;
+            setMessage(
+              typeof index === 'number'
+                ? `${label} ${index + 1} · ${String(field)}. ${issue.message}`
+                : issue.message,
+            );
+            return;
+          }
+        }
         const result = draft
           ? await saveCycle(orgId, saved?.id ?? null, saved?.revision ?? 0, {
               slug: form.get('slug'),
@@ -53,6 +113,8 @@ export function CycleEditor({ orgId, cycle }: { orgId: string; cycle: Cycle | nu
               timezone: form.get('timezone'),
               deadline,
               subteams,
+              form_definition: definition,
+              rubric: criteria,
             })
           : await manageCycle(saved!.id, saved!.revision, String(form.get('state')), deadline);
         if (!result.ok) {
@@ -62,10 +124,37 @@ export function CycleEditor({ orgId, cycle }: { orgId: string; cycle: Cycle | nu
         }
         setSaved(result.data);
         setMessage('Cycle saved.');
-        if (!saved) router.replace(`/workspace/cycles?org=${orgId}&cycle=${result.data.id}`);
+        if (!saved)
+          router.replace(
+            `/workspace/cycles?org=${orgId}&cycle=${result.data.id}${preview ? '&preview=1' : ''}`,
+          );
+        else if (preview) setShowPreview(true);
         router.refresh();
       } catch {
         setMessage('Unable to save. Your changes are still here; try again.');
+      }
+    });
+  }
+
+  function publish() {
+    if (!saved) return;
+    startTransition(async () => {
+      setMessage('');
+      setConflict(false);
+      try {
+        const result = await publishCycle(saved.id, saved.revision);
+        if (!result.ok) {
+          setMessage(result.error);
+          setConflict(result.conflict);
+          return;
+        }
+        setSaved(result.data);
+        setShowPreview(false);
+        setMessage('Cycle published. Applications are open.');
+        router.replace(`/workspace/cycles?org=${orgId}&cycle=${result.data.id}`);
+        router.refresh();
+      } catch {
+        setMessage('Unable to confirm publication. Reload to check the cycle state.');
       }
     });
   }
@@ -74,13 +163,17 @@ export function CycleEditor({ orgId, cycle }: { orgId: string; cycle: Cycle | nu
       <h2 id="cycle-heading">{saved ? saved.title : 'Create a recruitment draft'}</h2>
       <p className="section-description">
         {draft
-          ? 'Drafts are private to your team. Save now and return to finish configuration later. Form and rubric configuration will be added separately.'
+          ? 'Drafts are private to your team. Save and preview the applicant form and reviewer rubric before publishing.'
           : 'Published configuration is frozen. You can extend the deadline, close applications, then archive the cycle. Closing and archiving preserve applications and allow ongoing reviews to finish. Archive is permanent.'}
       </p>
+      {!draft && saved && <Link href={`/teams/${orgSlug}/${saved.slug}`}>View public cycle</Link>}
       <form
+        hidden={draft && showPreview}
+        aria-labelledby="cycle-heading"
         onSubmit={(event) => {
           event.preventDefault();
-          submit(new FormData(event.currentTarget));
+          const submitter = (event.nativeEvent as SubmitEvent).submitter;
+          submit(new FormData(event.currentTarget), submitter?.getAttribute('value') === 'preview');
         }}
       >
         <fieldset disabled={pending || archived} className="plain-fieldset">
@@ -194,6 +287,14 @@ export function CycleEditor({ orgId, cycle }: { orgId: string; cycle: Cycle | nu
               Add subteam
             </Button>
           )}
+          {draft && (
+            <CycleDefinitions
+              questions={questions}
+              setQuestions={setQuestions}
+              rubric={criteria}
+              setRubric={setCriteria}
+            />
+          )}
           {!draft && (
             <div className="field">
               <label htmlFor="cycle-state">Cycle state</label>
@@ -209,15 +310,51 @@ export function CycleEditor({ orgId, cycle }: { orgId: string; cycle: Cycle | nu
             </div>
           )}
           {!archived && (
-            <div className="field">
+            <div className="cycle-actions">
               <Button type="submit">
                 {pending ? 'Saving…' : draft ? 'Save draft' : 'Save cycle changes'}
               </Button>
+              {draft && (
+                <Button type="submit" variant="outline" value="preview">
+                  Save and preview
+                </Button>
+              )}
             </div>
           )}
         </fieldset>
-        <SaveMessage message={message} conflict={conflict} />
       </form>
+      {draft && showPreview && saved && (
+        <section aria-labelledby="cycle-preview-heading">
+          <h3 id="cycle-preview-heading">Preview and publish</h3>
+          <CyclePreview
+            questions={saved.form_definition as unknown as Question[]}
+            subteams={saved.subteams as unknown as Subteam[]}
+            rubric={criteria}
+          />
+          <p className="section-description">
+            Publishing opens applications and freezes the form, subteams, rubric, and two-review
+            requirement.
+          </p>
+          <div className="cycle-actions">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => {
+                setShowPreview(false);
+                setMessage('');
+                setConflict(false);
+              }}
+            >
+              Back to editing
+            </Button>
+            <Button type="button" disabled={pending} onClick={publish}>
+              {pending ? 'Publishing…' : 'Publish cycle'}
+            </Button>
+          </div>
+        </section>
+      )}
+      <SaveMessage message={message} conflict={conflict} />
     </section>
   );
 }

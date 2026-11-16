@@ -24,6 +24,7 @@ import { filterRows, readFilters } from '@/lib/queue';
 import { saveReview, loadReviewDraft } from '@/app/actions';
 import { useAutosave } from '@/hooks/use-autosave';
 import { SaveStatus, Conflict } from '@/components/save-status';
+import { ReviewCriterion } from '@/components/review-criterion';
 import { ApplicationDocument } from '@/components/application-document';
 import { Button } from '@/components/ui/button';
 type Workspace = NonNullable<Awaited<ReturnType<typeof reviewWorkspace>>>;
@@ -179,75 +180,17 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
               </div>
             )}
             <fieldset disabled={busy || locked} className="plain-fieldset">
-              {data.rubric.map((c, i) => {
-                const v = content.criteria[c.id] ?? { level: '', note: '' };
-                return (
-                  <div className="criterion" key={c.id}>
-                    <div className="criterion-title">
-                      <span>{i + 1}</span>
-                      <h3>{c.name}</h3>
-                    </div>
-                    <p className="field-hint">{c.description}</p>
-                    <label className="small" htmlFor={`level-${c.id}`}>
-                      Assessment
-                    </label>
-                    <select
-                      id={`level-${c.id}`}
-                      value={v.level}
-                      onChange={(e) =>
-                        change({
-                          ...content,
-                          criteria: {
-                            ...content.criteria,
-                            [c.id]: { ...v, level: e.target.value as typeof v.level },
-                          },
-                        })
-                      }
-                    >
-                      <option value="">Choose an assessment</option>
-                      {c.levels.map((l) => (
-                        <option key={l.value} value={l.value}>
-                          {l.label}
-                        </option>
-                      ))}
-                      <option value="not_enough_evidence">Not enough evidence</option>
-                    </select>
-                    {v.level && (
-                      <p className="anchor-description">
-                        {v.level === 'not_enough_evidence'
-                          ? 'The application does not provide enough information to assess this criterion. Describe what evidence is missing.'
-                          : c.levels.find((l) => l.value === v.level)?.description}
-                      </p>
-                    )}
-                    <details className="rubric-anchors">
-                      <summary>Read all level descriptions</summary>
-                      {c.levels.map((l) => (
-                        <p key={l.value}>
-                          <strong>{l.label}: </strong>
-                          {l.description}
-                        </p>
-                      ))}
-                    </details>
-                    <label htmlFor={`note-${c.id}`} className="small">
-                      Supporting evidence <span className="required">Required</span>
-                    </label>
-                    <textarea
-                      id={`note-${c.id}`}
-                      rows={3}
-                      maxLength={2000}
-                      value={v.note}
-                      onChange={(e) =>
-                        change({
-                          ...content,
-                          criteria: { ...content.criteria, [c.id]: { ...v, note: e.target.value } },
-                        })
-                      }
-                      placeholder="Point to a specific example, or explain what is missing."
-                    />
-                    <span className="field-hint small">10–2,000 characters</span>
-                  </div>
-                );
-              })}
+              {data.rubric.map((c, i) => (
+                <ReviewCriterion
+                  key={c.id}
+                  criterion={c}
+                  index={i}
+                  value={content.criteria[c.id]}
+                  onChange={(value) =>
+                    change({ ...content, criteria: { ...content.criteria, [c.id]: value } })
+                  }
+                />
+              ))}
               <div className="recommendation">
                 <label htmlFor="recommendation">Overall recommendation</label>
                 <select

@@ -435,7 +435,7 @@ try {
   });
   await testCycleManagement(lead, foreign, unassigned, applicant);
   console.log(
-    `Verified ${passed} M1 scenarios and 4 cycle management scenarios against real local OTP sessions and PostgreSQL.`,
+    `Verified ${passed} M1 scenarios and 5 cycle management groups against real local OTP sessions and PostgreSQL.`,
   );
 } finally {
   await sql.end();

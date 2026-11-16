@@ -258,6 +258,27 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"publish_cycle":
+{ Args: { "p_id": string,"p_revision": number }; Returns: {
+              "deadline": string,
+"eligibility": string,
+"form_definition": NonNullable<Json>,
+"id": string,
+"organization_id": string,
+"required_review_count": number,
+"revision": number,
+"slug": string,
+"state": string,
+"subteams": NonNullable<Json>,
+"timezone": string,
+"title": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "cycles"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "save_application":
 { Args: { "p_data": Json,"p_id": string,"p_revision": number }; Returns: {
               "applicant_id": string,

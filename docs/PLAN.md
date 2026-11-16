@@ -42,8 +42,14 @@ M2: operating a cycle without seed/admin tools. M3: interviews, decisions, outbo
 
 ## Milestone 2 — issue #1
 
-Migration 002 and `/workspace/cycles` add owner/lead draft management and public organization profile editing with optimistic revisions, tenant/role checks, metadata validation and before/after configuration audits. The published cycle lifecycle is open → closed → archived (terminal); deadlines only extend. Closure blocks application entry/submission while preserving draft saves, withdrawals, submitted evidence and ongoing reviews. Application entry/submission lock the cycle against concurrent closure. Form/rubric builders and publication remain separate work; new drafts initialize empty definitions and require two independent reviews.
+Migration 002 and `/workspace/cycles` added owner/lead draft management and public organization profile editing with optimistic revisions, tenant/role checks, metadata validation and before/after configuration audits. The published cycle lifecycle is open → closed → archived (terminal), and deadlines only extend. Closure blocks application entry/submission while preserving draft saves, withdrawals, submitted evidence and ongoing reviews. Application entry/submission lock the cycle against concurrent closure.
 
 Verification adds direct-API cycle integration coverage and browser creation/reopening/editing without administrative cycle setup, including stale-tab copy preservation and mobile accessibility. Existing M1 privacy and immutable-evidence tests remain in the suite.
 
 Verified locally on November 16, 2026: fresh migration/seed reset, typecheck, lint, 4 unit tests, 11 preserved M1 integration scenarios plus 4 cycle-management groups, all 6 browser tests, and production build. The new management screen passes a 390px overflow check and an axe scan with zero violations. Hosted rollout remains unverified.
+
+## Milestone 2 — issue #2
+
+Migration 003 and the cycle editor add question and rubric configuration. **Save and preview** uses the same components as the applicant and reviewer workflows. Leads and owners publish the saved revision through `publish_cycle`. The database validates the deadline, form, subteams, rubric, and two-review requirement under the cycle lock before exposing the cycle publicly. Published definitions continue to govern review and application validation. Submitted applications retain their own immutable form and subteam snapshots.
+
+Coverage includes definition and answer validation, direct API publication attempts, concurrent publication, post-publication changes, draft isolation, and a browser flow that creates and previews a cycle, publishes it, submits answers to all five question types, and completes an independent review. The browser test uses an administrator fixture to assign the reviewer. Staff-facing assignment management is covered by a later M2 issue.

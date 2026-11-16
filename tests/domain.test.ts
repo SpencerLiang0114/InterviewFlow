@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { applicationSchema, safeReturnPath, validateReview } from '../src/lib/domain';
+import {
+  applicationSchema,
+  formDefinitionSchema,
+  rubricDefinitionSchema,
+  safeReturnPath,
+  validateReview,
+} from '../src/lib/domain';
 import { questions, subteams, rubric, draft, review } from '../scripts/fixtures';
 describe('validation boundaries', () => {
   it('accepts evidence from fictional schoolwork and missing optional links', () =>
@@ -24,5 +30,93 @@ describe('validation boundaries', () => {
     expect(safeReturnPath('/\\evil.test')).toBe('/dashboard');
     expect(safeReturnPath('https://evil.test')).toBe('/dashboard');
     expect(safeReturnPath('/workspace?q=maya')).toBe('/workspace?q=maya');
+  });
+});
+
+describe('cycle definitions', () => {
+  const text = questions[0];
+  const select = { ...text, type: 'single_select', limit: 12, options: ['Build', 'Research'] };
+
+  it('accepts ordered questions, all five types, and empty definition lists for drafts', () => {
+    expect(formDefinitionSchema.parse([])).toEqual([]);
+    expect(rubricDefinitionSchema.parse([])).toEqual([]);
+    const definition = [
+      { ...select, id: 'tracks', type: 'multi_select' },
+      text,
+      { ...text, id: 'tagline', type: 'short_text' },
+      { ...select, id: 'track' },
+      questions[3],
+    ];
+    expect(formDefinitionSchema.parse(definition)).toEqual(definition);
+    expect(rubricDefinitionSchema.parse(rubric)).toEqual(rubric);
+  });
+
+  it.each(
+    [
+      [text, text],
+      [{ ...text, id: 'bad.id' }],
+      [{ ...text, id: 'constructor' }],
+      [{ ...text, label: '\t' }],
+      [{ ...text, type: 'number' }],
+      [{ ...text, required: 'false' }],
+      [{ ...text, limit: 0 }],
+      [{ ...text, limit: 1.5 }],
+      [{ ...text, limit: 4001 }],
+      [{ ...text, options: select.options }],
+      [{ ...select, options: undefined }],
+      [{ ...select, options: ['Build', 'Build'] }],
+      [{ ...select, options: ['Build', ' '] }],
+      [{ ...select, options: ['Build', ' Research'] }],
+      [{ ...select, limit: 4 }],
+    ].map((definition) => [definition]),
+  )('rejects invalid questions %#', (definition) => {
+    expect(formDefinitionSchema.safeParse(definition).success).toBe(false);
+  });
+
+  it('requires unique criterion IDs and exactly one definition for each of the four levels', () => {
+    const c = rubric[0];
+    for (const invalid of [
+      [c, c],
+      [{ ...c, id: '.' }],
+      [{ ...c, levels: c.levels.slice(1) }],
+      [{ ...c, levels: [c.levels[1], ...c.levels.slice(1)] }],
+      [{ ...c, levels: [{ ...c.levels[0], value: '5' }, ...c.levels.slice(1)] }],
+      [{ ...c, levels: [{ ...c.levels[0], value: 'not_enough_evidence' }, ...c.levels.slice(1)] }],
+      [{ ...c, levels: [{ ...c.levels[0], description: '' }, ...c.levels.slice(1)] }],
+    ]) {
+      expect(rubricDefinitionSchema.safeParse(invalid).success).toBe(false);
+    }
+  });
+
+  it('validates exact answers and limits for configured questions', () => {
+    const schema = applicationSchema(
+      formDefinitionSchema.parse([
+        { ...text, id: 'short', type: 'short_text', limit: 4 },
+        { ...select, id: 'single' },
+        { ...select, id: 'multi', type: 'multi_select' },
+        { ...questions[3], required: true },
+      ]),
+      subteams,
+    );
+    const valid = {
+      short: '🧪🧪',
+      single: 'Build',
+      multi: ['Research'],
+      link: 'https://example.test/work',
+    };
+    expect(schema.safeParse({ ...draft(), answers: valid }).success).toBe(true);
+    for (const patch of [
+      { short: ['Text'] },
+      { short: '🧪🧪a' },
+      { single: 'Unknown' },
+      { multi: 'Build' },
+      { multi: [] },
+      { multi: ['Build', 'Build'] },
+      { multi: ['Unknown'] },
+      { link: 'https:///page' },
+      { unknown: 'Text' },
+    ]) {
+      expect(schema.safeParse({ ...draft(), answers: { ...valid, ...patch } }).success).toBe(false);
+    }
   });
 });

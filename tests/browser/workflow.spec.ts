@@ -292,12 +292,12 @@ test('owner maintains the public profile and closes then archives a published cy
   await deadline.fill(extended);
   await page.getByRole('button', { name: 'Save cycle changes' }).click();
   await expect(page.getByText('Cycle saved.', { exact: true })).toBeVisible();
-  await page.reload();
-  await expect(deadline).toHaveValue(extended);
   await page.getByLabel('Public description').fill('A team building thoughtful campus tools.');
   await page.getByLabel('Contact email', { exact: true }).fill('recruitment@example.test');
   await page.getByRole('button', { name: 'Save public profile' }).click();
   await expect(page.getByText('Public profile saved.', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(deadline).toHaveValue(extended);
   await page.getByLabel('Cycle state').selectOption('closed');
   await page.getByRole('button', { name: 'Save cycle changes' }).click();
   await expect(page.getByLabel('Cycle state')).toHaveValue('closed');
@@ -314,4 +314,162 @@ test('owner maintains the public profile and closes then archives a published cy
     page.getByText('A team building thoughtful campus tools.', { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'recruitment@example.test' })).toBeVisible();
+});
+
+test('lead previews and publishes a custom cycle, then an applicant and reviewer use its definitions', async ({
+  page,
+  browser,
+}) => {
+  const slug = `studio-${randomUUID()}`;
+  const path = `/teams/fieldwork/${slug}`;
+  const title = 'Studio recruitment';
+  await signIn(page, 'lead@example.test', `/workspace/cycles?org=${ORG}&cycle=new`);
+  await page.getByLabel('Title', { exact: true }).fill(title);
+  await page.getByLabel('Cycle slug').fill(slug);
+  await page.getByLabel('Eligibility', { exact: true }).fill('Open to all Cornell students.');
+  await page
+    .getByLabel('Deadline (UTC)', { exact: true })
+    .fill(new Date(Date.now() + 86400000 * 5).toISOString().slice(0, 16));
+  await page.getByLabel('Identifier 1', { exact: true }).fill('studio');
+  await page.getByLabel('Name 1', { exact: true }).fill('Studio');
+  await page.getByRole('button', { name: 'Save and preview' }).click();
+  await expect(page).toHaveURL(/cycle=[0-9a-f-]{36}&preview=1/);
+  await page.getByRole('button', { name: 'Publish cycle' }).click();
+  await expect(
+    page.getByText(/Complete at least one question and one rubric criterion/),
+  ).toBeVisible();
+  const applicantContext = await browser.newContext();
+  const applicant = await applicantContext.newPage();
+  await applicant.goto(path);
+  await expect(applicant.getByRole('heading', { name: 'Page unavailable' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to editing' }).click();
+
+  for (const [index, label, type, optionLines] of [
+    [1, 'Project title', 'short_text', ''],
+    [2, 'Describe a change you made', 'long_text', ''],
+    [3, 'Preferred studio time', 'single_select', 'Morning\nAfternoon'],
+    [4, 'Techniques you tried', 'multi_select', 'Sketching\nModeling\nTesting'],
+    [5, 'Portfolio URL', 'url', ''],
+    [6, 'Remove this question', 'short_text', ''],
+  ] as const) {
+    await page.getByRole('button', { name: 'Add question' }).click();
+    const question = page.getByRole('group', { name: `Question ${index}`, exact: true });
+    await question.getByLabel('Question text').fill(label);
+    await question.getByLabel('Question type').selectOption(type);
+    if (optionLines) await question.getByLabel(/Options/).fill(optionLines);
+    await question.getByLabel('Required question').check();
+  }
+  await page.getByRole('button', { name: 'Remove question 6' }).click();
+  const firstQuestion = page.getByRole('group', { name: 'Question 1', exact: true });
+  await firstQuestion.getByLabel('Character limit').fill('12');
+  await firstQuestion.getByLabel('Help text (optional)').fill('Use a short, descriptive title.');
+  await page.getByRole('button', { name: 'Move question 2 up' }).click();
+  await expect(firstQuestion.getByLabel('Question text')).toHaveValue('Describe a change you made');
+
+  await page.getByRole('button', { name: 'Add criterion' }).click();
+  await page.getByLabel('Criterion name').fill('Iteration');
+  await page
+    .getByLabel('Criterion description')
+    .fill('Look for an adjustment grounded in feedback.');
+  for (const [value, label, description] of [
+    [1, 'Limited evidence', 'Few details about the change.'],
+    [2, 'Initial adjustment', 'Identifies a change.'],
+    [3, 'Clear iteration', 'Explains how feedback shaped the change.'],
+    [4, 'Strong iteration', 'Uses feedback to compare alternatives.'],
+  ] as const) {
+    await page.getByLabel(`Level ${value} label`, { exact: true }).fill(label);
+    await page.getByLabel(`Level ${value} description`, { exact: true }).fill(description);
+  }
+  await page.getByRole('button', { name: 'Save and preview' }).click();
+  await expect(page.getByRole('heading', { name: 'Preview and publish' })).toBeVisible();
+  await page.getByText('Applicant form preview', { exact: true }).click();
+  await page.getByRole('button', { name: 'Application answers', exact: false }).click();
+  await expect(page.getByLabel('Describe a change you made')).toHaveJSProperty(
+    'tagName',
+    'TEXTAREA',
+  );
+  await expect(page.getByLabel('Project title')).toHaveAttribute('maxlength', '12');
+  await expect(page.getByLabel('Preferred studio time')).toHaveJSProperty('tagName', 'SELECT');
+  await expect(page.getByRole('checkbox', { name: 'Sketching' })).toBeVisible();
+  await expect(page.getByLabel('Portfolio URL')).toHaveAttribute('type', 'url');
+  const projectField = (await page.getByLabel('Project title').getAttribute('id'))!;
+  await page.getByText('Reviewer rubric preview', { exact: true }).click();
+  await page.getByLabel('Assessment', { exact: true }).selectOption('3');
+  await expect(
+    page
+      .getByText('Explains how feedback shaped the change.', { exact: true })
+      .filter({ visible: true }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await page.getByRole('button', { name: 'Publish cycle' }).click();
+  await expect(page.getByText('Cycle published. Applications are open.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'View public cycle' })).toHaveAttribute('href', path);
+  await expect(page.getByLabel('Title', { exact: true })).toHaveAttribute('readonly', '');
+  await applicant.goto(path);
+  await expect(applicant.getByRole('heading', { name: title })).toBeVisible();
+  await expect(applicant.getByText('Applications open', { exact: true })).toBeVisible();
+  expect(await applicant.content()).not.toContain('Strong iteration');
+  const applicantName = 'Sam Studio';
+  await signIn(applicant, `studio-${randomUUID()}@example.test`, `${path}/apply`);
+  await applicant.getByRole('button', { name: 'Start application' }).click();
+  await expect(applicant).toHaveURL(/\/applications\//);
+  const app = applicant.url().split('/').pop()!;
+  await applicant.getByLabel('Preferred name').fill(applicantName);
+  await applicant.getByLabel('Graduation year').fill('2029');
+  await applicant.getByRole('button', { name: 'Continue', exact: true }).click();
+  await applicant.getByLabel('First preference').selectOption('studio');
+  await applicant.getByRole('button', { name: 'Continue', exact: true }).click();
+  expect(await applicant.locator('.answer-field > label').allTextContents()).toEqual([
+    'Describe a change you madeRequired',
+    'Project titleRequired',
+    'Preferred studio timeRequired',
+    'Techniques you triedRequired',
+    'Portfolio URLRequired',
+  ]);
+  await expect(applicant.getByLabel('Project title')).toHaveAttribute('id', projectField);
+  await applicant.getByLabel('Project title').fill('Paper model');
+  await applicant
+    .getByLabel('Describe a change you made')
+    .fill('I measured feedback and rebuilt the base.');
+  await applicant.getByLabel('Preferred studio time').selectOption('Afternoon');
+  await applicant.getByLabel('Portfolio URL').fill('https:///invalid');
+  await applicant.getByRole('button', { name: 'Review application' }).click();
+  const errors = applicant.getByRole('alert').filter({ hasText: 'Please check these fields' });
+  await expect(errors).toContainText('Enter a complete http or https URL.');
+  await expect(errors).toContainText('Answer this required question.');
+  await applicant.getByRole('checkbox', { name: 'Sketching' }).check();
+  await applicant.getByRole('checkbox', { name: 'Modeling' }).check();
+  await applicant.getByRole('checkbox', { name: 'Sketching' }).uncheck();
+  await applicant.getByLabel('Portfolio URL').fill('https://example.test/paper-model');
+  await applicant.getByRole('button', { name: 'Review application' }).click();
+  await expect(applicant.getByRole('heading', { name: applicantName })).toBeVisible();
+  await applicant.getByRole('button', { name: 'Submit application' }).click();
+  await expect(applicant.getByRole('heading', { name: 'Your application is in' })).toBeVisible();
+  await expect(applicant.getByText('Modeling', { exact: true })).toBeVisible();
+  await expect(applicant.getByText('Afternoon', { exact: true })).toBeVisible();
+
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+  try {
+    await sql`insert into public.review_assignments(organization_id,application_id,reviewer_id) values(${ORG},${app},${id('reviewer:1')})`;
+  } finally {
+    await sql.end();
+  }
+  const reviewerContext = await browser.newContext();
+  const reviewer = await reviewerContext.newPage();
+  await signIn(reviewer, 'reviewer1@example.test', `/review/${app}`);
+  await expect(reviewer.getByRole('heading', { name: 'Iteration' })).toBeVisible();
+  await expect(reviewer.getByText('Paper model', { exact: true })).toBeVisible();
+  await reviewer.getByLabel('Assessment', { exact: true }).selectOption('not_enough_evidence');
+  await reviewer
+    .getByLabel(/Supporting evidence/)
+    .fill('The result of the adjustment was unclear.');
+  await reviewer.getByLabel('Overall recommendation').selectOption('discuss');
+  await reviewer.getByRole('button', { name: 'Submit review', exact: true }).click();
+  await expect(reviewer.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
+  await Promise.all([applicantContext.close(), reviewerContext.close()]);
 });

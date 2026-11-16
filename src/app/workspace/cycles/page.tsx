@@ -5,11 +5,12 @@ import { staffContext } from '@/modules/reviews/service';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { Denied } from '@/components/states';
 import { CycleEditor, OrganizationEditor } from '@/components/cycle-editor';
+import type { Criterion } from '@/lib/domain';
 
 export default async function CyclesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string; cycle?: string }>;
+  searchParams: Promise<{ org?: string; cycle?: string; preview?: string }>;
 }) {
   const p = await searchParams;
   if (p.org && !z.uuid().safeParse(p.org).success) notFound();
@@ -27,6 +28,14 @@ export default async function CyclesPage({
   if (cycles.error || profile.error) throw new Error('Unable to load cycle management.');
   const selected = cycles.data.find((c) => c.id === p.cycle);
   if (p.cycle && p.cycle !== 'new' && !selected) notFound();
+  const rubric = selected
+    ? await ctx.db
+        .from('cycle_rubrics')
+        .select('definition')
+        .eq('cycle_id', selected.id)
+        .maybeSingle()
+    : null;
+  if (rubric?.error) throw new Error('Unable to load the cycle rubric.');
   return (
     <WorkspaceShell
       org={ctx.org.name}
@@ -51,7 +60,14 @@ export default async function CyclesPage({
           ))}
         </nav>
         {(selected || p.cycle === 'new') && (
-          <CycleEditor key={selected?.id ?? 'new'} orgId={ctx.org.id} cycle={selected ?? null} />
+          <CycleEditor
+            key={selected?.id ?? 'new'}
+            orgId={ctx.org.id}
+            orgSlug={profile.data.slug}
+            cycle={selected ?? null}
+            rubric={(rubric?.data?.definition ?? []) as unknown as Criterion[]}
+            initialPreview={p.preview === '1'}
+          />
         )}
         {!p.cycle && (
           <p className="section-description">

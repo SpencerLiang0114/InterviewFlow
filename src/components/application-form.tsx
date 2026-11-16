@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
@@ -25,7 +25,7 @@ export function ApplicationForm({
   subteams,
   email,
 }: {
-  id: string;
+  id: string | null;
   initial: ApplicationDraft;
   revision: number;
   updatedAt: string;
@@ -37,6 +37,8 @@ export function ApplicationForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copy, setCopy] = useState('');
+  const errorSummary = useRef<HTMLDivElement>(null);
+  const StepHeading = id ? 'h1' : 'h4';
   const router = useRouter();
   const schema = applicationSchema(questions, subteams);
   const {
@@ -48,12 +50,13 @@ export function ApplicationForm({
     handleSubmit,
     formState: { errors },
   } = useForm<ApplicationDraft>({ defaultValues: initial, resolver: zodResolver(schema) });
-  const saver = useAutosave(initial, revision, (r, v) => saveApplication(id, r, v), updatedAt);
+  const saver = useAutosave(initial, revision, (r, v) => saveApplication(id!, r, v), updatedAt);
   const { change } = saver;
   useEffect(() => {
+    if (!id) return;
     const subscription = watch((v) => change(v as ApplicationDraft));
     return () => subscription.unsubscribe();
-  }, [watch, change]);
+  }, [id, watch, change]);
   const data = watch();
   const errorList = schema.safeParse(data);
   const shownErrors =
@@ -78,15 +81,15 @@ export function ApplicationForm({
         ))}
         <div className="stepper-note">
           <LockKeyhole size={16} />
-          <p>Your draft is private until you submit.</p>
+          <p>{id ? 'Your draft is private until you submit.' : 'Preview answers are temporary.'}</p>
         </div>
       </nav>
       <div className="form-body">
         <div className="form-topline">
           <span className="muted small">Step {step + 1} of 4</span>
-          <SaveStatus state={saver.state} retry={() => void saver.flush()} />
+          {id && <SaveStatus state={saver.state} retry={() => void saver.flush()} />}
         </div>
-        {saver.state.kind === 'conflict' && (
+        {id && saver.state.kind === 'conflict' && (
           <Conflict
             unsaved={JSON.stringify(getValues(), null, 2)}
             onReload={async () => {
@@ -107,34 +110,39 @@ export function ApplicationForm({
           </details>
         )}
         <form
-          onSubmit={handleSubmit(async () => {
-            if (step !== 3) {
-              setStep(3);
-              return;
-            }
-            setBusy(true);
-            setError('');
-            if (!(await saver.flush())) {
-              setBusy(false);
-              return;
-            }
-            try {
-              const result = await submitApplication(id, saver.revision());
-              if (result.ok) router.refresh();
-              else setError(result.error);
-            } catch {
-              setError('Submission was not confirmed. Try again to check and complete it.');
-            } finally {
-              setBusy(false);
-            }
-          })}
+          aria-labelledby="application-step-heading"
+          onSubmit={handleSubmit(
+            async () => {
+              if (step !== 3) {
+                setStep(3);
+                return;
+              }
+              if (!id) return;
+              setBusy(true);
+              setError('');
+              if (!(await saver.flush())) {
+                setBusy(false);
+                return;
+              }
+              try {
+                const result = await submitApplication(id, saver.revision());
+                if (result.ok) router.refresh();
+                else setError(result.error);
+              } catch {
+                setError('Submission was not confirmed. Try again to check and complete it.');
+              } finally {
+                setBusy(false);
+              }
+            },
+            () => setTimeout(() => errorSummary.current?.focus(), 0),
+          )}
           onBlur={() => {
-            void saver.flush();
+            if (id) void saver.flush();
           }}
           noValidate
         >
           {shownErrors.length > 0 && (
-            <div className="error-summary" role="alert">
+            <div className="error-summary" role="alert" ref={errorSummary} tabIndex={-1}>
               <strong>Please check these fields</strong>
               <ul>
                 {shownErrors.map((e, i) => (
@@ -152,7 +160,7 @@ export function ApplicationForm({
             </div>
           )}
           <fieldset disabled={busy} className="plain-fieldset">
-            <h1>{steps[step]}</h1>
+            <StepHeading id="application-step-heading">{steps[step]}</StepHeading>
             {step === 0 && (
               <>
                 <p className="muted section-description">
@@ -265,7 +273,10 @@ export function ApplicationForm({
                 </p>
                 {questions.map((q) => (
                   <div className="field answer-field" key={q.id}>
-                    <label htmlFor={`answers.${q.id}`}>
+                    <label
+                      id={`label-${q.id}`}
+                      htmlFor={q.type === 'multi_select' ? undefined : `answers.${q.id}`}
+                    >
                       {q.label}
                       <span className={q.required ? 'required' : 'muted'}>
                         {q.required ? 'Required' : 'Optional'}
@@ -280,24 +291,55 @@ export function ApplicationForm({
                         {...register(`answers.${q.id}`)}
                         rows={7}
                         maxLength={q.limit}
+                        required={q.required}
                         aria-describedby={`hint-${q.id}`}
                         aria-invalid={!!errors.answers?.[q.id]}
                       />
                     ) : q.type === 'single_select' ? (
-                      <select id={`answers.${q.id}`} {...register(`answers.${q.id}`)}>
+                      <select
+                        id={`answers.${q.id}`}
+                        {...register(`answers.${q.id}`)}
+                        required={q.required}
+                        aria-describedby={`hint-${q.id}`}
+                        aria-invalid={!!errors.answers?.[q.id]}
+                      >
                         <option value="">Choose an option</option>
                         {q.options?.map((o) => (
-                          <option key={o}>{o}</option>
+                          <option key={o} value={o}>
+                            {o}
+                          </option>
                         ))}
                       </select>
                     ) : q.type === 'multi_select' ? (
-                      <div id={`answers.${q.id}`}>
-                        {q.options?.map((o) => (
-                          <label className="checkbox-label" key={o}>
-                            <input type="checkbox" value={o} {...register(`answers.${q.id}`)} />
-                            {o}
-                          </label>
-                        ))}
+                      <div
+                        id={`answers.${q.id}`}
+                        role="group"
+                        tabIndex={-1}
+                        aria-labelledby={`label-${q.id}`}
+                        aria-describedby={`hint-${q.id}${errors.answers?.[q.id] ? ` error-${q.id}` : ''}`}
+                      >
+                        {q.options?.map((o) => {
+                          const answer = data.answers[q.id];
+                          const selected = Array.isArray(answer) ? answer : [];
+                          return (
+                            <label className="checkbox-label" key={o}>
+                              <input
+                                type="checkbox"
+                                checked={selected.includes(o)}
+                                onChange={(event) =>
+                                  setValue(
+                                    `answers.${q.id}`,
+                                    event.target.checked
+                                      ? [...selected, o]
+                                      : selected.filter((value) => value !== o),
+                                    { shouldValidate: !!errors.answers?.[q.id] },
+                                  )
+                                }
+                              />
+                              {o}
+                            </label>
+                          );
+                        })}
                       </div>
                     ) : (
                       <input
@@ -305,6 +347,7 @@ export function ApplicationForm({
                         {...register(`answers.${q.id}`)}
                         type={q.type === 'url' ? 'url' : 'text'}
                         maxLength={q.limit}
+                        required={q.required}
                         aria-describedby={`hint-${q.id}`}
                         aria-invalid={!!errors.answers?.[q.id]}
                       />
@@ -316,7 +359,9 @@ export function ApplicationForm({
                       </p>
                     )}
                     {errors.answers?.[q.id] && (
-                      <p className="error-text">{errors.answers[q.id]?.message}</p>
+                      <p className="error-text" id={`error-${q.id}`}>
+                        {errors.answers[q.id]?.message}
+                      </p>
                     )}
                   </div>
                 ))}
@@ -325,10 +370,12 @@ export function ApplicationForm({
             {step === 3 && (
               <>
                 <p className="notice">
-                  Check your complete application below. Submitted answers cannot be edited. Your
-                  submission will include your verified email and the information shown here.
+                  {id
+                    ? 'Check your complete application below. Submitted answers cannot be edited. Your submission will include your verified email and the information shown here.'
+                    : 'This is how a completed application will appear.'}
                 </p>
                 <ApplicationDocument
+                  preview={!id}
                   snapshot={{
                     ...data,
                     email,
@@ -337,10 +384,12 @@ export function ApplicationForm({
                     attachments: [],
                   }}
                 />
-                <p className="small muted">
-                  The proposed retention period is 12 months after cycle closure. This fictional
-                  pilot is for development; do not submit real personal materials.
-                </p>
+                {id && (
+                  <p className="small muted">
+                    The proposed retention period is 12 months after cycle closure. This fictional
+                    pilot is for development; do not submit real personal materials.
+                  </p>
+                )}
               </>
             )}
           </fieldset>
@@ -366,10 +415,12 @@ export function ApplicationForm({
                 <ArrowRight size={16} />
               </Button>
             ) : (
-              <Button type="submit" disabled={busy || saver.state.kind === 'conflict'}>
-                {busy ? 'Submitting…' : step === 2 ? 'Review application' : 'Submit application'}
-                {step === 2 && <ArrowRight size={16} />}
-              </Button>
+              (id || step === 2) && (
+                <Button type="submit" disabled={busy || saver.state.kind === 'conflict'}>
+                  {busy ? 'Submitting…' : step === 2 ? 'Review application' : 'Submit application'}
+                  {step === 2 && <ArrowRight size={16} />}
+                </Button>
+              )
             )}
           </div>
         </form>
