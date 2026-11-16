@@ -26,6 +26,8 @@ import { useAutosave } from '@/hooks/use-autosave';
 import { SaveStatus, Conflict } from '@/components/save-status';
 import { ReviewCriterion } from '@/components/review-criterion';
 import { ApplicationDocument } from '@/components/application-document';
+import { CloseScreeningAssignment } from '@/components/close-screening-assignment';
+import { ScreeningAssignments } from '@/components/screening-assignments';
 import { Button } from '@/components/ui/button';
 type Workspace = NonNullable<Awaited<ReturnType<typeof reviewWorkspace>>>;
 export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo: string }) {
@@ -45,6 +47,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
     data.own?.updated_at,
   );
   const { queue, myReviews: isMyQueue } = data;
+  const missing = Math.max(0, queue.row.required - (data.screening?.length ?? 0));
   const { previousId, nextId, nextReviewId } = queue;
   const navigate = async (id: string | null) => {
     if (!id || busy) return;
@@ -228,6 +231,14 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
               </div>
             )}
           </form>
+          {!locked && (
+            <CloseScreeningAssignment
+              assignmentId={data.assignmentId!}
+              action="recuse"
+              returnTo={returnTo}
+              disabled={busy}
+            />
+          )}
         </>
       ) : (
         <p className="notice">
@@ -421,6 +432,40 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
             <span>Submitted {formatDate(data.application.submittedAt, timezone)}</span>
           </div>
           <ApplicationDocument snapshot={data.application.snapshot} />
+          {data.screening && !data.unlockedAt && (
+            <section className="screening-management" aria-labelledby="manage-screening">
+              <h2 id="manage-screening">Manage screening assignments</h2>
+              <p role="status">
+                {missing} open screening {missing === 1 ? 'slot' : 'slots'}
+              </p>
+              {data.screening.length > 0 && (
+                <ul>
+                  {data.screening.map(({ id, name, completed }) => (
+                    <li key={id}>
+                      <span>{name}</span>
+                      {completed ? (
+                        <span className="small muted">Submitted</span>
+                      ) : (
+                        <CloseScreeningAssignment
+                          assignmentId={id}
+                          action="revoke"
+                          reviewerName={name}
+                          disabled={busy}
+                        />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {missing > 0 && (
+                <ScreeningAssignments
+                  orgId={data.org.id}
+                  cycleId={data.cycle.id}
+                  applicationId={data.application.id}
+                />
+              )}
+            </section>
+          )}
           <div className="desktop-discussion">{discussion}</div>
         </div>
         <div className="evaluation-column">{evaluation}</div>

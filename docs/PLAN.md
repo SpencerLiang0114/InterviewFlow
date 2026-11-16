@@ -88,3 +88,9 @@ Integration fixtures cover one 1,052-applicant cycle and two 200-applicant cycle
 Migration 007 adds lead and owner RPCs for selected applications in a published cycle. Preview includes the cycle workload and eligible reviewers for each missing slot. The queue lets staff adjust and explicitly commit their proposals. Commit locks the organization and selected applications in ID order, recalculates the preview version, and checks candidates and slot counts before saving assignments and one audit event per new reviewer. Existing completed contributions still occupy slots, including after membership revocation.
 
 Integration coverage includes uneven workloads, shortages, authorization, invalid choices, concurrent commits, stale previews after revocation or withdrawal, and preservation of completed and frozen screening. The OTP browser workflow uses the assignment controls and checks that the new task appears in My reviews before completing independent reviews.
+
+### Recusal, revocation, and replacement
+
+Migration 008 lets an active assignee recuse and lets an active lead or owner revoke an unfinished screening assignment. The operation checks live membership under the organization lock, then checks the assignment and application under the application lock. Each successful closure records the actor, assignment, reviewer, and cycle. The application detail shows open slots and uses the same preview and commit as the queue for replacements. Prior assignees remain excluded, and completed reviews and frozen contributor IDs are preserved.
+
+The direct API checks transition authorization, review visibility, audit records, and races with final submission, membership removal, and withdrawal. The OTP browser workflow covers confirmation, loss of task access, selection of eligible replacements, and the conflict shown when a lead tries to revoke a task after the last reviewer submits.

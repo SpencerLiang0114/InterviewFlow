@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { commitScreening, previewScreening } from '@/app/actions';
 import type { ScreeningSnapshot } from '@/lib/screening-assignments';
 
@@ -8,11 +9,14 @@ export function ScreeningAssignments({
   orgId,
   cycleId,
   hasRows,
+  applicationId,
 }: {
   orgId: string;
   cycleId: string;
-  hasRows: boolean;
+  hasRows?: boolean;
+  applicationId?: string;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [preview, setPreview] = useState<{
     applicationIds: string[];
@@ -58,6 +62,16 @@ export function ScreeningAssignments({
 
   return (
     <section className="screening-assignments" aria-label="Screening assignments">
+      {applicationId && !preview && (
+        <button
+          type="button"
+          className="button secondary"
+          disabled={pending}
+          onClick={() => loadPreview([applicationId])}
+        >
+          Preview screening assignments
+        </button>
+      )}
       {hasRows && (
         <form
           id="screening-selection"
@@ -116,6 +130,7 @@ export function ScreeningAssignments({
               setStatus(
                 `Committed ${result.data} screening ${result.data === 1 ? 'assignment' : 'assignments'}.`,
               );
+              if (applicationId) router.refresh();
             });
           }}
         >

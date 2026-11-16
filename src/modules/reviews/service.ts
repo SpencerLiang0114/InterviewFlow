@@ -145,13 +145,14 @@ export async function reviewWorkspace(
   if (!context?.cycle || context.cycle.state === 'draft') return null;
   const { ctx, cycle } = context;
   const myReviews = ctx.membership.role === 'reviewer' || queueParams.get('tab') === 'reviews';
-  const [queueData, workflow, assignment, rubric] = await Promise.all([
+  const canManage = ctx.membership.role === 'owner' || ctx.membership.role === 'lead';
+  const [queueData, workflow, assignment, rubric, occupied] = await Promise.all([
     queryQueue(ctx, cycle.id, queueParams, myReviews, id),
     db
       .from('application_workflow')
       .select('discussion_unlocked_at,contributing_review_ids')
       .eq('application_id', id)
-      .single(),
+      .maybeSingle(),
     db
       .from('review_assignments')
       .select('id,completed_at')
@@ -159,12 +160,21 @@ export async function reviewWorkspace(
       .eq('reviewer_id', user.id)
       .eq('state', 'active')
       .maybeSingle(),
-    db.from('cycle_rubrics').select('definition').eq('cycle_id', app.cycle_id).single(),
+    db.from('cycle_rubrics').select('definition').eq('cycle_id', app.cycle_id).maybeSingle(),
+    canManage
+      ? db
+          .from('review_assignments')
+          .select('id,completed_at,memberships!inner(display_name)')
+          .eq('application_id', id)
+          .or('state.eq.active,completed_at.not.is.null')
+          .order('created_at')
+      : { data: null, error: null },
   ]);
   const queue = queueData as ReviewQueue | null;
   if (!queue) return null;
-  if (workflow.error || rubric.error || assignment.error)
+  if (workflow.error || rubric.error || assignment.error || occupied.error)
     throw new Error('Unable to load the review workspace.');
+  if (!workflow.data || !rubric.data || (!canManage && !assignment.data)) return null;
   const own = assignment.data
     ? await db
         .from('reviews')
@@ -193,6 +203,11 @@ export async function reviewWorkspace(
     myReviews,
     queue,
     assignmentId: assignment.data?.id ?? null,
+    screening: occupied.data?.map(({ id, completed_at, memberships }) => ({
+      id,
+      completed: !!completed_at,
+      name: memberships.display_name,
+    })),
     own: own.data ? { ...own.data, content: own.data.content as unknown as ReviewContent } : null,
     rubric: rubric.data.definition as unknown as Criterion[],
     unlockedAt: workflow.data.discussion_unlocked_at,

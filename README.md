@@ -83,6 +83,8 @@ As an owner or lead, choose a published cycle and select applications on the cur
 
 Review each proposed reviewer and the projected workloads. You can choose a different eligible reviewer or leave a slot open. **Commit assignments** saves the selected reviewers and their tasks appear in **My reviews**. If assignments or eligibility change before commit, refresh the preview and review it again. Existing assignments and completed reviews continue to count, including completed reviews from revoked memberships.
 
+To leave an unfinished task, open it from **My reviews**, choose **Recuse from review**, and confirm. The task disappears from your queue immediately. Leads and owners can open an application and revoke an unfinished task in **Manage screening assignments**. The panel shows how many slots are open and lets leads preview and commit replacements. Previous assignees are excluded from replacement choices. Discussion still opens after two distinct reviewers submit their independent evaluations.
+
 ## Manage staff access
 
 Open **Staff** from the team workspace to see existing members, roles, and membership status. Active reviewers can view the directory. Owners can manage any membership, and leads can deactivate and reactivate reviewer memberships. Same-organization applications in draft or submitted status block role grants and reactivation.
