@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import postgres from 'postgres';
 import { inboxCode, localOnly } from '../auth';
-import { ORG, id } from '../../scripts/fixtures';
+import { ORG, OTHER_ORG, OTHER_CYCLE, id } from '../../scripts/fixtures';
 import AxeBuilder from '@axe-core/playwright';
 test.beforeAll(() => {
   localOnly();
@@ -231,4 +231,87 @@ test('stale tab retains a copy and failed autosave can retry', async ({ browser 
   await second.reload();
   await expect(second.getByLabel('Preferred name')).toHaveValue('Recovered after retry');
   await ctx.close();
+});
+
+test('lead creates, reopens and edits a private cycle draft with stale-tab protection', async ({
+  page,
+  context,
+}) => {
+  const title = `Spring recruitment ${randomUUID().slice(0, 8)}`;
+  const slug = `spring-${randomUUID()}`;
+  await signIn(page, 'lead@example.test', `/workspace?org=${ORG}`);
+  await page.getByRole('link', { name: 'Cycles & profile' }).click();
+  await page.getByRole('link', { name: 'Create draft' }).click();
+  await page.getByLabel('Title', { exact: true }).fill(title);
+  await page.getByLabel('Cycle slug').fill(slug);
+  await page.getByLabel('Eligibility', { exact: true }).fill('Open to all Cornell students.');
+  await page
+    .getByLabel('Deadline (UTC)', { exact: true })
+    .fill(new Date(Date.now() + 86400000 * 60).toISOString().slice(0, 16));
+  await page.getByLabel('Identifier 1', { exact: true }).fill('engineering');
+  await page.getByLabel('Name 1', { exact: true }).fill('Engineering');
+  await page.getByLabel('Description 1', { exact: true }).fill('Build useful things.');
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect(page).toHaveURL(/cycle=[0-9a-f-]{36}/);
+  await page.reload();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
+  await expect(page.getByLabel('Name 1', { exact: true })).toHaveValue('Engineering');
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await page.getByLabel('Title', { exact: true }).fill(`${title} edited`);
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect(page.getByText('Cycle saved.', { exact: true })).toBeVisible();
+  await other.getByLabel('Title', { exact: true }).fill('Stale edit to preserve');
+  await other.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect(other.getByText(/Revision conflict/)).toBeVisible();
+  await expect(other.getByLabel('Title', { exact: true })).toHaveValue('Stale edit to preserve');
+  await other.getByRole('button', { name: 'loading the saved version' }).click();
+  await expect(other.getByLabel('Title', { exact: true })).toHaveValue(`${title} edited`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.screenshot({ path: 'docs/screenshots/cycle-management-mobile.png', fullPage: true });
+  await other.close();
+});
+
+test('owner maintains the public profile and closes then archives a published cycle', async ({
+  page,
+}) => {
+  await signIn(
+    page,
+    'other-lead@example.test',
+    `/workspace/cycles?org=${OTHER_ORG}&cycle=${OTHER_CYCLE}`,
+  );
+  await expect(page.getByLabel('Title', { exact: true })).toHaveAttribute('readonly', '');
+  const deadline = page.getByLabel('Deadline (UTC)', { exact: true });
+  const extended = new Date(Date.parse(`${await deadline.inputValue()}:00Z`) + 86400000)
+    .toISOString()
+    .slice(0, 16);
+  await deadline.fill(extended);
+  await page.getByRole('button', { name: 'Save cycle changes' }).click();
+  await expect(page.getByText('Cycle saved.', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(deadline).toHaveValue(extended);
+  await page.getByLabel('Public description').fill('A team building thoughtful campus tools.');
+  await page.getByLabel('Contact email', { exact: true }).fill('recruitment@example.test');
+  await page.getByRole('button', { name: 'Save public profile' }).click();
+  await expect(page.getByText('Public profile saved.', { exact: true })).toBeVisible();
+  await page.getByLabel('Cycle state').selectOption('closed');
+  await page.getByRole('button', { name: 'Save cycle changes' }).click();
+  await expect(page.getByLabel('Cycle state')).toHaveValue('closed');
+  await page.reload();
+  await expect(page.getByLabel('Cycle state')).toHaveValue('closed');
+  await page.getByLabel('Cycle state').selectOption('archived');
+  await page.getByRole('button', { name: 'Save cycle changes' }).click();
+  await expect(page.getByLabel('Cycle state')).toBeDisabled();
+  await page.reload();
+  await expect(page.getByLabel('Cycle state')).toHaveValue('archived');
+  await page.goto('/teams/lantern/fall-2026');
+  await expect(page.getByText('Applications closed', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('A team building thoughtful campus tools.', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'recruitment@example.test' })).toBeVisible();
 });

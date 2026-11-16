@@ -46,6 +46,15 @@ export function WorkspaceShell({
               Applications
             </Link>
           )}
+          {role !== 'reviewer' && (
+            <Link
+              aria-current={tab === 'cycles' ? 'page' : undefined}
+              href={`/workspace/cycles?org=${orgId}`}
+            >
+              <Files size={18} />
+              Cycles & profile
+            </Link>
+          )}
           <Link
             aria-current={tab === 'reviews' ? 'page' : undefined}
             href={`/workspace?org=${orgId}&tab=reviews`}

@@ -2238,3 +2238,22 @@ tbody tr:hover {
     display: block;
   }
 }
+
+.cycle-management {
+  max-width: 850px;
+  margin: 32px auto;
+  padding: 0 24px;
+}
+.cycle-section {
+  margin-top: 32px;
+  padding: 24px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.cycle-subteam {
+  margin: 16px 0;
+  padding: 0 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}

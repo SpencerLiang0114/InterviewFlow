@@ -47,14 +47,14 @@ isOneToOne: false
                   ]
                 },"audit_events": {
                   Row: {
-                    "actor_id": string | null,"application_id": string | null,"created_at": string,"event": string,"id": number,"organization_id": string
+                    "actor_id": string | null,"application_id": string | null,"created_at": string,"cycle_id": string | null,"details": Json | null,"event": string,"id": number,"organization_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id"?: string | null,"application_id"?: string | null,"created_at"?: string,"event": string,"id"?: never,"organization_id": string
+                    "actor_id"?: string | null,"application_id"?: string | null,"created_at"?: string,"cycle_id"?: string | null,"details"?: Json | null,"event": string,"id"?: never,"organization_id": string
                   }
                   Update: {
-                    "actor_id"?: string | null,"application_id"?: string | null,"created_at"?: string,"event"?: string,"id"?: never,"organization_id"?: string
+                    "actor_id"?: string | null,"application_id"?: string | null,"created_at"?: string,"cycle_id"?: string | null,"details"?: Json | null,"event"?: string,"id"?: never,"organization_id"?: string
                   }
                   Relationships: [
                     {
@@ -62,6 +62,12 @@ isOneToOne: false
       columns: ["application_id"]
 isOneToOne: false
       referencedRelation: "applications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "audit_events_cycle_id_fkey"
+      columns: ["cycle_id"]
+isOneToOne: false
+      referencedRelation: "cycles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "audit_events_organization_id_fkey"
@@ -93,14 +99,14 @@ isOneToOne: true
                   ]
                 },"cycles": {
                   Row: {
-                    "deadline": string,"eligibility": string,"form_definition": NonNullable<Json>,"id": string,"organization_id": string,"required_review_count": number,"slug": string,"state": string,"subteams": NonNullable<Json>,"timezone": string,"title": string
+                    "deadline": string,"eligibility": string,"form_definition": NonNullable<Json>,"id": string,"organization_id": string,"required_review_count": number,"revision": number,"slug": string,"state": string,"subteams": NonNullable<Json>,"timezone": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "deadline": string,"eligibility": string,"form_definition": NonNullable<Json>,"id"?: string,"organization_id": string,"required_review_count"?: number,"slug": string,"state": string,"subteams": NonNullable<Json>,"timezone"?: string,"title": string
+                    "deadline": string,"eligibility": string,"form_definition": NonNullable<Json>,"id"?: string,"organization_id": string,"required_review_count"?: number,"revision"?: number,"slug": string,"state": string,"subteams": NonNullable<Json>,"timezone"?: string,"title": string
                   }
                   Update: {
-                    "deadline"?: string,"eligibility"?: string,"form_definition"?: NonNullable<Json>,"id"?: string,"organization_id"?: string,"required_review_count"?: number,"slug"?: string,"state"?: string,"subteams"?: NonNullable<Json>,"timezone"?: string,"title"?: string
+                    "deadline"?: string,"eligibility"?: string,"form_definition"?: NonNullable<Json>,"id"?: string,"organization_id"?: string,"required_review_count"?: number,"revision"?: number,"slug"?: string,"state"?: string,"subteams"?: NonNullable<Json>,"timezone"?: string,"title"?: string
                   }
                   Relationships: [
                     {
@@ -133,14 +139,14 @@ isOneToOne: false
                   ]
                 },"organizations": {
                   Row: {
-                    "contact_email": string,"description": string,"id": string,"name": string,"slug": string
+                    "contact_email": string,"description": string,"id": string,"name": string,"revision": number,"slug": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "contact_email": string,"description": string,"id"?: string,"name": string,"slug": string
+                    "contact_email": string,"description": string,"id"?: string,"name": string,"revision"?: number,"slug": string
                   }
                   Update: {
-                    "contact_email"?: string,"description"?: string,"id"?: string,"name"?: string,"slug"?: string
+                    "contact_email"?: string,"description"?: string,"id"?: string,"name"?: string,"revision"?: number,"slug"?: string
                   }
                   Relationships: [
 
@@ -231,7 +237,28 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "save_application":
+            "manage_cycle":
+{ Args: { "p_deadline": string,"p_id": string,"p_revision": number,"p_state": string }; Returns: {
+              "deadline": string,
+"eligibility": string,
+"form_definition": NonNullable<Json>,
+"id": string,
+"organization_id": string,
+"required_review_count": number,
+"revision": number,
+"slug": string,
+"state": string,
+"subteams": NonNullable<Json>,
+"timezone": string,
+"title": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "cycles"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"save_application":
 { Args: { "p_data": Json,"p_id": string,"p_revision": number }; Returns: {
               "applicant_id": string,
 "created_at": string,
@@ -248,6 +275,42 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "applications"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"save_cycle":
+{ Args: { "p_data": Json,"p_id": string,"p_organization_id": string,"p_revision": number }; Returns: {
+              "deadline": string,
+"eligibility": string,
+"form_definition": NonNullable<Json>,
+"id": string,
+"organization_id": string,
+"required_review_count": number,
+"revision": number,
+"slug": string,
+"state": string,
+"subteams": NonNullable<Json>,
+"timezone": string,
+"title": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "cycles"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"save_organization_profile":
+{ Args: { "p_contact_email": string,"p_description": string,"p_id": string,"p_revision": number }; Returns: {
+              "contact_email": string,
+"description": string,
+"id": string,
+"name": string,
+"revision": number,
+"slug": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "organizations"
         isOneToOne: true
         isSetofReturn: false
       } },

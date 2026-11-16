@@ -35,7 +35,7 @@ try {
         await tx`insert into public.organizations(slug,name,description,contact_email) values(${slug},${name},'',${email}) returning id`;
       await tx`insert into public.memberships(organization_id,user_id,role,display_name) values(${org.id},${user.id},'owner',${name + ' owner'})`;
     });
-    console.log('Created organization and owner membership. Cycle creation is Milestone 2.');
+    console.log('Created organization and owner membership. Open /workspace and choose Cycles & profile to create a draft.');
   } else
     throw new Error(
       'Usage: pnpm bootstrap assign-local <application-uuid> OR organization <slug> <name> <verified-owner-email>',

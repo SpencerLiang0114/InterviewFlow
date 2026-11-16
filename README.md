@@ -53,10 +53,20 @@ After its intended owner has signed in and verified their email, an administrato
 pnpm bootstrap organization my-team "My Team" owner@example.test
 ```
 
-This uses `DATABASE_URL` to create the organization and owner transactionally, subject to the database’s applicant/staff conflict boundary. Cycle creation and invitations are the next milestone.
+This uses `DATABASE_URL` to create the organization and owner transactionally, subject to the database’s applicant/staff conflict boundary. The owner can then open **Cycles & profile** in the workspace to create and manage recruitment drafts. Invitations remain separate milestone work.
 
 ## Scope and next step
 
 See [Product](docs/PRODUCT.md), [Design](docs/DESIGN.md), and [Plan and verification](docs/PLAN.md). The first milestone deliberately uses a frozen seeded form and rubric. It includes no résumé upload, discussion posting, decision publication, or notification sender. Application receipts enqueue a durable notification intent, while the portal receipt is immediately available. The bounded delivery worker and Resend integration belong to Milestone 3; do not expect a `worker:once` command yet.
 
 Before a real pilot, implement the remaining milestones, including retention/deletion, résumé authorization, rate limits, operational logs, provider setup, and backup/restore verification. The proposed retention default is deletion 12 months after cycle closure; it is not yet implemented. No hosted deployment or real applicant pilot has been verified.
+
+## Manage cycles
+
+Owners and leads can create a private draft, return to it from **Cycles & profile**, and edit its slug, title, eligibility, deadline, display timezone, and subteams. Slugs are unique within an organization. Enter the deadline in UTC; public pages display it in the configured timezone. Draft deadlines must be in the future. Public organization description and contact email are editable on the same page.
+
+Every save checks the caller’s active owner/lead membership and the saved revision in PostgreSQL. Conflicting saves leave the local form intact and offer a reload; copy unsaved changes before reloading. Reviewers can read their organization’s drafts but cannot modify configuration. Applicants, other organizations and anonymous visitors cannot read drafts. Configuration audit records are available only to owners/leads through the authenticated API.
+
+New drafts start with an empty form and rubric and exactly two required reviews. Form/rubric builders and publication are separate work; this screen does not publish drafts. Published configuration is frozen, including the slug, metadata, form, subteams, rubric and review count. Published deadlines can only be extended. State transitions are **open → closed → archived**; closed cycles cannot reopen and archive is terminal. Close first, then archive with a second save. Each configuration/state save records the actor and before/after values in the audit log.
+
+Closing or archiving blocks new applications and new submissions. Existing applicants can still read their records, save unsubmitted drafts, and withdraw submitted applications. Submitted snapshots and review evidence remain immutable, and existing assignments can still be completed under the same two-review privacy gate. Archive does not delete data or revoke reviews. Cycle closure and application entry/submission are serialized in the database.

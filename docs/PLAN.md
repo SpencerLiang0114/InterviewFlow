@@ -39,3 +39,11 @@ The tests revealed and fixed non-RFC fixture UUIDs, a TanStack pagination-reset 
 ## Later milestones
 
 M2: operating a cycle without seed/admin tools. M3: interviews, decisions, outbox delivery and retries. M4: PDF storage, deletion, rate limiting, deployment/backup operations and pilot verification. Scheduling, assessments, AI ranking and marketplace discovery remain outside the release.
+
+## Milestone 2 — issue #1
+
+Migration 002 and `/workspace/cycles` add owner/lead draft management and public organization profile editing with optimistic revisions, tenant/role checks, metadata validation and before/after configuration audits. The published cycle lifecycle is open → closed → archived (terminal); deadlines only extend. Closure blocks application entry/submission while preserving draft saves, withdrawals, submitted evidence and ongoing reviews. Application entry/submission lock the cycle against concurrent closure. Form/rubric builders and publication remain separate work; new drafts initialize empty definitions and require two independent reviews.
+
+Verification adds direct-API cycle integration coverage and browser creation/reopening/editing without administrative cycle setup, including stale-tab copy preservation and mobile accessibility. Existing M1 privacy and immutable-evidence tests remain in the suite.
+
+Verified locally on November 16, 2026: fresh migration/seed reset, typecheck, lint, 4 unit tests, 11 preserved M1 integration scenarios plus 4 cycle-management groups, all 6 browser tests, and production build. The new management screen passes a 390px overflow check and an axe scan with zero violations. Hosted rollout remains unverified.

@@ -37,3 +37,18 @@ export async function saveReview(
 export async function loadReviewDraft(id: string) {
   return reviews.loadReviewDraft(id);
 }
+import * as cycles from '@/modules/cycles/mutations';
+export async function saveCycle(orgId: string, id: string | null, version: number, input: unknown) {
+  return cycles.saveCycle(orgId, id, version, input);
+}
+export async function manageCycle(id: string, version: number, state: string, deadline: string) {
+  return cycles.manageCycle(id, version, state, deadline);
+}
+export async function saveOrganizationProfile(
+  id: string,
+  version: number,
+  description: string,
+  contact: string,
+) {
+  return cycles.saveOrganizationProfile(id, version, description, contact);
+}
