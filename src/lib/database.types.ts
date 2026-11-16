@@ -407,6 +407,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"staff_queue":
+{ Args: { "p_application_id"?: string,"p_cycle_id": string,"p_filters"?: Json,"p_my_reviews"?: boolean,"p_org_id": string,"p_page"?: number }; Returns: Json
+                           },
 "start_application":
 { Args: { "p_cycle_id": string }; Returns: string
                            },

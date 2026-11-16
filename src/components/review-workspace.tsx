@@ -20,7 +20,7 @@ import {
   validateReview,
   type ReviewContent,
 } from '@/lib/domain';
-import { filterRows, readFilters, reviewHref } from '@/lib/queue';
+import { reviewHref } from '@/lib/queue';
 import { saveReview, loadReviewDraft } from '@/app/actions';
 import { useAutosave } from '@/hooks/use-autosave';
 import { SaveStatus, Conflict } from '@/components/save-status';
@@ -44,17 +44,10 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
     (r, v) => saveReview(data.assignmentId!, r, v),
     data.own?.updated_at,
   );
-  const p = new URLSearchParams(returnTo.split('?')[1]);
-  const isMyQueue = p.get('tab') === 'reviews';
-  const candidates = isMyQueue ? data.rows.filter((r) => r.myAssignment) : data.rows;
-  const filtered = filterRows(candidates, readFilters(p));
-  const queue = filtered.some((r) => r.id === data.application.id)
-    ? filtered
-    : [data.row, ...filtered];
-  const index = queue.findIndex((r) => r.id === data.application.id);
-  const next = queue.slice(index + 1).find((r) => r.myAssignment && !r.myCompleted);
-  const navigate = async (id: string) => {
-    if (busy) return;
+  const { queue, myReviews: isMyQueue } = data;
+  const { previousId, nextId, nextReviewId } = queue;
+  const navigate = async (id: string | null) => {
+    if (!id || busy) return;
     if (canReview && !locked && !(await saver.flush())) return;
     router.push(reviewHref(id, data.org.id, data.cycle.id, returnTo));
   };
@@ -69,13 +62,13 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
         target.closest('input,textarea,select,button,a,[contenteditable="true"]')
       )
         return;
-      if (e.key === '[' && index > 0) {
+      if (e.key === '[' && previousId) {
         e.preventDefault();
-        void navigate(queue[index - 1].id);
+        void navigate(previousId);
       }
-      if (e.key === ']' && index < queue.length - 1) {
+      if (e.key === ']' && nextId) {
         e.preventDefault();
-        void navigate(queue[index + 1].id);
+        void navigate(nextId);
       }
     };
     window.addEventListener('keydown', key);
@@ -139,7 +132,8 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
                   setErrors([result.error]);
                   return;
                 }
-                if (next) router.push(reviewHref(next.id, data.org.id, data.cycle.id, returnTo));
+                if (nextReviewId)
+                  router.push(reviewHref(nextReviewId, data.org.id, data.cycle.id, returnTo));
                 else router.refresh();
               } catch {
                 setErrors([
@@ -221,7 +215,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
                 <Button type="submit" disabled={busy || saver.state.kind === 'conflict'}>
                   {busy
                     ? 'Submitting review…'
-                    : next
+                    : nextReviewId
                       ? 'Submit review and open next'
                       : 'Submit review'}
                   <Check size={16} />
@@ -252,7 +246,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
       {data.unlockedAt ? (
         <>
           <p className="muted">
-            All {data.row.required} required reviews are complete. Screening contributions were
+            All {queue.row.required} required reviews are complete. Screening contributions were
             locked on {formatDate(data.unlockedAt, timezone)}.
           </p>
           <div className="peer-grid">
@@ -295,8 +289,8 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
             <strong>Peer reviews unlock when all required reviews are submitted.</strong>
           </p>
           <p className="muted">
-            {data.row.completed} of {data.row.required} reviews submitted. Each reviewer gets space
-            to form an independent perspective.
+            {queue.row.completed} of {queue.row.required} reviews submitted. Each reviewer gets
+            space to form an independent perspective.
           </p>
         </div>
       )}
@@ -321,23 +315,23 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
         </div>
         <div className="queue-navigation">
           <span>
-            {index + 1} of {queue.length}
+            {queue.position} of {queue.total}
           </span>
           <button
             className="icon-button"
-            disabled={index === 0 || busy}
+            disabled={!previousId || busy}
             aria-label="Previous applicant"
             title="Previous applicant ["
-            onClick={() => void navigate(queue[index - 1].id)}
+            onClick={() => void navigate(previousId)}
           >
             <ChevronLeft size={19} />
           </button>
           <button
             className="icon-button"
-            disabled={index === queue.length - 1 || busy}
+            disabled={!nextId || busy}
             aria-label="Next applicant"
             title="Next applicant ]"
-            onClick={() => void navigate(queue[index + 1].id)}
+            onClick={() => void navigate(nextId)}
           >
             <ChevronRight size={19} />
           </button>
@@ -347,7 +341,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
         <label>
           Application queue
           <select value={data.application.id} onChange={(e) => void navigate(e.target.value)}>
-            {queue.map((r) => (
+            {queue.rows.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
                 {r.myCompleted ? ' · Submitted' : ''}
@@ -386,12 +380,11 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
           <div className="rail-heading">
             <h2>{isMyQueue ? 'My queue' : 'Applications'}</h2>
             <p>
-              {queue.filter((r) => r.myCompleted).length} of{' '}
-              {queue.filter((r) => r.myAssignment).length} assigned reviews done
+              {queue.myCompleted} of {queue.myAssigned} assigned reviews done
             </p>
           </div>
           <div className="rail-list">
-            {queue.map((r) => (
+            {queue.rows.map((r) => (
               <button
                 key={r.id}
                 className={r.id === data.application.id ? 'selected' : ''}
@@ -403,8 +396,8 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
                   {r.myCompleted && <Check size={14} />}
                 </span>
                 <span className="queue-meta">
-                  {data.application.snapshot.subteams.find((s) => s.id === r.preferences[0])
-                    ?.name ?? r.preferences[0]}
+                  {data.application.snapshot.subteams.find((s) => s.id === r.preference)?.name ??
+                    r.preference}
                   <span>
                     {r.myAssignment
                       ? r.myCompleted
@@ -423,7 +416,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
         <div className="reading-column">
           <div className="document-topline">
             <span className="badge subtle">
-              {data.row.stage === 'deliberation' ? 'Ready to discuss' : 'Screening'}
+              {queue.row.stage === 'deliberation' ? 'Ready to discuss' : 'Screening'}
             </span>
             <span>Submitted {formatDate(data.application.submittedAt, timezone)}</span>
           </div>

@@ -1,7 +1,7 @@
 'use client';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useOptimistic, useRef, useTransition } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Search,
   ArrowUpRight,
@@ -11,45 +11,64 @@ import {
   CircleCheck,
 } from 'lucide-react';
 import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from '@tanstack/react-table';
-import type { StaffRow } from '@/modules/reviews/service';
-import { filterRows, readFilters, reviewHref, views, inView } from '@/lib/queue';
+import type { StaffQueue, StaffRow } from '@/modules/reviews/service';
+import { readFilters, reviewHref, views } from '@/lib/queue';
 import { formatDate, type Subteam } from '@/lib/domain';
 import { Empty } from '@/components/states';
 export function ApplicationTable({
-  rows,
+  queue,
   subteams,
-  staff,
   orgId,
   cycleId,
   timezone,
   emptyMessage,
   myReviews = false,
 }: {
-  rows: StaffRow[];
+  queue: StaffQueue;
   subteams: Subteam[];
-  staff: { user_id: string; display_name: string }[];
   orgId: string;
   cycleId: string;
   timezone: string;
   emptyMessage: React.ReactNode;
   myReviews?: boolean;
 }) {
-  const params = useSearchParams();
+  const router = useRouter();
+  const params = useSearchParams().toString();
   const pathname = usePathname();
-  const f = readFilters(new URLSearchParams(params.toString()));
-  const base = myReviews ? rows.filter((r) => r.myAssignment) : rows;
-  const filtered = filterRows(base, f);
-  const pages = Math.max(1, Math.ceil(filtered.length / 50));
-  const page = Math.min(f.page, pages);
-  const data = filtered.slice((page - 1) * 50, page * 50);
+  const [pending, startTransition] = useTransition();
+  const [requested, setRequested] = useOptimistic(params);
+  const search = useRef<HTMLInputElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(null);
+  const f = readFilters(new URLSearchParams(requested));
+  const { rows: data, total, filtered, page, pages, pageSize } = queue;
+  useEffect(() => {
+    const restoreSearch = () => {
+      if (timer.current) clearTimeout(timer.current);
+      if (search.current)
+        search.current.value = readFilters(new URLSearchParams(location.search)).q;
+    };
+    window.addEventListener('popstate', restoreSearch);
+    return () => {
+      window.removeEventListener('popstate', restoreSearch);
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
   const set = (key: string, value: string) => {
-    const p = new URLSearchParams(window.location.search);
+    if (timer.current) clearTimeout(timer.current);
+    const p = new URLSearchParams(requested);
+    const searchValue = search.current?.value ?? '';
+    const searchChanged = searchValue !== (p.get('q') ?? '');
+    if (searchValue) p.set('q', searchValue);
+    else p.delete('q');
     if (value) p.set(key, value);
     else p.delete(key);
-    if (key !== 'page') p.delete('page');
-    window.history.replaceState(null, '', `${pathname}?${p}`);
+    if (key !== 'page' || searchChanged) p.delete('page');
+    startTransition(() => {
+      setRequested(p.toString());
+      router.replace(`${pathname}?${p}`, { scroll: false });
+    });
   };
-  const returnTo = `${pathname}?${params.toString()}`;
+  const returnTo = `${pathname}?${params}`;
   const columns = useMemo<ColumnDef<StaffRow>[]>(
     () => [
       {
@@ -144,10 +163,7 @@ export function ApplicationTable({
         id: 'next',
         header: 'Next action',
         cell: ({ row }) => (
-          <Link
-            className="row-action"
-            href={reviewHref(row.original.id, orgId, cycleId, returnTo)}
-          >
+          <Link className="row-action" href={reviewHref(row.original.id, orgId, cycleId, returnTo)}>
             {myReviews
               ? row.original.myCompleted
                 ? 'View review'
@@ -169,8 +185,7 @@ export function ApplicationTable({
     manualPagination: true,
     autoResetPageIndex: false,
   });
-  const outstanding = base.filter((r) => !r.myCompleted).length;
-  const nextReview = myReviews ? filtered.find((r) => !r.myCompleted) : undefined;
+  const outstanding = total - queue.myCompleted;
   return (
     <>
       <div className="page-heading">
@@ -180,7 +195,7 @@ export function ApplicationTable({
           </p>
           <h1>
             {myReviews ? 'My reviews' : 'Applications'}
-            <span className="title-count">{base.length}</span>
+            <span className="title-count">{total}</span>
           </h1>
           <p className="muted">
             {myReviews
@@ -188,11 +203,8 @@ export function ApplicationTable({
               : 'Keep every application moving, one thoughtful review at a time.'}
           </p>
         </div>
-        {nextReview && (
-          <Link
-            className="button"
-            href={reviewHref(nextReview.id, orgId, cycleId, returnTo)}
-          >
+        {queue.continueId && (
+          <Link className="button" href={reviewHref(queue.continueId, orgId, cycleId, returnTo)}>
             Continue reviewing
             <ArrowUpRight size={16} />
           </Link>
@@ -202,7 +214,7 @@ export function ApplicationTable({
         <div className="attention-line">
           <CircleCheck size={17} />
           <span>
-            {base.length - outstanding} of {base.length} reviews submitted. {outstanding} remaining.
+            {queue.myCompleted} of {total} reviews submitted. {outstanding} remaining.
           </span>
         </div>
       ) : (
@@ -214,7 +226,7 @@ export function ApplicationTable({
               onClick={() => set('view', v.id)}
             >
               {v.label}
-              <span>{base.filter((r) => inView(r, v.id)).length}</span>
+              <span>{queue.views[v.id]}</span>
             </button>
           ))}
         </div>
@@ -226,8 +238,12 @@ export function ApplicationTable({
           <input
             placeholder="Search applicants…"
             defaultValue={f.q}
-            key={params.get('view')}
-            onChange={(e) => set('q', e.target.value)}
+            ref={search}
+            onChange={(e) => {
+              if (timer.current) clearTimeout(timer.current);
+              const value = e.target.value;
+              timer.current = setTimeout(() => set('q', value), 250);
+            }}
           />
         </label>
         <label>
@@ -253,9 +269,9 @@ export function ApplicationTable({
             onChange={(e) => set('reviewer', e.target.value)}
           >
             <option value="">All reviewers</option>
-            {staff.map((s) => (
-              <option key={s.user_id} value={s.user_id}>
-                {s.display_name}
+            {queue.staff.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
               </option>
             ))}
           </select>
@@ -324,24 +340,22 @@ export function ApplicationTable({
         </div>
       ) : (
         <Empty
-          title={
-            base.length ? 'No applications match these filters' : 'No applications to review yet'
-          }
+          title={total ? 'No applications match these filters' : 'No applications to review yet'}
         >
-          {base.length ? 'Try another name or clear your filters.' : emptyMessage}
+          {total ? 'Try another name or clear your filters.' : emptyMessage}
         </Empty>
       )}
       <div className="table-footer">
-        <span>
-          {filtered.length
-            ? `${(page - 1) * 50 + 1}–${Math.min(page * 50, filtered.length)} of ${filtered.length} applications`
+        <span aria-live="polite">
+          {filtered
+            ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, filtered)} of ${filtered} applications`
             : '0 applications'}
         </span>
         <div>
           <button
             className="icon-button"
             aria-label="Previous page"
-            disabled={page === 1}
+            disabled={page === 1 || pending}
             onClick={() => set('page', String(page - 1))}
           >
             <ChevronLeft size={18} />
@@ -352,7 +366,7 @@ export function ApplicationTable({
           <button
             className="icon-button"
             aria-label="Next page"
-            disabled={page === pages}
+            disabled={page === pages || pending}
             onClick={() => set('page', String(page + 1))}
           >
             <ChevronRight size={18} />

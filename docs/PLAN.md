@@ -14,7 +14,7 @@ Trade-offs: freeze a usable form/rubric in this milestone; defer builders to M2.
 
 Dependency choices: Next 16.4.6 and React 19.3.1, with supported TypeScript 5.9 and ESLint 9 peer ranges for the installed Next lint tooling. ESLint 9 is deprecated upstream; upgrade with compatible lint plugins before a real pilot. TanStack Table 8 supplies the small table API used here. All resolutions are recorded in the lockfile. The shadcn CLI registry request failed twice; its button was retrieved from the official registry and adapted to the installed standalone Radix Slot package.
 
-The 200-applicant pilot table filters actual authorized records, with URL state and 50-row pages. It currently loads the bounded pilot dataset into its table model; move queries/counts/pagination to SQL before supporting cycles beyond Supabase's 1,000-row response cap. No hidden review content is used for counts or filtering. Successful saves invalidate the affected route to preserve acknowledged drafts on browser Back. Next development Server Function argument logging is disabled so OTPs, answers and review notes are not recorded by it.
+The staff queue uses URL filters and database pagination with 50-row pages. View badges and My reviews progress count all authorized applications in the selected cycle. The table footer reports the total for the active filters. Successful saves invalidate the affected route to preserve acknowledged drafts on browser Back. Next development Server Function argument logging is disabled so OTPs, answers and review notes are not recorded by it.
 
 ## Verification
 
@@ -73,3 +73,12 @@ Direct API tests cover role grants, organization isolation, token and email bind
 The staff queue and review detail URLs carry the organization and cycle UUIDs. The workspace checks the pair against active membership and the cycle’s organization. Owners and leads can select drafts and continue to cycle management. Reviewers can select published cycles and see their assigned applications. Review navigation uses the selected cycle and retains queue filters when returning to the list. Deadlines, receipts, and review timestamps use the configured cycle timezone.
 
 Browser coverage exercises two organizations with overlapping applicant names, open through archived cycles, role-specific empty states, denied scope, queue filters, and Back navigation. Tokyo fixtures verify that dates show the correct local day and year. This change uses the existing schema and row policies.
+
+
+## Milestone 2 — issue #6
+
+Migration 006 adds the caller-authorized `staff_queue` query. PostgreSQL selects the cycle, applies queue filters, and returns exact counts and one page in a single snapshot. View badges and My reviews progress cover the cycle. The reviewer filter lists active assignees visible in the selected queue. Progress includes completed revoked assignments and excludes unfinished inactive assignments. The query uses assignment and workflow metadata and leaves peer review evidence behind the existing discussion gate.
+
+Review detail computes the applicant's position, neighboring IDs, and next outstanding review across the filtered queue. It returns up to 50 names and statuses for the review rail. Back preserves the source filters and page, and a direct link without queue context returns to the page containing the application.
+
+Integration fixtures cover one 1,052-applicant cycle and two 200-applicant cycles in the same organization. Browser coverage exercises literal searches, combined filters, deep pages, direct links, and navigation across a page boundary. Local `EXPLAIN (ANALYZE, BUFFERS)` under authenticated RLS used the cycle index on applications, the workflow primary key, and the assignment index on application ID for filtered lead and reviewer queues and deep detail. The existing indexes covered those access paths.

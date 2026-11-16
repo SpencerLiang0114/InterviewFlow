@@ -1,4 +1,3 @@
-import type { StaffRow } from '@/modules/reviews/service';
 export type SearchParams = Record<string, string | string[] | undefined>;
 
 export function staffHref(path: string, params: SearchParams) {
@@ -37,7 +36,7 @@ export function readFilters(params: URLSearchParams): Filters {
     reviewer: params.get('reviewer') ?? '',
     completion: params.get('completion') ?? '',
     sort: params.get('sort') ?? 'newest',
-    page: Number.isInteger(page) && page > 0 ? page : 1,
+    page: Number.isInteger(page) && page > 0 ? Math.min(page, 2_147_483_647) : 1,
   };
 }
 export const views = [
@@ -46,31 +45,4 @@ export const views = [
   { id: 'awaiting', label: 'Awaiting reviews' },
   { id: 'ready', label: 'Ready to discuss' },
   { id: 'pending', label: 'Decision pending' },
-];
-export function inView(row: StaffRow, view: string) {
-  if (view === 'unassigned') return row.assigned < row.required;
-  if (view === 'awaiting') return row.assigned === row.required && row.completed < row.required;
-  if (view === 'ready') return row.unlocked && row.stage === 'deliberation';
-  if (view === 'pending') return row.stage === 'decision_ready';
-  return true;
-}
-export function filterRows(rows: StaffRow[], f: Filters) {
-  return rows
-    .filter(
-      (r) =>
-        inView(r, f.view) &&
-        r.name.toLowerCase().includes(f.q.toLowerCase()) &&
-        (!f.subteam || r.preferences.includes(f.subteam)) &&
-        (!f.stage || r.stage === f.stage) &&
-        (!f.reviewer || r.reviewers.some((m) => m.id === f.reviewer)) &&
-        (!f.completion ||
-          (f.completion === 'complete' ? r.completed === r.required : r.completed < r.required)),
-    )
-    .sort((a, b) =>
-      f.sort === 'name'
-        ? a.name.localeCompare(b.name) || a.id.localeCompare(b.id)
-        : (f.sort === 'oldest'
-            ? a.submittedAt.localeCompare(b.submittedAt)
-            : b.submittedAt.localeCompare(a.submittedAt)) || a.id.localeCompare(b.id),
-    );
-}
+] as const;
