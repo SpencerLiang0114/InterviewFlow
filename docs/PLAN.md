@@ -1,0 +1,41 @@
+# Build status
+
+## Milestone 1 — complete locally
+
+Completed and verified on November 16, 2026. The stopping boundary is submission → two independent reviews → unlocked evidence. Next execution starts Milestone 2: cycle configuration, invitations, assignment preview/commit, recusal/replacement, and discussion posting.
+
+## Architecture
+
+Next.js App Router / React / TypeScript / pnpm, Tailwind and the official shadcn button, React Hook Form + Zod, TanStack Table. Supabase provides PostgreSQL and email OTP with cookie-aware SSR. Server-only module services use the caller's credentials; RLS applies to direct API traffic too. Public cycle fields and private rubrics are physically separated. Protected writes use narrowly granted functions with pinned search paths and explicit identity checks. No ORM or general service-role request client.
+
+Migration 001 establishes organizations, live membership, frozen cycles, versioned applications, workflow gates, assignments, immutable reviews, audit and receipt outbox events. Submission, review completion and assignment changes serialize on the application row. Completed revoked assignments still count; unfinished revoked tasks do not. Membership changes serialize on the organization row to enforce the inverse applicant/staff conflict boundary.
+
+Trade-offs: freeze a usable form/rubric in this milestone; defer builders to M2. Defer PDF upload to M4 as explicitly permitted; no upload UI. Store receipt notification intent transactionally now; delivery worker/provider integration is M3. Seed only implemented states; waitlist fixtures arrive with M3 rather than introducing premature decision tables. Anonymous reads return only deliberately public org/cycle fields. Local database administrator tooling is separate from application code.
+
+Dependency choices: Next 16.4.6 and React 19.3.1, with supported TypeScript 5.9 and ESLint 9 peer ranges for the installed Next lint tooling. ESLint 9 is deprecated upstream; upgrade with compatible lint plugins before a real pilot. TanStack Table 8 supplies the small table API used here. All resolutions are recorded in the lockfile. The shadcn CLI registry request failed twice; its button was retrieved from the official registry and adapted to the installed standalone Radix Slot package.
+
+The 200-applicant pilot table filters actual authorized records, with URL state and 50-row pages. It currently loads the bounded pilot dataset into its table model; move queries/counts/pagination to SQL before supporting cycles beyond Supabase's 1,000-row response cap. No hidden review content is used for counts or filtering. Successful saves invalidate the affected route to preserve acknowledged drafts on browser Back. Next development Server Function argument logging is disabled so OTPs, answers and review notes are not recorded by it.
+
+## Verification
+
+- [x] Local Supabase/PostgreSQL 17 starts; migration and seed repeatedly reset successfully. Database TypeScript types generated from the running schema.
+- [x] `pnpm typecheck`, `pnpm lint` (zero warnings), `pnpm test` (4 tests), and `pnpm build`.
+- [x] `pnpm test:integration`: 11 scenarios with real, separately authenticated email OTP sessions. Verified direct API tenant/assignment/ownership isolation; private drafts and pre-gate submitted reviews; stale and null revisions; duplicate concurrent submission with one receipt/outbox event; immutable snapshots and reviews; concurrent final reviews; membership and assignment revocation; completed revoked contributions; replacement after recusal; frozen form/rubric; server deadline enforcement; and withdrawal.
+- [x] `pnpm test:e2e`: 4 Playwright tests. Verified public page, real OTP application and persistent receipt, two independent reviewers, pre-gate HTML/response payload exclusion, lead evidence, applicant denied private review, autosave failure/retry, stale-tab copy preservation, failed review submission remaining open, keyboard queue navigation and acknowledged draft recovery with browser Back.
+- [x] 390px and 1440px layouts checked. Axe scans: zero violations for public mobile, staff table, desktop review, and mobile evaluation. Screenshots inspected in `docs/screenshots`. No manual screen-reader certification claimed.
+
+No credentials or local-infrastructure blocker remains for this milestone. GitHub Actions configuration is present but has not run on GitHub. Production Node build and local runtime smoke checks passed: public pages load with private/no-store headers and anonymous workspace access reaches sign-in. Hosted deployment, real email providers, private file delivery, later decision/publication workflows, and a real pilot are unverified.
+
+The tests revealed and fixed non-RFC fixture UUIDs, a TanStack pagination-reset loop, stale client navigation after a saved review, and mobile landmark/heading omissions. These are protected by the current browser suite.
+
+## Primary references checked at setup
+
+- https://nextjs.org/docs/app/guides/data-security — server-only DAL and authorization on every mutation.
+- https://supabase.com/docs/guides/auth/server-side/creating-a-client — SSR cookie clients, verified claims/user identity.
+- https://supabase.com/docs/guides/auth/auth-email-passwordless — request and verify email OTP.
+- https://supabase.com/docs/guides/database/postgres/row-level-security — row policies and caller-preserving views.
+- https://supabase.com/docs/guides/database/functions — restricted execution and empty search paths for privileged transitions.
+
+## Later milestones
+
+M2: operating a cycle without seed/admin tools. M3: interviews, decisions, outbox delivery and retries. M4: PDF storage, deletion, rate limiting, deployment/backup operations and pilot verification. Scheduling, assessments, AI ranking and marketplace discovery remain outside the release.

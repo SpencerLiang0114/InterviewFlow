@@ -1,1 +1,62 @@
 # InterviewFlow
+
+A recruitment workspace for student teams. Milestone 1 connects real email OTP authentication, persistent applications, and two independent reviews. The included teams and applicants are fictional.
+
+## Run locally
+
+Requirements: Node.js 24+, pnpm 10.32.1, and a running Docker engine. No hosted credentials or real email delivery are needed for local development.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm db:start
+pnpm local:env
+pnpm dev
+```
+
+Open [the application page](http://127.0.0.1:3000/teams/fieldwork/fall-2026). Sign in with an `example.test` address and read its actual OTP in [the local email inbox](http://127.0.0.1:54324). Local email stays in this inbox; it is not sent to recipients.
+
+The generated `.env.local` is ignored. Ordinary application requests use only the publishable key plus the caller’s session. The database administrator connection is confined to fixture tests and the explicitly invoked bootstrap script.
+
+## Try the whole first milestone
+
+1. Sign in with a new fictional address such as `new-applicant@example.test`. Complete the form, review the full copy, and explicitly submit. Copy the application UUID from its URL.
+2. Run `pnpm bootstrap assign-local <application-uuid>`. This local administrator fixture command assigns `reviewer1@example.test` and `reviewer2@example.test`. Operational assignment controls are Milestone 2.
+3. In separate browser profiles, sign in as each reviewer through the normal OTP flow. Open [My reviews](http://127.0.0.1:3000/workspace?tab=reviews). Submit the first evaluation; the second reviewer still cannot see it. Submit the second evaluation to unlock both perspectives.
+4. Sign in as `lead@example.test` and open [Applications](http://127.0.0.1:3000/workspace). Search for the applicant and read the unlocked evidence. The applicant portal continues to show only the submitted copy.
+
+Other fixture accounts: `reviewer3@example.test` through `reviewer8@example.test`, `other-lead@example.test`, and `applicant1@example.test` through `applicant200@example.test`. There are 185 submitted, five withdrawn, and ten draft primary applications. Sixty have completed screening, fifty have one completed review, and the remaining submissions need reviews or assignments. One assignment is recused. Waitlist fixtures will be added with decision publication in Milestone 3.
+
+`pnpm db:reset` deletes the **local** database and restores the fixtures. IDs and fictional content are deterministic; the seeded deadline is 90 days after reset so the workflow remains runnable. Regenerate SQL after editing fixtures with `pnpm exec tsx scripts/generate-seed.ts`. Never point local fixture tooling at a real pilot database.
+
+## Verify
+
+```sh
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm test:integration
+pnpm db:reset
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm build
+```
+
+Integration tests use separate real OTP sessions, direct Supabase APIs, and administrator-only fixture setup. They mutate memberships and assignments, so reset before browser testing or a clean demonstration. Browser tests cover the public page, submission, two reviewers, lead evidence, responsive layouts, stale-tab recovery, and a failed autosave. Screenshots are in `docs/screenshots`; they illustrate UI behavior, while integration assertions verify database boundaries. GitHub Actions runs the same checks on a fresh local stack.
+
+To run the Node production build locally: `pnpm build && pnpm start`. Stop an existing development server on port 3000 first. A hosted deployment needs a Supabase project, the migration, public URL/publishable key, and supported Supabase Auth SMTP settings using the OTP template. Runtime application code does not need a service-role secret.
+
+## Bootstrap an organization
+
+After its intended owner has signed in and verified their email, an administrator can run:
+
+```sh
+pnpm bootstrap organization my-team "My Team" owner@example.test
+```
+
+This uses `DATABASE_URL` to create the organization and owner transactionally, subject to the database’s applicant/staff conflict boundary. Cycle creation and invitations are the next milestone.
+
+## Scope and next step
+
+See [Product](docs/PRODUCT.md), [Design](docs/DESIGN.md), and [Plan and verification](docs/PLAN.md). The first milestone deliberately uses a frozen seeded form and rubric. It includes no résumé upload, discussion posting, decision publication, or notification sender. Application receipts enqueue a durable notification intent, while the portal receipt is immediately available. The bounded delivery worker and Resend integration belong to Milestone 3; do not expect a `worker:once` command yet.
+
+Before a real pilot, implement the remaining milestones, including retention/deletion, résumé authorization, rate limits, operational logs, provider setup, and backup/restore verification. The proposed retention default is deletion 12 months after cycle closure; it is not yet implemented. No hosted deployment or real applicant pilot has been verified.
