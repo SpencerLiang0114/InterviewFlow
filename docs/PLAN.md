@@ -59,3 +59,11 @@ Coverage includes definition and answer validation, direct API publication attem
 Migration 004 and `/workspace/staff` add the organization roster and authenticated membership transitions. The database checks the actor’s live role and the target’s revision under the organization lock. The membership trigger protects the last active owner and applies the same-organization applicant conflict rule to role grants and reactivation. Deactivation revokes assignments in the same transaction as the membership and audit updates. Completed reviews and frozen gate records are preserved.
 
 Direct API tests use real OTP sessions to verify role and tenant boundaries, self-escalation, competing last-owner transitions, applicant conflicts, revocation, and audit access. The browser suite covers the confirmation, a reviewer submitting from an open tab after revocation, and another owner restoring access.
+
+## Milestone 2 — issue #4
+
+Migration 005 adds staff invitations and one private outbox intent per successful issuance. The outbox links directly to the invitation, which supplies the recipient and lifecycle. The future delivery worker will need to provision a versioned delivery token and check that the invitation is still pending before sending. PostgreSQL stores only the SHA-256 hash of the 256-bit copy-link token.
+
+Acceptance checks the current verified email, link, invitation status, and membership boundary under the organization lock. It consumes the invitation and grants membership atomically. The link carries the secret in the URL fragment. The browser removes it from the address bar and keeps it in tab-scoped session storage through OTP sign-in. Invitation audit events record actor, invitation ID, and role.
+
+Direct API tests cover role grants, organization isolation, token and email binding, concurrent issuance and single use, the applicant boundary, and the private outbox. The browser test copies the link, redeems it after real email OTP, checks the resulting reviewer workspace, and verifies invitation status updates in the staff directory.

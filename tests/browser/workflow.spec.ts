@@ -11,6 +11,9 @@ test.beforeAll(() => {
 });
 async function signIn(page: Page, email: string, next = '/dashboard') {
   await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
+  await enterOtp(page, email);
+}
+async function enterOtp(page: Page, email: string) {
   await page.getByLabel('Email address').fill(email);
   const since = Date.now();
   await page.getByRole('button', { name: 'Email me a code' }).click();
@@ -19,6 +22,63 @@ async function signIn(page: Page, email: string, next = '/dashboard') {
   await page.getByRole('button', { name: 'Verify and continue' }).click();
   await expect(page).not.toHaveURL(/sign-in/);
 }
+
+test('staff invitation survives email OTP and opens the invited reviewer workspace', async ({
+  page,
+  browser,
+}) => {
+  const directory = `/workspace/staff?org=${ORG}`;
+  await signIn(page, 'lead@example.test', directory);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const email = `browser-invite-${randomUUID()}@example.test`;
+  await page.getByLabel('Invitee email').fill(email);
+  await page.getByLabel('Invitation role').selectOption('reviewer');
+  await page.getByRole('button', { name: 'Create invitation' }).click();
+  const row = page.getByRole('listitem').filter({ hasText: email });
+  await expect(row.getByText('reviewer · Pending')).toBeVisible();
+  const link = await page.getByLabel('Invitation link').inputValue();
+  await page.getByRole('button', { name: 'Copy invitation link' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Invitation link copied.' }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+
+  const context = await browser.newContext();
+  try {
+    const invitee = await context.newPage();
+    const requestUrls: string[] = [];
+    invitee.on('request', (request) => requestUrls.push(request.url()));
+    const { pathname, hash } = new URL(link);
+    expect(hash).toMatch(/^#[a-f0-9]{64}$/);
+    await invitee.goto(link);
+    await expect(invitee).toHaveURL(new URL(pathname, link).href);
+    await invitee.getByRole('button', { name: 'Sign in to continue' }).click();
+    await expect(invitee).toHaveURL(`/sign-in?next=${encodeURIComponent(pathname)}`);
+    await enterOtp(invitee, email);
+    await expect(invitee).toHaveURL(new URL(pathname, link).href);
+    await invitee.getByRole('button', { name: 'Accept invitation' }).click();
+    await expect(invitee).toHaveURL(`/workspace?org=${ORG}`);
+    await expect(invitee.getByRole('link', { name: 'My reviews' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(invitee.getByRole('link', { name: 'Cycles & profile' })).toHaveCount(0);
+    expect(requestUrls.some((url) => url.includes(hash.slice(1)))).toBe(false);
+    await invitee.goto(directory);
+    await expect(invitee.getByRole('heading', { name: 'Staff invitations' })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+  await page.reload();
+  await expect(row.getByText('reviewer · Accepted')).toBeVisible();
+
+  const revoked = `browser-revoke-${randomUUID()}@example.test`;
+  await page.getByLabel('Invitee email').fill(revoked);
+  await page.getByRole('button', { name: 'Create invitation' }).click();
+  await page.getByRole('button', { name: `Revoke invitation for ${revoked}` }).click();
+  const revokedRow = page.getByRole('listitem').filter({ hasText: revoked });
+  await expect(revokedRow.getByText('reviewer · Revoked')).toBeVisible();
+});
 async function fillReview(page: Page, note: string) {
   for (const criterion of ['motivation', 'learning', 'collaboration']) {
     await page.locator(`#level-${criterion}`).selectOption('3');

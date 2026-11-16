@@ -153,14 +153,14 @@ isOneToOne: false
                   ]
                 },"outbox_events": {
                   Row: {
-                    "application_id": string,"created_at": string,"deduplication_key": string,"id": string,"kind": string
+                    "application_id": string | null,"created_at": string,"deduplication_key": string,"id": string,"invitation_id": string | null,"kind": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "application_id": string,"created_at"?: string,"deduplication_key": string,"id"?: string,"kind": string
+                    "application_id"?: string | null,"created_at"?: string,"deduplication_key": string,"id"?: string,"invitation_id"?: string | null,"kind": string
                   }
                   Update: {
-                    "application_id"?: string,"created_at"?: string,"deduplication_key"?: string,"id"?: string,"kind"?: string
+                    "application_id"?: string | null,"created_at"?: string,"deduplication_key"?: string,"id"?: string,"invitation_id"?: string | null,"kind"?: string
                   }
                   Relationships: [
                     {
@@ -168,6 +168,12 @@ isOneToOne: false
       columns: ["application_id"]
 isOneToOne: false
       referencedRelation: "applications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "outbox_events_invitation_id_fkey"
+      columns: ["invitation_id"]
+isOneToOne: false
+      referencedRelation: "staff_invitations"
       referencedColumns: ["id"]
     }
                   ]
@@ -231,13 +237,41 @@ isOneToOne: false
       referencedColumns: ["id","application_id","organization_id","reviewer_id"]
     }
                   ]
+                },"staff_invitations": {
+                  Row: {
+                    "accepted_at": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"organization_id": string,"revoked_at": string | null,"role": string,"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"created_at"?: string,"email": string,"expires_at"?: string,"id"?: string,"organization_id": string,"revoked_at"?: string | null,"role": string,"token_hash": string
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"organization_id"?: string,"revoked_at"?: string | null,"role"?: string,"token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_invitations_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            "manage_cycle":
+            "accept_staff_invitation":
+{ Args: { "p_invitation_id": string,"p_token": string }; Returns: string
+                           },
+"create_staff_invitation":
+{ Args: { "p_email": string,"p_organization_id": string,"p_role": string }; Returns: {
+              "invitation_id": string,"token": string
+            }[]
+                           },
+"manage_cycle":
 { Args: { "p_deadline": string,"p_id": string,"p_revision": number,"p_state": string }; Returns: {
               "deadline": string,
 "eligibility": string,
@@ -294,6 +328,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"revoke_staff_invitation":
+{ Args: { "p_invitation_id": string,"p_organization_id": string }; Returns: undefined
+                           },
 "save_application":
 { Args: { "p_data": Json,"p_id": string,"p_revision": number }; Returns: {
               "applicant_id": string,
