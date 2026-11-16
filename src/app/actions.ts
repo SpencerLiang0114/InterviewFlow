@@ -41,6 +41,9 @@ import * as cycles from '@/modules/cycles/mutations';
 export async function saveCycle(orgId: string, id: string | null, version: number, input: unknown) {
   return cycles.saveCycle(orgId, id, version, input);
 }
+export async function publishCycle(id: string, version: number) {
+  return cycles.publishCycle(id, version);
+}
 export async function manageCycle(id: string, version: number, state: string, deadline: string) {
   return cycles.manageCycle(id, version, state, deadline);
 }

@@ -3,15 +3,19 @@ import type { Submission } from '@/lib/domain';
 export function ApplicationDocument({
   snapshot,
   showEmail = true,
+  preview = false,
 }: {
   snapshot: Submission;
   showEmail?: boolean;
+  preview?: boolean;
 }) {
+  const NameHeading = preview ? 'h5' : 'h1';
+  const AnswerHeading = preview ? 'h6' : 'h2';
   return (
     <article className="application-document">
       <header>
         <span className="eyeline">Application</span>
-        <h1>{snapshot.preferred_name}</h1>
+        <NameHeading>{snapshot.preferred_name}</NameHeading>
         <p className="muted">
           Class of {snapshot.graduation_year}
           {snapshot.major ? ` · ${snapshot.major}` : ''}
@@ -27,28 +31,23 @@ export function ApplicationDocument({
         </div>
       </header>
       <div className="document-answers">
-        {snapshot.form_definition.map((q) => (
-          <section key={q.id}>
-            <h2>{q.label}</h2>
-            {q.type === 'url' && snapshot.answers[q.id] ? (
-              <a
-                href={String(snapshot.answers[q.id])}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="document-link"
-              >
-                {String(snapshot.answers[q.id])}
-                <ExternalLink size={14} />
-              </a>
-            ) : (
-              <p className={!snapshot.answers[q.id] ? 'muted' : ''}>
-                {Array.isArray(snapshot.answers[q.id])
-                  ? (snapshot.answers[q.id] as string[]).join(', ')
-                  : snapshot.answers[q.id] || 'Not provided'}
-              </p>
-            )}
-          </section>
-        ))}
+        {snapshot.form_definition.map((q) => {
+          const answer = snapshot.answers[q.id];
+          const value = Array.isArray(answer) ? answer.join(', ') : answer;
+          return (
+            <section key={q.id}>
+              <AnswerHeading>{q.label}</AnswerHeading>
+              {q.type === 'url' && value ? (
+                <a href={value} target="_blank" rel="noopener noreferrer" className="document-link">
+                  {value}
+                  <ExternalLink size={14} />
+                </a>
+              ) : (
+                <p className={value ? '' : 'muted'}>{value || 'Not provided'}</p>
+              )}
+            </section>
+          );
+        })}
       </div>
     </article>
   );

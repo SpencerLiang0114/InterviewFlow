@@ -30,6 +30,8 @@ export async function testCycleManagement(
       subteams,
     };
     const args = { p_organization_id: ORG, p_id: null!, p_revision: 0, p_data: data };
+    const publish = (id: string, revision: number, client = lead.client) =>
+      client.rpc('publish_cycle', { p_id: id, p_revision: revision });
     for (const client of [foreign.client, reviewer.client, applicant.client, anon]) {
       assert.ok((await client.rpc('save_cycle', args)).error);
       assert.ok(
@@ -44,6 +46,11 @@ export async function testCycleManagement(
       );
     }
     const c = ok(await lead.client.rpc('save_cycle', args));
+    for (const client of [foreign.client, reviewer.client, applicant.client, anon]) {
+      assert.ok((await publish(c.id, 0, client)).error);
+    }
+    assert.match((await publish(c.id, 0)).error!.message, /Complete at least one question/);
+    await assert.rejects(sql`update public.cycles set state='open' where id=${c.id}`, /Complete/);
     for (const client of [foreign.client, applicant.client, anon]) {
       assert.equal(ok(await client.from('cycles').select('*').eq('id', c.id)).length, 0);
       assert.equal(
@@ -147,6 +154,50 @@ export async function testCycleManagement(
     console.log('PASS metadata validation, concurrent draft conflicts and profile revision checks');
 
     let current = ok(await lead.client.from('cycles').select('*').eq('id', c.id).single());
+    const configuration = { ...data, form_definition: questions, rubric };
+    const save = (patch: Record<string, unknown>) =>
+      lead.client.rpc('save_cycle', {
+        ...args,
+        p_id: c.id,
+        p_revision: current.revision,
+        p_data: { ...configuration, ...patch } as Json,
+      });
+    for (const patch of [
+      { form_definition: [{ ...questions[0], id: 'bad.id' }] },
+      { form_definition: [{ ...questions[0], id: 'prototype' }] },
+      { form_definition: [questions[0], questions[0]] },
+      { form_definition: [{ ...questions[0], limit: 1.5 }] },
+      { form_definition: [{ ...questions[0], type: 'number' }] },
+      { form_definition: [{ ...questions[0], type: 'single_select', options: ['A', 'A'] }] },
+      { form_definition: [{ ...questions[0], type: 'multi_select', options: ['A', 2] }] },
+      { rubric: [rubric[0], rubric[0]] },
+      { rubric: [{ ...rubric[0], levels: [] }] },
+      { rubric: [{ ...rubric[0], levels: [rubric[0].levels[1], ...rubric[0].levels.slice(1)] }] },
+      {
+        rubric: [
+          {
+            ...rubric[0],
+            levels: [{ ...rubric[0].levels[0], value: '5' }, ...rubric[0].levels.slice(1)],
+          },
+        ],
+      },
+    ])
+      assert.ok((await save(patch)).error, JSON.stringify(patch));
+
+    current = ok(await save({ rubric: [] }));
+    assert.match((await publish(c.id, current.revision)).error!.message, /Complete/);
+    current = ok(await save({}));
+    assert.match((await publish(c.id, current.revision - 1)).error!.message, /Revision conflict/);
+    await sql`update public.cycles set deadline=now()-interval '1 second' where id=${c.id}`;
+    assert.match((await publish(c.id, current.revision)).error!.message, /future time/);
+    await sql`update public.cycles set deadline=${current.deadline} where id=${c.id}`;
+    await sql`update public.cycle_rubrics set definition='[{}]' where cycle_id=${c.id}`;
+    assert.match((await publish(c.id, current.revision)).error!.message, /Invalid rubric/);
+    await sql`update public.cycles set subteams='[]' where id=${c.id}`;
+    assert.match((await publish(c.id, current.revision)).error!.message, /Invalid subteams/);
+    assert.equal(ok(await anon.from('cycles').select('*').eq('id', c.id)).length, 0);
+    current = ok(await save({}));
+
     const transition = (state: string, deadline = current.deadline, revision = current.revision) =>
       lead.client.rpc('manage_cycle', {
         p_id: c.id,
@@ -154,8 +205,21 @@ export async function testCycleManagement(
         p_state: state,
         p_deadline: deadline,
       });
-    assert.ok((await transition('open')).error); // Publishing belongs to the form/rubric workflow.
-    await sql`update public.cycles set form_definition=${sql.json(questions as unknown as postgres.JSONValue)},state='open' where id=${c.id}`;
+    assert.ok((await transition('open')).error);
+    const published = await Promise.all([
+      publish(c.id, current.revision),
+      publish(c.id, current.revision),
+    ]);
+    assert.equal(published.filter((result) => !result.error).length, 1);
+    current = ok(published.find((result) => !result.error)!);
+    assert.deepEqual(
+      ok(await anon.from('cycles').select('state,form_definition').eq('id', c.id).single()),
+      { state: 'open', form_definition: questions },
+    );
+    assert.ok((await anon.from('cycle_rubrics').select('*').eq('cycle_id', c.id)).error);
+    console.log(
+      'PASS publication validates saved definitions, roles, revision, deadline and visibility atomically',
+    );
     current = ok(
       await transition('open', new Date(Date.parse(current.deadline) + 86400000).toISOString()),
     );
@@ -181,6 +245,7 @@ export async function testCycleManagement(
       sql`update public.cycles set form_definition='[]' where id=${c.id}`,
       sql`update public.cycles set required_review_count=1 where id=${c.id}`,
       sql`update public.cycle_rubrics set definition='[{}]' where cycle_id=${c.id}`,
+      sql`delete from public.cycle_rubrics where cycle_id=${c.id}`,
     ])
       await assert.rejects(update);
     const application = ok(await applicant.client.rpc('start_application', { p_cycle_id: c.id }));
@@ -219,24 +284,103 @@ export async function testCycleManagement(
       'PASS published freeze, deadline extension, close/archive transitions and audit trail',
     );
 
-    const continuity = ok(
+    const configuredQuestions = [
+      { ...questions[0], id: 'short', type: 'short_text', limit: 4 },
+      ...questions,
+      { ...questions[0], id: 'single', type: 'single_select', options: ['Build', 'Research'] },
+      { ...questions[0], id: 'multi', type: 'multi_select', options: ['Build', 'Research'] },
+    ];
+    const continuityDraft = ok(
       await lead.client.rpc('save_cycle', {
         ...args,
-        p_data: { ...data, slug: `continuity-${randomUUID()}` },
+        p_data: {
+          ...configuration,
+          form_definition: configuredQuestions,
+          slug: `continuity-${randomUUID()}`,
+        },
       }),
     );
-    await sql`update public.cycle_rubrics set definition=${sql.json(rubric as unknown as postgres.JSONValue)} where cycle_id=${continuity.id}`;
-    await sql`update public.cycles set form_definition=${sql.json(questions as unknown as postgres.JSONValue)},state='open' where id=${continuity.id}`;
+    await sql`update public.cycles set form_definition=jsonb_set(form_definition,'{0,limit}','4.0') where id=${continuityDraft.id}`;
+    const continuity = ok(await publish(continuityDraft.id, continuityDraft.revision));
     const app = ok(await applicant.client.rpc('start_application', { p_cycle_id: continuity.id }));
-    const saved = ok(
-      await applicant.client.rpc('save_application', {
+    const applicationData = draft(17);
+    Object.assign(applicationData.answers, {
+      short: '🧪🧪',
+      single: 'Research',
+      multi: ['Build'],
+      link: 'https://example.test/project',
+    });
+    const saveApplication = (patch: Record<string, unknown> = {}, revision = 0) =>
+      applicant.client.rpc('save_application', {
         p_id: app,
-        p_revision: 0,
-        p_data: draft(17) as Json,
-      }),
-    );
+        p_revision: revision,
+        p_data: { ...applicationData, answers: { ...applicationData.answers, ...patch } } as Json,
+      });
+    for (const patch of [
+      { short: ['Text'] },
+      { short: '🧪🧪a' },
+      { single: 'Unknown' },
+      { multi: 'Build' },
+      { multi: ['Build', 'Build'] },
+      { multi: ['Unknown'] },
+      { multi: [1] },
+      { unknown: 'Text' },
+    ])
+      assert.ok((await saveApplication(patch)).error, JSON.stringify(patch));
+    let revision = 0;
+    for (const patch of [{ short: '\t' }, { multi: [] }, { link: 'https:///page' }]) {
+      revision = ok(await saveApplication(patch, revision)).revision;
+      assert.ok(
+        (await applicant.client.rpc('submit_application', { p_id: app, p_revision: revision }))
+          .error,
+      );
+    }
+    const saved = ok(await saveApplication({}, revision));
     const submitted = ok(
       await applicant.client.rpc('submit_application', { p_id: app, p_revision: saved.revision }),
+    );
+    const laterDraft = ok(
+      await lead.client.rpc('save_cycle', {
+        ...args,
+        p_data: {
+          ...configuration,
+          slug: `later-${randomUUID()}`,
+          form_definition: configuredQuestions,
+        },
+      }),
+    );
+    ok(
+      await lead.client.rpc('save_cycle', {
+        ...args,
+        p_id: laterDraft.id,
+        p_revision: laterDraft.revision,
+        p_data: {
+          ...configuration,
+          slug: laterDraft.slug,
+          form_definition: [questions[0]],
+          rubric: [rubric[0]],
+        },
+      }),
+    );
+    assert.deepEqual(
+      ok(
+        await lead.client.from('cycles').select('form_definition').eq('id', continuity.id).single(),
+      ).form_definition,
+      configuredQuestions,
+    );
+    assert.deepEqual(
+      ok(
+        await lead.client
+          .from('cycle_rubrics')
+          .select('definition')
+          .eq('cycle_id', continuity.id)
+          .single(),
+      ).definition,
+      rubric,
+    );
+    assert.deepEqual(
+      (submitted.snapshot as { form_definition: unknown }).form_definition,
+      configuredQuestions,
     );
     const assignment = randomUUID();
     await sql`insert into public.review_assignments(id,organization_id,application_id,reviewer_id) values(${assignment},${ORG},${app},${reviewer.user.id})`;
@@ -250,7 +394,7 @@ export async function testCycleManagement(
     const closed = ok(
       await lead.client.rpc('manage_cycle', {
         p_id: continuity.id,
-        p_revision: 0,
+        p_revision: continuity.revision,
         p_state: 'closed',
         p_deadline: continuity.deadline,
       }),

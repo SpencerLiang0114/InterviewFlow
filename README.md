@@ -41,7 +41,7 @@ pnpm test:e2e
 pnpm build
 ```
 
-Integration tests use separate real OTP sessions, direct Supabase APIs, and administrator-only fixture setup. They mutate memberships and assignments, so reset before browser testing or a clean demonstration. Browser tests cover the public page, submission, two reviewers, lead evidence, responsive layouts, stale-tab recovery, and a failed autosave. Screenshots are in `docs/screenshots`; they illustrate UI behavior, while integration assertions verify database boundaries. GitHub Actions runs the same checks on a fresh local stack.
+Integration tests use separate real OTP sessions, direct Supabase APIs, and administrator-only fixture setup. They mutate memberships and assignments, so reset before browser testing or a clean demonstration. Browser tests cover custom cycle preview and publication, submission and independent review, responsive layouts, stale-tab recovery, and a failed autosave. Screenshots are in `docs/screenshots`. GitHub Actions runs the same checks on a fresh local stack.
 
 To run the Node production build locally: `pnpm build && pnpm start`. Stop an existing development server on port 3000 first. A hosted deployment needs a Supabase project, the migration, public URL/publishable key, and supported Supabase Auth SMTP settings using the OTP template. Runtime application code does not need a service-role secret.
 
@@ -67,6 +67,10 @@ Owners and leads can create a private draft, return to it from **Cycles & profil
 
 Every save checks the caller’s active owner/lead membership and the saved revision in PostgreSQL. Conflicting saves leave the local form intact and offer a reload; copy unsaved changes before reloading. Reviewers can read their organization’s drafts but cannot modify configuration. Applicants, other organizations and anonymous visitors cannot read drafts. Configuration audit records are available only to owners/leads through the authenticated API.
 
-New drafts start with an empty form and rubric and exactly two required reviews. Form/rubric builders and publication are separate work; this screen does not publish drafts. Published configuration is frozen, including the slug, metadata, form, subteams, rubric and review count. Published deadlines can only be extended. State transitions are **open → closed → archived**; closed cycles cannot reopen and archive is terminal. Close first, then archive with a second save. Each configuration/state save records the actor and before/after values in the audit log.
+New drafts start with an empty form and rubric. Add and reorder short text, long text, single select, multi select, and URL questions. Set required flags and character limits, and enter select options one per line. Question IDs stay the same when you edit or reorder the questions. Add rubric criteria with descriptions and labels and descriptions for levels 1–4. Reviewers can also choose **Not enough evidence** and explain what is missing.
+
+Choose **Save and preview** to try the saved applicant form and reviewer rubric, then **Publish cycle** to open applications on the public cycle link. Publishing requires a future deadline, valid subteams, at least one question, and at least one complete rubric criterion. PostgreSQL validates the saved revision and freezes the slug, metadata, form, subteams, rubric, and two-review requirement in the same transaction that opens applications. Editing another draft leaves published cycles and submission snapshots intact.
+
+Published deadlines can only be extended. Close an open cycle to stop applications and then archive it with a second save. Archive is terminal. Each cycle save records the actor and changes to the cycle row in the audit log.
 
 Closing or archiving blocks new applications and new submissions. Existing applicants can still read their records, save unsubmitted drafts, and withdraw submitted applications. Submitted snapshots and review evidence remain immutable, and existing assignments can still be completed under the same two-review privacy gate. Archive does not delete data or revoke reviews. Cycle closure and application entry/submission are serialized in the database.

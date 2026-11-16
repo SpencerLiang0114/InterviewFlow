@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../src/lib/database.types';
 export const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 export const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+const mailpit = process.env.MAILPIT_URL ?? 'http://127.0.0.1:54324';
 export function localOnly() {
   if (!url || !['localhost', '127.0.0.1'].includes(new URL(url).hostname))
     throw new Error('Tests require local Supabase.');
@@ -9,7 +10,7 @@ export function localOnly() {
 export async function inboxCode(email: string, after = 0) {
   for (let n = 0; n < 50; n++) {
     const list = (await fetch(
-      `http://127.0.0.1:54324/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
+      `${mailpit}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
     ).then((r) => r.json())) as {
       messages: { ID: string; Created: string; To: { Address: string }[] }[];
     };
@@ -17,7 +18,7 @@ export async function inboxCode(email: string, after = 0) {
       (m) => m.To.some((t) => t.Address === email) && new Date(m.Created).getTime() >= after - 1000,
     );
     if (message) {
-      const body = (await fetch(`http://127.0.0.1:54324/api/v1/message/${message.ID}`).then((r) =>
+      const body = (await fetch(`${mailpit}/api/v1/message/${message.ID}`).then((r) =>
         r.json(),
       )) as { Text: string; HTML: string };
       const token = (body.Text || body.HTML).match(/\b(\d{6})\b/)?.[1];

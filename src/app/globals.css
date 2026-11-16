@@ -924,7 +924,7 @@ fieldset {
   border-bottom: 1px solid var(--border);
   margin-bottom: 32px;
 }
-.application-document header h1 {
+.application-document header :is(h1, h5) {
   font-size: 28px;
   margin: 12px 0;
 }
@@ -956,7 +956,7 @@ fieldset {
 .document-answers section {
   margin-bottom: 36px;
 }
-.document-answers h2 {
+.document-answers :is(h2, h6) {
   font-size: 15px;
   font-weight: 650;
   line-height: 1.5;
@@ -1508,7 +1508,7 @@ tbody tr:hover {
   border-radius: 50%;
   color: var(--muted-foreground);
 }
-.criterion-title h3 {
+.criterion-title :is(h3, h4) {
   font-size: 12px;
   letter-spacing: -0.1px;
 }
@@ -1887,7 +1887,7 @@ tbody tr:hover {
   .criterion {
     padding: 28px 0;
   }
-  .criterion-title h3 {
+  .criterion-title :is(h3, h4) {
     font-size: 15px;
   }
   .criterion > .field-hint,
@@ -2141,7 +2141,7 @@ tbody tr:hover {
   .receipt-banner p {
     font-size: 12px;
   }
-  .application-document header h1 {
+  .application-document header :is(h1, h5) {
     font-size: 26px;
   }
   .reading-column {
@@ -2244,6 +2244,10 @@ tbody tr:hover {
   margin: 32px auto;
   padding: 0 24px;
 }
+.cycle-management > .org-switcher {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
 .cycle-section {
   margin-top: 32px;
   padding: 24px;
@@ -2256,4 +2260,52 @@ tbody tr:hover {
   padding: 0 16px 16px;
   border: 1px solid var(--border);
   border-radius: 7px;
+}
+.cycle-section > form h3,
+.cycle-section > section > h3 {
+  margin-top: 24px;
+}
+.cycle-subteam label.field {
+  display: block;
+  font-weight: 550;
+}
+.cycle-subteam label.field > :is(input, select, textarea) {
+  margin-top: 8px;
+}
+.cycle-level {
+  min-width: 0;
+  margin: 16px 0;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.cycle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 16px;
+}
+.cycle-preview {
+  margin-block: 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.cycle-preview > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.cycle-preview .application-form-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.cycle-preview .form-stepper {
+  position: static;
+}
+.cycle-preview .form-body h4 {
+  font-size: 20px;
+  font-weight: 650;
+}
+.cycle-preview .form-actions {
+  flex-wrap: wrap;
 }

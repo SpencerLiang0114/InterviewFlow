@@ -16,6 +16,87 @@ export type Criterion = {
   description: string;
   levels: { value: string; label: string; description: string }[];
 };
+export const questionTypes: Record<Question['type'], string> = {
+  short_text: 'Short text',
+  long_text: 'Long text',
+  single_select: 'Single select',
+  multi_select: 'Multi select',
+  url: 'URL',
+};
+export const assessmentLevels = ['1', '2', '3', '4'] as const;
+export const maxQuestions = 20;
+export const maxCriteria = 10;
+const definitionId = z
+  .string()
+  .max(80)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+  .refine((id) => !['constructor', 'prototype'].includes(id));
+const nonblank = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .refine((text) => text.trim().length > 0);
+export const formDefinitionSchema = z
+  .array(
+    z
+      .strictObject({
+        id: definitionId,
+        label: nonblank(200),
+        hint: z.string().max(1000),
+        type: z.enum(['short_text', 'long_text', 'single_select', 'multi_select', 'url']),
+        required: z.boolean(),
+        limit: z.number().int().min(1).max(4000),
+        options: z.array(nonblank(120)).min(2).max(20).optional(),
+      })
+      .superRefine((q, ctx) => {
+        if (q.type === 'single_select' || q.type === 'multi_select') {
+          if (
+            !q.options ||
+            new Set(q.options).size !== q.options.length ||
+            q.options.some((o) => o !== o.trim() || /[\r\n]/.test(o) || o.length > q.limit)
+          )
+            ctx.addIssue({
+              code: 'custom',
+              path: ['options'],
+              message: 'Enter 2 to 20 distinct options within the character limit.',
+            });
+        } else if (q.options !== undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['options'],
+            message: 'Only selects have options.',
+          });
+        }
+      }),
+  )
+  .max(maxQuestions)
+  .refine((items) => new Set(items.map((item) => item.id)).size === items.length, {
+    message: 'Choose different question identifiers.',
+  });
+export const rubricDefinitionSchema = z
+  .array(
+    z.strictObject({
+      id: definitionId,
+      name: nonblank(160),
+      description: nonblank(1000),
+      levels: z
+        .array(
+          z.strictObject({
+            value: z.enum(assessmentLevels),
+            label: nonblank(120),
+            description: nonblank(1000),
+          }),
+        )
+        .length(4)
+        .refine((levels) => new Set(levels.map((level) => level.value)).size === 4, {
+          message: 'Define each of the four assessment levels once.',
+        }),
+    }),
+  )
+  .max(maxCriteria)
+  .refine((items) => new Set(items.map((item) => item.id)).size === items.length, {
+    message: 'Choose different criterion identifiers.',
+  });
 export const draftSchema = z
   .object({
     preferred_name: z.string().max(100),
@@ -74,26 +155,33 @@ export function applicationSchema(questions: Question[], subteams: Subteam[]) {
       data.preferences.some((p) => !subteams.some((s) => s.id === p))
     )
       issue(['preferences'], 'Choose different, available subteams.');
+    for (const id of Object.keys(data.answers)) {
+      if (!questions.some((q) => q.id === id)) issue(['answers'], 'Unknown question.');
+    }
     for (const q of questions) {
       const value = data.answers[q.id];
+      const path = ['answers', q.id];
       if (q.required && (!value || (typeof value === 'string' ? !value.trim() : !value.length)))
-        issue(['answers', q.id], 'Answer this required question.');
-      if (typeof value === 'string' && value.length > q.limit)
-        issue(['answers', q.id], `Use ${q.limit} characters or fewer.`);
-      if (
-        q.type === 'url' &&
-        value &&
-        (typeof value !== 'string' || !/^https?:\/\/\S+$/.test(value))
-      )
-        issue(['answers', q.id], 'Enter a complete http or https URL.');
-      if (q.type === 'single_select' && value && !q.options?.includes(value as string))
-        issue(['answers', q.id], 'Choose an available option.');
-      if (
-        q.type === 'multi_select' &&
-        value &&
-        (!Array.isArray(value) || value.some((v) => !q.options?.includes(v)))
-      )
-        issue(['answers', q.id], 'Choose available options.');
+        issue(path, 'Answer this required question.');
+      if (value === undefined) continue;
+      if (q.type === 'multi_select') {
+        if (
+          !Array.isArray(value) ||
+          new Set(value).size !== value.length ||
+          value.some((v) => !q.options?.includes(v))
+        )
+          issue(path, 'Choose available options.');
+        continue;
+      }
+      if (typeof value !== 'string') {
+        issue(path, 'Enter a text answer.');
+        continue;
+      }
+      if (value.length > q.limit) issue(path, `Use ${q.limit} characters or fewer.`);
+      if (q.type === 'url' && value && !/^https?:\/\/[^/?#\\\s]+(?:[/?#][^\\\s]*)?$/.test(value))
+        issue(path, 'Enter a complete http or https URL.');
+      if (q.type === 'single_select' && value && !q.options?.includes(value))
+        issue(path, 'Choose an available option.');
     }
   });
 }
