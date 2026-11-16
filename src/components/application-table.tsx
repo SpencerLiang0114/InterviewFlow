@@ -1,0 +1,358 @@
+'use client';
+import { useMemo } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import {
+  Search,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  SlidersHorizontal,
+  CircleCheck,
+} from 'lucide-react';
+import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from '@tanstack/react-table';
+import type { StaffRow } from '@/modules/reviews/service';
+import { filterRows, readFilters, views, inView } from '@/lib/queue';
+import { formatDate, type Subteam } from '@/lib/domain';
+import { Empty } from '@/components/states';
+export function ApplicationTable({
+  rows,
+  subteams,
+  staff,
+  myReviews = false,
+}: {
+  rows: StaffRow[];
+  subteams: Subteam[];
+  staff: { user_id: string; display_name: string }[];
+  myReviews?: boolean;
+}) {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const f = readFilters(new URLSearchParams(params.toString()));
+  const base = myReviews ? rows.filter((r) => r.myAssignment) : rows;
+  const filtered = filterRows(base, f);
+  const pages = Math.max(1, Math.ceil(filtered.length / 50));
+  const page = Math.min(f.page, pages);
+  const data = filtered.slice((page - 1) * 50, page * 50);
+  const set = (key: string, value: string) => {
+    const p = new URLSearchParams(params.toString());
+    if (value) p.set(key, value);
+    else p.delete(key);
+    if (key !== 'page') p.delete('page');
+    router.replace(`${pathname}?${p}`, { scroll: false });
+  };
+  const returnTo = `${pathname}?${params.toString()}`;
+  const columns = useMemo<ColumnDef<StaffRow>[]>(
+    () => [
+      {
+        accessorKey: 'name',
+        header: 'Applicant',
+        cell: ({ row }) => (
+          <Link
+            className="applicant-cell"
+            href={`/review/${row.original.id}?from=${encodeURIComponent(returnTo)}`}
+          >
+            <span className="avatar">
+              {row.original.name
+                .split(' ')
+                .map((w) => w[0])
+                .join('')}
+            </span>
+            <strong>{row.original.name}</strong>
+          </Link>
+        ),
+      },
+      {
+        accessorKey: 'preferences',
+        header: 'Preferences',
+        cell: ({ row }) => (
+          <div className="table-preferences">
+            {row.original.preferences.map((s, i) => (
+              <span key={s}>
+                {i + 1}. {subteams.find((t) => t.id === s)?.name ?? s}
+              </span>
+            ))}
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'submittedAt',
+        header: 'Submitted',
+        cell: ({ getValue }) => (
+          <span className="small muted">{formatDate(getValue<string>()).split(', 2026')[0]}</span>
+        ),
+      },
+      {
+        accessorKey: 'stage',
+        header: 'Internal stage',
+        cell: ({ getValue }) => (
+          <span className={`badge ${getValue() === 'deliberation' ? 'green' : 'subtle'}`}>
+            {getValue() === 'deliberation'
+              ? 'Deliberation'
+              : getValue() === 'decision_ready'
+                ? 'Decision ready'
+                : getValue() === 'interview'
+                  ? 'Interview'
+                  : 'Screening'}
+          </span>
+        ),
+      },
+      {
+        id: 'progress',
+        header: 'Reviews',
+        cell: ({ row }) => (
+          <div className="review-progress">
+            <span
+              className={row.original.completed === row.original.required ? 'complete-text' : ''}
+            >
+              {row.original.completed} / {row.original.required}
+            </span>
+            <span className="progress-pips" aria-hidden="true">
+              {Array.from({ length: row.original.required }, (_, i) => (
+                <span key={i} className={i < row.original.completed ? 'filled' : ''} />
+              ))}
+            </span>
+          </div>
+        ),
+      },
+      {
+        id: 'reviewers',
+        header: 'Assigned reviewers',
+        cell: ({ row }) => (
+          <div className="reviewer-avatars">
+            {row.original.reviewers.map((r) => (
+              <span key={r.id} className="avatar small-avatar" title={r.name}>
+                {r.name
+                  .split(' ')
+                  .map((w) => w[0])
+                  .join('')}
+              </span>
+            ))}
+            {!row.original.reviewers.length && <span className="muted small">Unassigned</span>}
+          </div>
+        ),
+      },
+      {
+        id: 'next',
+        header: 'Next action',
+        cell: ({ row }) => (
+          <Link
+            className="row-action"
+            href={`/review/${row.original.id}?from=${encodeURIComponent(returnTo)}`}
+          >
+            {myReviews
+              ? row.original.myCompleted
+                ? 'View review'
+                : 'Review application'
+              : row.original.unlocked
+                ? 'Read evidence'
+                : 'View application'}
+            <ArrowUpRight size={14} />
+          </Link>
+        ),
+      },
+    ],
+    [returnTo, subteams, myReviews],
+  );
+  const table = useReactTable({
+    data,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    manualPagination: true,
+    autoResetPageIndex: false,
+  });
+  const outstanding = base.filter((r) => !r.myCompleted).length;
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <p className="eyeline">
+            {myReviews ? 'Your independent perspective' : 'Recruitment workspace'}
+          </p>
+          <h1>
+            {myReviews ? 'My reviews' : 'Applications'}
+            <span className="title-count">{base.length}</span>
+          </h1>
+          <p className="muted">
+            {myReviews
+              ? 'Read closely. Ground your evaluation in the application.'
+              : 'Keep every application moving, one thoughtful review at a time.'}
+          </p>
+        </div>
+        {myReviews && base.find((r) => !r.myCompleted) && (
+          <Link
+            className="button"
+            href={`/review/${base.find((r) => !r.myCompleted)!.id}?from=${encodeURIComponent(returnTo)}`}
+          >
+            Continue reviewing
+            <ArrowUpRight size={16} />
+          </Link>
+        )}
+      </div>
+      {myReviews ? (
+        <div className="attention-line">
+          <CircleCheck size={17} />
+          <span>
+            {base.length - outstanding} of {base.length} reviews submitted. {outstanding} remaining.
+          </span>
+        </div>
+      ) : (
+        <div className="view-tabs" role="navigation" aria-label="Application views">
+          {views.map((v) => (
+            <button
+              key={v.id}
+              aria-current={f.view === v.id ? 'page' : undefined}
+              onClick={() => set('view', v.id)}
+            >
+              {v.label}
+              <span>{base.filter((r) => inView(r, v.id)).length}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="table-controls">
+        <label className="search-input">
+          <Search size={17} />
+          <span className="sr-only">Search applicants</span>
+          <input
+            placeholder="Search applicants…"
+            defaultValue={f.q}
+            key={params.get('view')}
+            onChange={(e) => set('q', e.target.value)}
+          />
+        </label>
+        <label>
+          <span className="sr-only">Subteam</span>
+          <select
+            aria-label="Filter by subteam"
+            value={f.subteam}
+            onChange={(e) => set('subteam', e.target.value)}
+          >
+            <option value="">All subteams</option>
+            {subteams.map((s) => (
+              <option value={s.id} key={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className="sr-only">Reviewer</span>
+          <select
+            aria-label="Filter by reviewer"
+            value={f.reviewer}
+            onChange={(e) => set('reviewer', e.target.value)}
+          >
+            <option value="">All reviewers</option>
+            {staff.map((s) => (
+              <option key={s.user_id} value={s.user_id}>
+                {s.display_name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <details className="filter-menu">
+          <summary>
+            <SlidersHorizontal size={16} />
+            More filters
+          </summary>
+          <div className="filter-panel">
+            <label>
+              Internal stage
+              <select value={f.stage} onChange={(e) => set('stage', e.target.value)}>
+                <option value="">All stages</option>
+                <option value="screening">Screening</option>
+                <option value="deliberation">Deliberation</option>
+              </select>
+            </label>
+            <label>
+              Review completion
+              <select value={f.completion} onChange={(e) => set('completion', e.target.value)}>
+                <option value="">All reviews</option>
+                <option value="complete">Complete</option>
+                <option value="incomplete">Incomplete</option>
+              </select>
+            </label>
+          </div>
+        </details>
+        <label className="sort-control">
+          <span className="sr-only">Sort applications</span>
+          <select
+            aria-label="Sort applications"
+            value={f.sort}
+            onChange={(e) => set('sort', e.target.value)}
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="name">Name A–Z</option>
+          </select>
+        </label>
+      </div>
+      {data.length ? (
+        <div className="table-scroll">
+          <table>
+            {table.getHeaderGroups().map((group) => (
+              <thead key={group.id}>
+                <tr>
+                  {group.headers.map((h) => (
+                    <th key={h.id}>{flexRender(h.column.columnDef.header, h.getContext())}</th>
+                  ))}
+                </tr>
+              </thead>
+            ))}
+            <tbody>
+              {table.getRowModel().rows.map((row) => (
+                <tr key={row.id}>
+                  {row.getVisibleCells().map((cell) => (
+                    <td key={cell.id}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty
+          title={
+            base.length ? 'No applications match these filters' : 'No applications to review yet'
+          }
+        >
+          {base.length
+            ? 'Try another name or clear your filters.'
+            : 'Applications and active assignments will appear here when they are available.'}
+        </Empty>
+      )}
+      <div className="table-footer">
+        <span>
+          {filtered.length
+            ? `${(page - 1) * 50 + 1}–${Math.min(page * 50, filtered.length)} of ${filtered.length} applications`
+            : '0 applications'}
+        </span>
+        <div>
+          <button
+            className="icon-button"
+            aria-label="Previous page"
+            disabled={page === 1}
+            onClick={() => set('page', String(page - 1))}
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <span>
+            Page {page} of {pages}
+          </span>
+          <button
+            className="icon-button"
+            aria-label="Next page"
+            disabled={page === pages}
+            onClick={() => set('page', String(page + 1))}
+          >
+            <ChevronRight size={18} />
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}

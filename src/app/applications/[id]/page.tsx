@@ -1,0 +1,65 @@
+import Link from 'next/link';
+import { CheckCircle2, ArrowLeft } from 'lucide-react';
+import { ownApplication } from '@/modules/applications/service';
+import { PublicHeader } from '@/components/public-header';
+import { ApplicationForm } from '@/components/application-form';
+import { ApplicationDocument } from '@/components/application-document';
+import { Denied } from '@/components/states';
+import { Withdraw } from '@/components/withdraw';
+import { formatDate, type Question, type Subteam } from '@/lib/domain';
+import { z } from 'zod';
+export default async function Application({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) return <Denied />;
+  const app = await ownApplication(id);
+  if (!app) return <Denied />;
+  return (
+    <>
+      <PublicHeader />
+      <main id="main" className={app.lifecycle === 'draft' ? 'application-page' : 'receipt-page'}>
+        <Link className="back-link" href="/dashboard">
+          <ArrowLeft size={15} />
+          My applications
+        </Link>
+        <div className="application-cycle-heading">
+          <strong>{app.org?.name}</strong>
+          <span className="muted">{app.cycle.title}</span>
+        </div>
+        {app.lifecycle === 'draft' ? (
+          <ApplicationForm
+            id={id}
+            initial={app.draft}
+            revision={app.revision}
+            updatedAt={app.updated_at}
+            questions={app.cycle.form_definition as unknown as Question[]}
+            subteams={app.cycle.subteams as unknown as Subteam[]}
+            email={app.email}
+          />
+        ) : (
+          <>
+            <div className={`receipt-banner ${app.lifecycle === 'withdrawn' ? 'withdrawn' : ''}`}>
+              <CheckCircle2 size={24} />
+              <div>
+                <h1>
+                  {app.lifecycle === 'withdrawn'
+                    ? 'Application withdrawn'
+                    : 'Your application is in'}
+                </h1>
+                <p>
+                  {app.lifecycle === 'withdrawn'
+                    ? 'The team will no longer review this application.'
+                    : 'Thanks for sharing your experience. Your submitted copy is saved below.'}
+                </p>
+                <p className="small">
+                  Submitted {formatDate(app.submitted_at!)} · Receipt {id.slice(0, 8)}
+                </p>
+              </div>
+            </div>
+            <ApplicationDocument snapshot={app.snapshot!} />
+            {app.lifecycle === 'submitted' && <Withdraw id={id} />}
+          </>
+        )}
+      </main>
+    </>
+  );
+}
