@@ -10,6 +10,8 @@ Milestone 1 includes OTP authentication, a public cycle, acknowledged/versioned 
 
 The workspace now includes cycle configuration for owners and leads, and a staff directory for active members. Owners administer staff roles and status, and leads can deactivate and reactivate reviewers. Membership changes preserve at least one active owner. An owner who steps down can regain access through another owner. Reactivation leaves revoked review assignments closed.
 
+Owners can invite staff to any role, and leads can invite reviewers. The staff directory shows each invitation’s status and lets authorized staff revoke pending invitations. The invitee verifies the intended email and accepts a single-use link within seven days to join the team.
+
 Assignment management, invitations, discussion posting, interviews, decisions, email delivery, and résumés belong to subsequent milestones.
 
 Data is fictional; seed addresses use example.test. Proposed pilot retention is deletion 12 months after closure; the deletion implementation is a Milestone 4 prerequisite, not a present guarantee.

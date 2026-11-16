@@ -1,5 +1,6 @@
 'use server';
 import * as identity from '@/modules/identity/mutations';
+import * as invitations from '@/modules/identity/invitations';
 export async function sendCode(email: string) {
   return identity.sendCode(email);
 }
@@ -17,6 +18,15 @@ export async function manageMembership(
   active: boolean,
 ) {
   return identity.manageMembership(orgId, userId, revision, role, active);
+}
+export async function createStaffInvitation(orgId: string, email: string, role: string) {
+  return invitations.createStaffInvitation(orgId, email, role);
+}
+export async function revokeStaffInvitation(orgId: string, invitationId: string) {
+  return invitations.revokeStaffInvitation(orgId, invitationId);
+}
+export async function acceptStaffInvitation(invitationId: string, token: string) {
+  return invitations.acceptStaffInvitation(invitationId, token);
 }
 import * as applications from '@/modules/applications/mutations';
 export async function startApplication(cycleId: string) {

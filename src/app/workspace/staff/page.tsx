@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { staffContext } from '@/modules/reviews/service';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { MembershipControls } from '@/components/membership-controls';
+import { StaffInvitations } from '@/components/staff-invitations';
 import { Denied } from '@/components/states';
+import { listStaffInvitations } from '@/modules/identity/invitations';
 
 export default async function StaffPage({
   searchParams,
@@ -24,6 +26,9 @@ export default async function StaffPage({
     .order('display_name')
     .order('user_id');
   if (error) throw new Error('Unable to load the staff directory.');
+  const owner = ctx.membership.role === 'owner';
+  const canInvite = owner || ctx.membership.role === 'lead';
+  const invitations = canInvite ? await listStaffInvitations(ctx.db, ctx.org.id) : null;
   const activeOwners = members.filter((member) => member.active && member.role === 'owner').length;
   return (
     <WorkspaceShell
@@ -36,9 +41,16 @@ export default async function StaffPage({
     >
       <section className="staff-directory">
         <h1>Staff directory</h1>
+        {invitations && (
+          <StaffInvitations
+            key={ctx.org.id}
+            orgId={ctx.org.id}
+            owner={owner}
+            invitations={invitations}
+          />
+        )}
         <ul className="staff-list">
           {members.map((member) => {
-            const owner = ctx.membership.role === 'owner';
             const canManage =
               owner || (ctx.membership.role === 'lead' && member.role === 'reviewer');
             const lastOwner = member.active && member.role === 'owner' && activeOwners === 1;

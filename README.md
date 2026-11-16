@@ -41,7 +41,7 @@ pnpm test:e2e
 pnpm build
 ```
 
-Integration tests use separate real OTP sessions, direct Supabase APIs, and administrator-only fixture setup. They mutate memberships and assignments, so reset before browser testing or a clean demonstration. Browser tests cover custom cycle preview and publication, submission and independent review, responsive layouts, stale-tab recovery, and a failed autosave. Screenshots are in `docs/screenshots`. GitHub Actions runs the same checks on a fresh local stack.
+Integration tests use separate real OTP sessions, direct Supabase APIs, and administrator-only fixture setup. They mutate memberships and assignments, so reset before browser testing or a clean demonstration. Browser tests cover staff invitation acceptance with email OTP, custom cycle preview and publication, submission and independent review, responsive layouts, stale-tab recovery, and a failed autosave. Screenshots are in `docs/screenshots`. GitHub Actions runs the same checks on a fresh local stack.
 
 To run the Node production build locally: `pnpm build && pnpm start`. Stop an existing development server on port 3000 first. A hosted deployment needs a Supabase project, the migration, public URL/publishable key, and supported Supabase Auth SMTP settings using the OTP template. Runtime application code does not need a service-role secret.
 
@@ -53,7 +53,7 @@ After its intended owner has signed in and verified their email, an administrato
 pnpm bootstrap organization my-team "My Team" owner@example.test
 ```
 
-This uses `DATABASE_URL` to create the organization and owner transactionally, subject to the database’s applicant/staff conflict boundary. The owner can then open **Cycles & profile** in the workspace to create and manage recruitment drafts. Invitations remain separate milestone work.
+This uses `DATABASE_URL` to create the organization and owner transactionally, subject to the database’s applicant/staff conflict boundary. The owner can then open **Cycles & profile** to manage recruitment drafts and **Staff** to invite team members.
 
 ## Scope and next step
 
@@ -82,3 +82,9 @@ Open **Staff** from the team workspace to see existing members, roles, and membe
 Before deactivating a member, confirm the loss of workspace access and review assignments. Completed reviews still count and frozen discussion evidence stays available to authorized staff. Reactivation restores the member’s role and leaves revoked assignments closed. To step down or deactivate your own owner membership, first grant ownership to another active staff member. An active owner can restore your owner access from the directory.
 
 Membership changes record the actor, affected member, and before and after values in the organization audit log. Owners and leads can read these events through the authenticated API.
+
+Under **Staff invitations**, owners can invite owners, leads, and reviewers. Leads can invite reviewers. Enter the intended email and role, choose **Create invitation**, then copy and share the one-time link. The link is available immediately after creation. If it is lost, revoke the pending invitation and create a new one.
+
+Invitees open the link, verify the invited email with an OTP in the same tab, and choose **Accept invitation** to enter the team workspace. Links expire after seven days. The invitations list shows pending, accepted, revoked, and expired entries. Owners can revoke any pending invitation, and leads can revoke pending reviewer invitations. Same-team draft or submitted applications still block staff access at acceptance.
+
+Creating an invitation queues a delivery intent. Share the link directly during Milestone 2. Automated delivery is planned for Milestone 3.
