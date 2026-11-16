@@ -57,6 +57,9 @@ export async function saveReview(
 export async function loadReviewDraft(id: string) {
   return reviews.loadReviewDraft(id);
 }
+export async function closeScreeningAssignment(id: string, state: 'recused' | 'revoked') {
+  return reviews.closeScreeningAssignment(id, state);
+}
 export async function previewScreening(orgId: string, cycleId: string, applicationIds: string[]) {
   return reviews.previewScreening(orgId, cycleId, applicationIds);
 }

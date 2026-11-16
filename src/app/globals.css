@@ -2436,3 +2436,41 @@ tbody tr:hover {
 .staff-confirmation p {
   margin: 0 0 8px;
 }
+
+.screening-management {
+  margin-block: 24px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.screening-management ul {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.screening-management li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.assignment-confirmation {
+  width: min(28rem, calc(100% - 2rem));
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--foreground);
+}
+.assignment-confirmation:modal {
+  overscroll-behavior: contain;
+}
+.assignment-confirmation::backdrop {
+  background: rgb(0 0 0 / 45%);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

@@ -55,6 +55,21 @@ export async function loadReviewDraft(id: string) {
   return { ok: true as const, data };
 }
 
+export async function closeScreeningAssignment(id: string, state: 'recused' | 'revoked') {
+  if (!uuid.safeParse(id).success || (state !== 'recused' && state !== 'revoked'))
+    return failure({ message: 'Invalid screening assignment transition' });
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to manage your assignment.' });
+  const { data, error } = await db.rpc('close_screening_assignment', {
+    p_assignment_id: id,
+    p_state: state,
+  });
+  if (error) return failure(error);
+  if (state === 'revoked') revalidatePath(`/review/${data}`);
+  revalidatePath('/workspace');
+  return { ok: true as const };
+}
+
 const screeningSelection = z.object({
   orgId: uuid,
   cycleId: uuid,

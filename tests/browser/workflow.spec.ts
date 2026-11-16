@@ -287,6 +287,106 @@ test('real email OTP application, independent reviewers, and lead evidence', asy
     leadContext.close(),
   ]);
 });
+test('recusal and revocation free slots for independent replacement reviews', async ({
+  page: lead,
+  browser,
+}) => {
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+  let cycle: string;
+  let app: string;
+  try {
+    [cycle] = await createQueueCycles(sql, [1]);
+    const [row] = await sql<
+      { id: string }[]
+    >`select id from public.applications where cycle_id=${cycle}`;
+    app = row.id;
+    await sql`insert into public.review_assignments(organization_id,application_id,reviewer_id)
+      values(${ORG},${app},${id('reviewer:1')})`;
+  } finally {
+    await sql.end();
+  }
+  const reviewPath = `/review/${app}`;
+  const contexts = await Promise.all(Array.from({ length: 3 }, () => browser.newContext()));
+  try {
+    const [recusing, first, second] = await Promise.all(
+      contexts.map((context) => context.newPage()),
+    );
+    await Promise.all([
+      signIn(lead, 'lead@example.test', reviewPath),
+      signIn(recusing, 'reviewer1@example.test', reviewPath),
+    ]);
+    const management = lead.getByRole('region', { name: 'Manage screening assignments' });
+    const openSlots = management.getByRole('status').filter({ hasText: /open screening slot/ });
+    await expect(openSlots).toHaveText('0 open screening slots');
+    await expect(
+      recusing.getByRole('region', { name: 'Manage screening assignments' }),
+    ).toHaveCount(0);
+    const recuse = recusing.getByRole('button', { name: 'Recuse from review' });
+    await recuse.click();
+    const dialog = recusing.getByRole('dialog', { name: 'Recuse from this review?' });
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    expect(
+      (await new AxeBuilder({ page: recusing }).include('.assignment-confirmation[open]').analyze())
+        .violations,
+    ).toEqual([]);
+    await recusing.keyboard.press('Escape');
+    await expect(recuse).toBeFocused();
+    await recuse.click();
+    await dialog.getByRole('button', { name: 'Confirm recusal' }).click();
+    await expect(recusing.getByRole('heading', { name: 'My reviews' })).toBeVisible();
+    await expect(recusing.getByRole('link', { name: 'Queue Applicant 0001 % Needle' })).toHaveCount(
+      0,
+    );
+    await recusing.goto(reviewPath);
+    await expect(recusing.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
+
+    await lead.reload();
+    await expect(openSlots).toHaveText('1 open screening slot');
+    await management
+      .getByRole('button', { name: `Revoke assignment for ${reviewerNames[1]}` })
+      .click();
+    await lead.getByRole('dialog').getByRole('button', { name: 'Confirm revocation' }).click();
+    await expect(openSlots).toHaveText('2 open screening slots');
+    await management.getByRole('button', { name: 'Preview screening assignments' }).click();
+    const firstSlot = management.getByLabel('Reviewer for slot 1');
+    const secondSlot = management.getByLabel('Reviewer for slot 2');
+    await expect(firstSlot.getByRole('option', { name: reviewerNames[0] })).toHaveCount(0);
+    await expect(firstSlot.getByRole('option', { name: reviewerNames[1] })).toHaveCount(0);
+    await secondSlot.selectOption('');
+    await firstSlot.selectOption({ label: reviewerNames[3] });
+    await secondSlot.selectOption({ label: reviewerNames[4] });
+    await management.getByRole('button', { name: 'Commit 2 assignments' }).click();
+    await expect(openSlots).toHaveText('0 open screening slots');
+
+    await Promise.all([
+      signIn(first, 'reviewer4@example.test', reviewPath),
+      signIn(second, 'reviewer5@example.test', reviewPath),
+    ]);
+    await fillReview(first, 'FIRST_REPLACEMENT_EVIDENCE');
+    await first.getByRole('button', { name: 'Submit review', exact: true }).click();
+    await expect(first.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
+    await expect(first.getByRole('button', { name: 'Recuse from review' })).toHaveCount(0);
+    await second.reload();
+    await expect(second.getByText(/FIRST_REPLACEMENT_EVIDENCE/)).toHaveCount(0);
+
+    // The lead confirms from a view still showing the last reviewer as unfinished.
+    await management
+      .getByRole('button', { name: `Revoke assignment for ${reviewerNames[4]}` })
+      .click();
+    await fillReview(second, 'SECOND_REPLACEMENT_EVIDENCE');
+    await second.getByRole('button', { name: 'Submit review', exact: true }).click();
+    await expect(second.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
+    await lead.getByRole('dialog').getByRole('button', { name: 'Confirm revocation' }).click();
+    await expect(management.getByRole('alert')).toContainText('the review was already submitted');
+    await lead.getByRole('button', { name: 'Reload application' }).click();
+    const evidence = lead.locator('.desktop-discussion');
+    await expect(evidence.getByText(/FIRST_REPLACEMENT_EVIDENCE/).first()).toBeVisible();
+    await expect(evidence.getByText(/SECOND_REPLACEMENT_EVIDENCE/).first()).toBeVisible();
+    await expect(management).toHaveCount(0);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
+});
 test('review queue navigation saves drafts and ignores shortcuts inside editors', async ({
   page,
 }) => {

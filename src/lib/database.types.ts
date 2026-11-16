@@ -266,6 +266,9 @@ isOneToOne: false
             "accept_staff_invitation":
 { Args: { "p_invitation_id": string,"p_token": string }; Returns: string
                            },
+"close_screening_assignment":
+{ Args: { "p_assignment_id": string,"p_state": string }; Returns: string
+                           },
 "commit_screening_assignments":
 { Args: { "p_application_ids": (string)[],"p_assignments": Json,"p_cycle_id": string,"p_org_id": string,"p_version": string }; Returns: number
                            },

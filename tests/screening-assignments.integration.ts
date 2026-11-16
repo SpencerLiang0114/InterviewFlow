@@ -43,7 +43,19 @@ export async function testScreeningAssignments(
   await sql`insert into public.cycle_rubrics(cycle_id,definition)
     select ${cycle}, definition from public.cycle_rubrics where cycle_id=${CYCLE}`;
 
-  const names = ['partial', 'empty', 'work1', 'work2', 'frozen', 'completed', 'blocked'] as const;
+  const names = [
+    'partial',
+    'empty',
+    'work1',
+    'work2',
+    'frozen',
+    'completed',
+    'blocked',
+    'recusal',
+    'recuseRace',
+    'revokeRace',
+    'membershipRace',
+  ] as const;
   const apps = Object.fromEntries(names.map((name) => [name, randomUUID()])) as Record<
     (typeof names)[number],
     string
@@ -116,6 +128,11 @@ export async function testScreeningAssignments(
     application_id: applicationId,
     reviewer_id: reviewerId,
   });
+  const close = (session: Session, assignment: string, state: string) =>
+    session.client.rpc('close_screening_assignment', {
+      p_assignment_id: assignment,
+      p_state: state,
+    });
   const selected = [apps.empty, apps.partial, apps.frozen];
   const initial = await preview(selected);
   const plan = balanceScreeningAssignments(initial);
@@ -269,16 +286,29 @@ export async function testScreeningAssignments(
   assert.deepEqual(previous, { state: 'revoked', completed_at: contribution.saved.submitted_at });
   assert.equal((await preview(revocationScope)).applications.length, 1);
 
+  const withdrawingAssignment = await seedAssignment(withdrawing, first);
   const beforeWithdrawal = await preview([withdrawing, apps.blocked]);
-  const withdrawnPlan = balanceScreeningAssignments(beforeWithdrawal);
+  const selectedReplacement = balanceScreeningAssignments(beforeWithdrawal)[withdrawing][0];
+  const [withdrawn, closedForWithdrawal, addedForWithdrawal] = await Promise.all([
+    applicant.client.rpc('withdraw_application', { p_id: withdrawing }),
+    close(lead, withdrawingAssignment, 'revoked'),
+    commit([withdrawing, apps.blocked], beforeWithdrawal, [
+      choice(withdrawing, selectedReplacement),
+    ]),
+  ]);
+  assert.equal(withdrawn.error, null);
+  if (closedForWithdrawal.error) assert.match(closedForWithdrawal.error.message, /withdrawn/);
+  if (addedForWithdrawal.error) assert.match(addedForWithdrawal.error.message, /Revision conflict/);
   assert.equal(
-    (await applicant.client.rpc('withdraw_application', { p_id: withdrawing })).error,
-    null,
+    (
+      await sql`select id from public.review_assignments where application_id=${withdrawing} and state='active'`
+    ).length,
+    0,
   );
   assert.match(
     (
       await commit([withdrawing, apps.blocked], beforeWithdrawal, [
-        choice(withdrawing, withdrawnPlan[withdrawing][0]),
+        choice(withdrawing, selectedReplacement),
       ])
     ).error!.message,
     /Revision conflict/,
@@ -289,5 +319,182 @@ export async function testScreeningAssignments(
   );
   console.log(
     'PASS screening shortfall, recusal, stale revocation and withdrawal, and preserved revoked completion',
+  );
+
+  const submit = (session: Session, assignment: string, revision = 0) =>
+    session.client.rpc('save_review', {
+      p_assignment_id: assignment,
+      p_revision: revision,
+      p_content: review(),
+      p_submit: true,
+    });
+  const gate = async (app: string) =>
+    ok(
+      await lead.client.from('application_workflow').select('*').eq('application_id', app).single(),
+    );
+  const recusal = await seedAssignment(apps.recusal, first);
+  const draftReview = ok(
+    await first.client.rpc('save_review', {
+      p_assignment_id: recusal,
+      p_revision: 0,
+      p_content: review(),
+    }),
+  );
+  const kept = await complete(apps.recusal, owner);
+  assert.ok(
+    (
+      await anon.rpc('close_screening_assignment', {
+        p_assignment_id: recusal,
+        p_state: 'recused',
+      })
+    ).error,
+  );
+  for (const [session, state] of [
+    [lead, 'recused'],
+    [first, 'revoked'],
+    [second, 'recused'],
+    [outsider, 'revoked'],
+    [applicant, 'recused'],
+  ] as const) {
+    assert.match((await close(session, recusal, state)).error!.message, /unavailable/);
+  }
+  assert.match((await close(first, recusal, 'active')).error!.message, /Invalid/);
+  assert.equal(ok(await close(first, recusal, 'recused')), apps.recusal);
+  assert.match((await close(first, recusal, 'recused')).error!.message, /no longer active/);
+  assert.match((await close(lead, kept.assignment, 'revoked')).error!.message, /already submitted/);
+  assert.equal(
+    ok(await first.client.from('applications').select('id').eq('id', apps.recusal)).length,
+    0,
+  );
+  assert.equal(
+    ok(await first.client.from('reviews').select('id').eq('id', draftReview.id)).length,
+    0,
+  );
+  assert.match((await submit(first, recusal, draftReview.revision)).error!.message, /unavailable/);
+  assert.equal((await gate(apps.recusal)).discussion_unlocked_at, null);
+  assert.deepEqual(
+    ok(
+      await lead.client
+        .from('audit_events')
+        .select('actor_id,details')
+        .eq('application_id', apps.recusal)
+        .eq('event', 'Screening reviewer recused'),
+    ),
+    [
+      {
+        actor_id: first.user.id,
+        details: { assignment_id: recusal, reviewer_id: first.user.id, cycle_id: cycle },
+      },
+    ],
+  );
+  const replacement = await preview([apps.recusal]);
+  assert.deepEqual(replacement.applications[0].candidates, [lead.user.id]);
+  assert.deepEqual(balanceScreeningAssignments(replacement)[apps.recusal], [lead.user.id]);
+  assert.match(
+    (await commit([apps.recusal], replacement, [choice(apps.recusal, first.user.id)])).error!
+      .message,
+    /Invalid screening assignments/,
+  );
+  ok(await commit([apps.recusal], replacement, [choice(apps.recusal, lead.user.id)]));
+  const newAssignment = ok(
+    await lead.client
+      .from('review_assignments')
+      .select('id')
+      .eq('application_id', apps.recusal)
+      .eq('reviewer_id', lead.user.id)
+      .single(),
+  );
+  const saved = ok(await submit(lead, newAssignment.id));
+  const frozen = await gate(apps.recusal);
+  assert.deepEqual(
+    new Set(frozen.contributing_assignment_ids),
+    new Set([kept.assignment, newAssignment.id]),
+  );
+  assert.deepEqual(new Set(frozen.contributing_review_ids), new Set([kept.saved.id, saved.id]));
+  assert.equal(
+    ok(await lead.client.from('reviews').select('id').eq('application_id', apps.recusal)).length,
+    2,
+  );
+  assert.match(
+    (await close(lead, newAssignment.id, 'revoked')).error!.message,
+    /already submitted/,
+  );
+  assert.deepEqual(await gate(apps.recusal), frozen);
+
+  for (const state of ['recused', 'revoked'] as const) {
+    const app = state === 'recused' ? apps.recuseRace : apps.revokeRace;
+    const assignment = await seedAssignment(app, first);
+    const previousReview = await complete(app, owner);
+    const actor = state === 'recused' ? first : lead;
+    const [closed, submitted] = await Promise.all([
+      close(actor, assignment, state),
+      submit(first, assignment),
+    ]);
+    assert.equal(Number(!closed.error) + Number(!submitted.error), 1);
+    const after = await gate(app);
+    const transition = ok(
+      await lead.client
+        .from('audit_events')
+        .select('actor_id,details')
+        .eq('application_id', app)
+        .eq(
+          'event',
+          state === 'recused' ? 'Screening reviewer recused' : 'Screening assignment revoked',
+        ),
+    );
+    if (closed.error) {
+      assert.match(closed.error.message, /already submitted/);
+      assert.deepEqual(
+        new Set(after.contributing_assignment_ids),
+        new Set([assignment, previousReview.assignment]),
+      );
+      assert.deepEqual(transition, []);
+    } else {
+      assert.match(submitted.error!.message, /unavailable/);
+      assert.deepEqual(after.contributing_review_ids, []);
+      assert.equal((await preview([app])).applications[0].missing, 1);
+      assert.deepEqual(transition, [
+        {
+          actor_id: actor.user.id,
+          details: { assignment_id: assignment, reviewer_id: first.user.id, cycle_id: cycle },
+        },
+      ]);
+    }
+  }
+  console.log(
+    'PASS assignment closure authorization, audit, replacement and final submission races',
+  );
+
+  const membership = (active: boolean, revision: number) =>
+    lead.client.rpc('manage_membership', {
+      p_organization_id: org,
+      p_user_id: second.user.id,
+      p_role: 'reviewer',
+      p_active: active,
+      p_revision: revision,
+    });
+  ok(await membership(true, 1));
+  const scopeOfRace = [apps.membershipRace];
+  const leaving = await seedAssignment(apps.membershipRace, first);
+  const assigning = await preview(scopeOfRace);
+  const [added, deactivated, recused] = await Promise.all([
+    commit(scopeOfRace, assigning, [choice(apps.membershipRace, second.user.id)]),
+    membership(false, 2),
+    close(first, leaving, 'recused'),
+  ]);
+  ok(deactivated);
+  ok(recused);
+  if (added.error) assert.match(added.error.message, /Revision conflict/);
+  const assignmentsAfter = ok(
+    await lead.client
+      .from('review_assignments')
+      .select('state')
+      .eq('application_id', apps.membershipRace)
+      .eq('reviewer_id', second.user.id),
+  );
+  assert.deepEqual(assignmentsAfter, added.error ? [] : [{ state: 'revoked' }]);
+  assert.equal((await preview(scopeOfRace)).applications[0].missing, 2);
+  console.log(
+    'PASS concurrent recusal, replacement and membership removal leave no active assignment',
   );
 }
