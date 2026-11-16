@@ -9,6 +9,15 @@ export async function verifyCode(email: string, token: string, next: string) {
 export async function signOut() {
   return identity.signOut();
 }
+export async function manageMembership(
+  orgId: string,
+  userId: string,
+  revision: number,
+  role: string,
+  active: boolean,
+) {
+  return identity.manageMembership(orgId, userId, revision, role, active);
+}
 import * as applications from '@/modules/applications/mutations';
 export async function startApplication(cycleId: string) {
   return applications.startApplication(cycleId);

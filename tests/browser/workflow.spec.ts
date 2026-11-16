@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import postgres from 'postgres';
 import { inboxCode, localOnly } from '../auth';
-import { ORG, OTHER_ORG, OTHER_CYCLE, id } from '../../scripts/fixtures';
+import { ORG, OTHER_ORG, OTHER_CYCLE, id, reviewerNames } from '../../scripts/fixtures';
 import AxeBuilder from '@axe-core/playwright';
 test.beforeAll(() => {
   localOnly();
@@ -472,4 +472,83 @@ test('lead previews and publishes a custom cycle, then an applicant and reviewer
   await reviewer.getByRole('button', { name: 'Submit review', exact: true }).click();
   await expect(reviewer.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
   await Promise.all([applicantContext.close(), reviewerContext.close()]);
+});
+
+test('staff directory confirms revocation and another owner can restore an owner', async ({
+  browser,
+}) => {
+  const [ownerContext, reviewerContext, backupContext] = await Promise.all([
+    browser.newContext({ viewport: { width: 390, height: 844 } }),
+    browser.newContext(),
+    browser.newContext(),
+  ]);
+  const [owner, reviewer, backup] = await Promise.all([
+    ownerContext.newPage(),
+    reviewerContext.newPage(),
+    backupContext.newPage(),
+  ]);
+  const directory = `/workspace/staff?org=${ORG}`;
+  const app = id('application:152');
+  const member = (page: Page, name: string | RegExp) =>
+    page.getByRole('listitem').filter({
+      has: page.getByRole('heading', { name }),
+    });
+  await Promise.all([
+    signIn(owner, 'lead@example.test', '/workspace'),
+    signIn(reviewer, 'reviewer8@example.test', `/review/${app}`),
+  ]);
+  await owner.getByRole('link', { name: 'Staff', exact: true }).click();
+  await expect(owner.getByRole('heading', { name: 'Staff directory' })).toBeVisible();
+  expect(
+    await owner.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  expect((await new AxeBuilder({ page: owner }).analyze()).violations).toEqual([]);
+
+  const ownerRow = member(owner, /Ellis Morgan/);
+  await expect(
+    ownerRow.getByText('Assign another active owner before changing this membership.'),
+  ).toBeVisible();
+  await expect(ownerRow.getByRole('button', { name: 'Deactivate' })).toHaveCount(0);
+  const reviewerRow = member(owner, reviewerNames[7]);
+  await fillReview(reviewer, 'Saved before staff deactivation');
+  await reviewerRow.getByRole('button', { name: 'Deactivate', exact: true }).click();
+  await expect(
+    reviewerRow.getByText(/immediately removes workspace access and revokes review assignments/),
+  ).toBeVisible();
+  await expect(reviewerRow.getByText('reviewer · Active')).toBeVisible();
+  await reviewerRow.getByRole('button', { name: 'Confirm deactivation' }).click();
+  await expect(reviewerRow.getByText('reviewer · Inactive')).toBeVisible();
+  await reviewer.getByRole('button', { name: /^Submit review/ }).click();
+  await expect(reviewer.getByText('Assignment unavailable', { exact: true })).toBeVisible();
+  await reviewer.reload();
+  await expect(reviewer.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
+  await reviewerRow.getByRole('button', { name: 'Reactivate' }).click();
+  await expect(reviewerRow.getByText('reviewer · Active')).toBeVisible();
+  await reviewer.reload();
+  await expect(reviewer.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
+  await reviewer.goto(directory);
+  await expect(reviewer.getByRole('heading', { name: 'Staff directory' })).toBeVisible();
+  await expect(
+    reviewer.getByRole('button', { name: /Deactivate|Reactivate|Save role/ }),
+  ).toHaveCount(0);
+
+  const backupRow = member(owner, reviewerNames[6]);
+  await backupRow.getByRole('combobox').selectOption('owner');
+  await backupRow.getByRole('button', { name: 'Save role' }).click();
+  await expect(backupRow.getByText('owner · Active')).toBeVisible();
+  await signIn(backup, 'reviewer7@example.test', directory);
+  await expect(ownerRow.getByText(/another owner can restore your owner access/)).toBeVisible();
+  await ownerRow.getByRole('button', { name: 'Deactivate', exact: true }).click();
+  await ownerRow.getByRole('button', { name: 'Confirm deactivation' }).click();
+  await expect(owner).toHaveURL('/dashboard');
+  await owner.goto(directory);
+  await expect(owner.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
+  await backup.reload();
+  const inactiveOwner = member(backup, 'Ellis Morgan');
+  await expect(inactiveOwner.getByText('owner · Inactive')).toBeVisible();
+  await inactiveOwner.getByRole('button', { name: 'Reactivate' }).click();
+  await expect(inactiveOwner.getByText('owner · Active')).toBeVisible();
+  await owner.reload();
+  await expect(owner.getByRole('heading', { name: 'Staff directory' })).toBeVisible();
+  await Promise.all([ownerContext.close(), reviewerContext.close(), backupContext.close()]);
 });

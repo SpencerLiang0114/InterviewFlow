@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ClipboardCheck, Files, ArrowUpRight, LogOut } from 'lucide-react';
+import { ClipboardCheck, Files, ArrowUpRight, LogOut, Users } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { signOut } from '@/app/actions';
 export function WorkspaceShell({
@@ -61,6 +61,13 @@ export function WorkspaceShell({
           >
             <ClipboardCheck size={18} />
             My reviews
+          </Link>
+          <Link
+            aria-current={tab === 'staff' ? 'page' : undefined}
+            href={`/workspace/staff?org=${orgId}`}
+          >
+            <Users size={18} />
+            Staff
           </Link>
         </nav>
         <div className="sidebar-bottom">

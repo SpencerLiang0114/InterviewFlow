@@ -53,3 +53,9 @@ Verified locally on November 16, 2026: fresh migration/seed reset, typecheck, li
 Migration 003 and the cycle editor add question and rubric configuration. **Save and preview** uses the same components as the applicant and reviewer workflows. Leads and owners publish the saved revision through `publish_cycle`. The database validates the deadline, form, subteams, rubric, and two-review requirement under the cycle lock before exposing the cycle publicly. Published definitions continue to govern review and application validation. Submitted applications retain their own immutable form and subteam snapshots.
 
 Coverage includes definition and answer validation, direct API publication attempts, concurrent publication, post-publication changes, draft isolation, and a browser flow that creates and previews a cycle, publishes it, submits answers to all five question types, and completes an independent review. The browser test uses an administrator fixture to assign the reviewer. Staff-facing assignment management is covered by a later M2 issue.
+
+## Milestone 2 — issue #3
+
+Migration 004 and `/workspace/staff` add the organization roster and authenticated membership transitions. The database checks the actor’s live role and the target’s revision under the organization lock. The membership trigger protects the last active owner and applies the same-organization applicant conflict rule to role grants and reactivation. Deactivation revokes assignments in the same transaction as the membership and audit updates. Completed reviews and frozen gate records are preserved.
+
+Direct API tests use real OTP sessions to verify role and tenant boundaries, self-escalation, competing last-owner transitions, applicant conflicts, revocation, and audit access. The browser suite covers the confirmation, a reviewer submitting from an open tab after revocation, and another owner restoring access.

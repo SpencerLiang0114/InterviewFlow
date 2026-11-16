@@ -119,14 +119,14 @@ isOneToOne: false
                   ]
                 },"memberships": {
                   Row: {
-                    "active": boolean,"display_name": string,"organization_id": string,"role": string,"user_id": string
+                    "active": boolean,"display_name": string,"organization_id": string,"revision": number,"role": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"display_name": string,"organization_id": string,"role": string,"user_id": string
+                    "active"?: boolean,"display_name": string,"organization_id": string,"revision"?: number,"role": string,"user_id": string
                   }
                   Update: {
-                    "active"?: boolean,"display_name"?: string,"organization_id"?: string,"role"?: string,"user_id"?: string
+                    "active"?: boolean,"display_name"?: string,"organization_id"?: string,"revision"?: number,"role"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -255,6 +255,21 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "cycles"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"manage_membership":
+{ Args: { "p_active": boolean,"p_organization_id": string,"p_revision": number,"p_role": string,"p_user_id": string }; Returns: {
+              "active": boolean,
+"display_name": string,
+"organization_id": string,
+"revision": number,
+"role": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "memberships"
         isOneToOne: true
         isSetofReturn: false
       } },

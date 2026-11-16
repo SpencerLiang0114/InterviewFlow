@@ -74,3 +74,11 @@ Choose **Save and preview** to try the saved applicant form and reviewer rubric,
 Published deadlines can only be extended. Close an open cycle to stop applications and then archive it with a second save. Archive is terminal. Each cycle save records the actor and changes to the cycle row in the audit log.
 
 Closing or archiving blocks new applications and new submissions. Existing applicants can still read their records, save unsubmitted drafts, and withdraw submitted applications. Submitted snapshots and review evidence remain immutable, and existing assignments can still be completed under the same two-review privacy gate. Archive does not delete data or revoke reviews. Cycle closure and application entry/submission are serialized in the database.
+
+## Manage staff access
+
+Open **Staff** from the team workspace to see existing members, roles, and membership status. Active reviewers can view the directory. Owners can manage any membership, and leads can deactivate and reactivate reviewer memberships. Same-organization applications in draft or submitted status block role grants and reactivation.
+
+Before deactivating a member, confirm the loss of workspace access and review assignments. Completed reviews still count and frozen discussion evidence stays available to authorized staff. Reactivation restores the member’s role and leaves revoked assignments closed. To step down or deactivate your own owner membership, first grant ownership to another active staff member. An active owner can restore your owner access from the directory.
+
+Membership changes record the actor, affected member, and before and after values in the organization audit log. Owners and leads can read these events through the authenticated API.

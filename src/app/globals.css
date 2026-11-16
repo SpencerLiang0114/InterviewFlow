@@ -1807,6 +1807,7 @@ tbody tr:hover {
   }
   .global-sidebar nav {
     flex-direction: row;
+    flex-wrap: wrap;
     gap: 8px;
   }
   .global-sidebar nav a {
@@ -2308,4 +2309,51 @@ tbody tr:hover {
 }
 .cycle-preview .form-actions {
   flex-wrap: wrap;
+}
+
+.staff-directory {
+  max-width: 850px;
+  margin: 32px auto;
+}
+.staff-list {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+.staff-member {
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.staff-member h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.staff-member-status {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  text-transform: capitalize;
+}
+.staff-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.staff-actions select {
+  width: auto;
+  min-height: 36px;
+  padding-block: 4px;
+}
+.staff-confirmation {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.staff-confirmation p {
+  margin: 0 0 8px;
 }
