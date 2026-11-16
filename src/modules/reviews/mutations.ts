@@ -5,7 +5,7 @@ import { identity } from '@/modules/identity/service';
 import { failure } from '@/lib/action-error';
 const uuid = z.uuid();
 const revision = z.number().int().nonnegative();
-import { reviewSchema } from '@/lib/domain';
+import { DISCUSSION_COMMENT_LIMIT, reviewSchema } from '@/lib/domain';
 import type { Json } from '@/lib/database.types';
 import {
   balanceScreeningAssignments,
@@ -53,6 +53,42 @@ export async function loadReviewDraft(id: string) {
   if (error || data.status !== 'draft')
     return failure({ message: 'Review is locked or unavailable' });
   return { ok: true as const, data };
+}
+
+const comment = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((body) => !body.includes('\0') && [...body].length <= DISCUSSION_COMMENT_LIMIT);
+
+export async function postDiscussion(applicationId: string, requestId: string, input: unknown) {
+  if (!uuid.safeParse(applicationId).success || !uuid.safeParse(requestId).success)
+    return failure({ message: 'Invalid comment request' });
+  const parsed = comment.safeParse(input);
+  if (!parsed.success)
+    return failure({
+      message: `Invalid comment. Enter 1 to ${DISCUSSION_COMMENT_LIMIT.toLocaleString('en-US')} characters.`,
+    });
+
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to post a comment.' });
+  const { data: gate, error: gateError } = await db
+    .from('application_workflow')
+    .select('application_id')
+    .eq('application_id', applicationId)
+    .not('discussion_unlocked_at', 'is', null)
+    .maybeSingle();
+  if (gateError) return failure(gateError);
+  if (!gate) return failure({ message: 'Discussion unavailable' });
+
+  const { error } = await db.rpc('post_discussion', {
+    p_application_id: applicationId,
+    p_request_id: requestId,
+    p_body: parsed.data,
+  });
+  if (error) return failure(error);
+  revalidatePath(`/review/${applicationId}`);
+  return { ok: true as const };
 }
 
 export async function closeScreeningAssignment(id: string, state: 'recused' | 'revoked') {

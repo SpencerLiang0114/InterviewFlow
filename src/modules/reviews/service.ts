@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { requireIdentity } from '@/modules/identity/service';
 import type { Criterion, ReviewContent, Submission } from '@/lib/domain';
+import type { Tables } from '@/lib/database.types';
 import { readFilters, type views } from '@/lib/queue';
 
 export async function staffContext(orgId?: string | string[], returnTo = '/workspace') {
@@ -93,6 +94,27 @@ type ReviewQueue = {
   nextReviewId: string | null;
 };
 type StaffContext = NonNullable<Awaited<ReturnType<typeof staffContext>>>;
+export type DiscussionPost = Pick<
+  Tables<'discussion_posts'>,
+  'id' | 'author_name' | 'created_at' | 'body'
+>;
+
+async function readDiscussion(db: StaffContext['db'], applicationId: string) {
+  const posts: DiscussionPost[] = [];
+  const pageSize = 1000; // PostgREST's row limit.
+  for (let after = 0; ; after = posts[posts.length - 1].id) {
+    const { data, error } = await db
+      .from('discussion_posts')
+      .select('id,author_name,created_at,body')
+      .eq('application_id', applicationId)
+      .gt('id', after)
+      .order('id')
+      .limit(pageSize);
+    if (error) return null;
+    posts.push(...data);
+    if (data.length < pageSize) return posts;
+  }
+}
 
 async function queryQueue(
   ctx: StaffContext,
@@ -183,14 +205,16 @@ export async function reviewWorkspace(
         .maybeSingle()
     : { data: null, error: null };
   if (own.error) throw new Error('Unable to load your saved review.');
-  // Deliberately never request peers until the persisted gate opens. RLS also enforces this.
-  const peers = workflow.data.discussion_unlocked_at
-    ? await db
-        .from('reviews')
-        .select('id,content,author_name,submitted_at')
-        .in('id', workflow.data.contributing_review_ids)
-        .eq('status', 'submitted')
-    : { data: [], error: null };
+  const [peers, discussionPosts] = workflow.data.discussion_unlocked_at
+    ? await Promise.all([
+        db
+          .from('reviews')
+          .select('id,content,author_name,submitted_at')
+          .in('id', workflow.data.contributing_review_ids)
+          .eq('status', 'submitted'),
+        readDiscussion(db, id),
+      ])
+    : [{ data: [], error: null }, undefined];
   if (peers.error) throw new Error('Unable to load submitted evidence.');
   return {
     application: {
@@ -211,6 +235,7 @@ export async function reviewWorkspace(
     own: own.data ? { ...own.data, content: own.data.content as unknown as ReviewContent } : null,
     rubric: rubric.data.definition as unknown as Criterion[],
     unlockedAt: workflow.data.discussion_unlocked_at,
+    discussionPosts,
     peers: (peers.data ?? []).map((r) => ({
       ...r,
       content: r.content as unknown as ReviewContent,

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const DISCUSSION_COMMENT_LIMIT = 2000;
+
 export type Question = {
   id: string;
   label: string;

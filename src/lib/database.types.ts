@@ -117,6 +117,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"discussion_posts": {
+                  Row: {
+                    "application_id": string,"author_id": string,"author_name": string,"body": string,"created_at": string,"id": number,"organization_id": string,"request_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "application_id": string,"author_id": string,"author_name": string,"body": string,"created_at"?: string,"id"?: never,"organization_id": string,"request_id": string
+                  }
+                  Update: {
+                    "application_id"?: string,"author_id"?: string,"author_name"?: string,"body"?: string,"created_at"?: string,"id"?: never,"organization_id"?: string,"request_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "discussion_posts_application_id_organization_id_fkey"
+      columns: ["application_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "applications"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "discussion_posts_organization_id_author_id_fkey"
+      columns: ["organization_id","author_id"]
+isOneToOne: false
+      referencedRelation: "memberships"
+      referencedColumns: ["organization_id","user_id"]
+    }
+                  ]
                 },"memberships": {
                   Row: {
                     "active": boolean,"display_name": string,"organization_id": string,"revision": number,"role": string,"user_id": string
@@ -313,6 +339,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"post_discussion":
+{ Args: { "p_application_id": string,"p_body": string,"p_request_id": string }; Returns: number
+                           },
 "preview_screening_assignments":
 { Args: { "p_application_ids": (string)[],"p_cycle_id": string,"p_org_id": string }; Returns: Json
                            },

@@ -57,6 +57,9 @@ export async function saveReview(
 export async function loadReviewDraft(id: string) {
   return reviews.loadReviewDraft(id);
 }
+export async function postDiscussion(applicationId: string, requestId: string, input: unknown) {
+  return reviews.postDiscussion(applicationId, requestId, input);
+}
 export async function closeScreeningAssignment(id: string, state: 'recused' | 'revoked') {
   return reviews.closeScreeningAssignment(id, state);
 }
