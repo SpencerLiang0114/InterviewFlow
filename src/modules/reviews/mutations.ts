@@ -7,6 +7,11 @@ const uuid = z.uuid();
 const revision = z.number().int().nonnegative();
 import { reviewSchema } from '@/lib/domain';
 import type { Json } from '@/lib/database.types';
+import {
+  balanceScreeningAssignments,
+  type ScreeningChoice,
+  type ScreeningSnapshot,
+} from '@/lib/screening-assignments';
 export async function saveReview(
   assignmentId: string,
   version: number,
@@ -47,5 +52,57 @@ export async function loadReviewDraft(id: string) {
     .single();
   if (error || data.status !== 'draft')
     return failure({ message: 'Review is locked or unavailable' });
+  return { ok: true as const, data };
+}
+
+const screeningSelection = z.object({
+  orgId: uuid,
+  cycleId: uuid,
+  applicationIds: z.array(uuid).min(1).max(50),
+});
+
+export async function previewScreening(orgId: string, cycleId: string, applicationIds: string[]) {
+  if (!screeningSelection.safeParse({ orgId, cycleId, applicationIds }).success)
+    return failure({ message: 'Choose between 1 and 50 applications to preview.' });
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to preview assignments.' });
+  const { data, error } = await db.rpc('preview_screening_assignments', {
+    p_org_id: orgId,
+    p_cycle_id: cycleId,
+    p_application_ids: applicationIds,
+  });
+  if (error) return failure(error);
+  const snapshot = data as unknown as ScreeningSnapshot;
+  return { ok: true as const, data: { snapshot, slots: balanceScreeningAssignments(snapshot) } };
+}
+
+const screeningCommit = screeningSelection.extend({
+  version: z.string().regex(/^[a-f0-9]{64}$/),
+  assignments: z
+    .array(z.object({ application_id: uuid, reviewer_id: uuid }))
+    .min(1)
+    .max(400),
+});
+
+export async function commitScreening(
+  orgId: string,
+  cycleId: string,
+  applicationIds: string[],
+  version: string,
+  assignments: ScreeningChoice[],
+) {
+  if (!screeningCommit.safeParse({ orgId, cycleId, applicationIds, version, assignments }).success)
+    return failure({ message: 'Invalid screening assignments.' });
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to commit assignments.' });
+  const { data, error } = await db.rpc('commit_screening_assignments', {
+    p_org_id: orgId,
+    p_cycle_id: cycleId,
+    p_application_ids: applicationIds,
+    p_version: version,
+    p_assignments: assignments,
+  });
+  if (error) return failure(error);
+  revalidatePath('/workspace');
   return { ok: true as const, data };
 }

@@ -15,6 +15,7 @@ import type { StaffQueue, StaffRow } from '@/modules/reviews/service';
 import { readFilters, reviewHref, views } from '@/lib/queue';
 import { formatDate, type Subteam } from '@/lib/domain';
 import { Empty } from '@/components/states';
+import { ScreeningAssignments } from '@/components/screening-assignments';
 export function ApplicationTable({
   queue,
   subteams,
@@ -313,12 +314,21 @@ export function ApplicationTable({
           </select>
         </label>
       </div>
+      {!myReviews && total > 0 && (
+        <ScreeningAssignments
+          key={params}
+          orgId={orgId}
+          cycleId={cycleId}
+          hasRows={data.length > 0}
+        />
+      )}
       {data.length ? (
         <div className="table-scroll">
           <table>
             {table.getHeaderGroups().map((group) => (
               <thead key={group.id}>
                 <tr>
+                  {!myReviews && <th scope="col">Select</th>}
                   {group.headers.map((h) => (
                     <th key={h.id}>{flexRender(h.column.columnDef.header, h.getContext())}</th>
                   ))}
@@ -327,7 +337,25 @@ export function ApplicationTable({
             ))}
             <tbody>
               {table.getRowModel().rows.map((row) => (
-                <tr key={row.id}>
+                <tr key={row.original.id}>
+                  {!myReviews && (
+                    <td>
+                      {!row.original.unlocked &&
+                        row.original.reviewers.length < row.original.required && (
+                          <label className="screening-select">
+                            <input
+                              type="checkbox"
+                              form="screening-selection"
+                              name="applicationId"
+                              value={row.original.id}
+                            />
+                            <span className="sr-only">
+                              Select {row.original.name} for screening
+                            </span>
+                          </label>
+                        )}
+                    </td>
+                  )}
                   {row.getVisibleCells().map((cell) => (
                     <td key={cell.id}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}

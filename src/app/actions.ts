@@ -1,4 +1,5 @@
 'use server';
+import type { ScreeningChoice } from '@/lib/screening-assignments';
 import * as identity from '@/modules/identity/mutations';
 import * as invitations from '@/modules/identity/invitations';
 export async function sendCode(email: string) {
@@ -55,6 +56,18 @@ export async function saveReview(
 }
 export async function loadReviewDraft(id: string) {
   return reviews.loadReviewDraft(id);
+}
+export async function previewScreening(orgId: string, cycleId: string, applicationIds: string[]) {
+  return reviews.previewScreening(orgId, cycleId, applicationIds);
+}
+export async function commitScreening(
+  orgId: string,
+  cycleId: string,
+  applicationIds: string[],
+  version: string,
+  assignments: ScreeningChoice[],
+) {
+  return reviews.commitScreening(orgId, cycleId, applicationIds, version, assignments);
 }
 import * as cycles from '@/modules/cycles/mutations';
 export async function saveCycle(orgId: string, id: string | null, version: number, input: unknown) {

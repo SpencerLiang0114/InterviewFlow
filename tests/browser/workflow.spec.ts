@@ -150,20 +150,58 @@ test('real email OTP application, independent reviewers, and lead evidence', asy
   await applicant.reload();
   await expect(applicant.getByRole('heading', { name: applicantName })).toBeVisible();
   await applicant.screenshot({ path: 'docs/screenshots/submission-receipt.png', fullPage: true });
-  const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
-  try {
-    for (const n of [1, 2])
-      await sql`insert into public.review_assignments(organization_id,application_id,reviewer_id) values(${ORG},${app},${id(`reviewer:${n}`)})`;
-  } finally {
-    await sql.end();
-  }
+  const queue = `/workspace?org=${ORG}&cycle=${CYCLE}&q=${encodeURIComponent(applicantName)}`;
   const firstContext = await browser.newContext();
   const first = await firstContext.newPage();
-  await signIn(
-    first,
-    'reviewer1@example.test',
-    `/review/${app}?from=${encodeURIComponent(`/workspace?tab=reviews&q=${applicantName}`)}`,
-  );
+  await signIn(first, 'reviewer1@example.test', queue);
+  await expect(first.getByRole('heading', { name: 'My reviews' })).toBeVisible();
+  await expect(first.getByRole('link', { name: applicantName })).toHaveCount(0);
+  await expect(first.getByRole('button', { name: 'Preview screening assignments' })).toHaveCount(0);
+
+  const assignmentContext = await browser.newContext();
+  try {
+    const assigner = await assignmentContext.newPage();
+    await signIn(assigner, 'lead@example.test', queue);
+    await assigner.getByRole('checkbox', { name: `Select ${applicantName} for screening` }).check();
+    await assigner.getByRole('button', { name: 'Preview screening assignments' }).click();
+    await expect(
+      assigner.getByRole('heading', { name: 'Screening assignment preview' }),
+    ).toBeFocused();
+    const slots = assigner.getByRole('group', { name: applicantName });
+    const firstSlot = slots.getByLabel('Reviewer for slot 1');
+    const secondSlot = slots.getByLabel('Reviewer for slot 2');
+    await firstSlot.selectOption('');
+    await secondSlot.selectOption('');
+    await firstSlot.selectOption({ label: reviewerNames[0] });
+    await expect(secondSlot.locator('option', { hasText: reviewerNames[0] })).toBeDisabled();
+    await secondSlot.selectOption({ label: reviewerNames[1] });
+    const workload = assigner.getByRole('table', { name: 'Pending review workload in this cycle' });
+    await expect(
+      workload
+        .getByRole('row', { name: new RegExp(reviewerNames[0]) })
+        .getByRole('cell')
+        .nth(1),
+    ).toHaveText('1');
+    await assigner.setViewportSize({ width: 390, height: 844 });
+    expect(
+      await assigner.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    expect(
+      (await new AxeBuilder({ page: assigner }).include('.screening-assignments').analyze())
+        .violations,
+    ).toEqual([]);
+    await first.reload();
+    await expect(first.getByRole('link', { name: applicantName })).toHaveCount(0);
+    await assigner.getByRole('button', { name: 'Commit 2 assignments' }).click();
+    await expect(
+      assigner.getByRole('status').filter({ hasText: 'Committed 2 screening assignments.' }),
+    ).toBeVisible();
+  } finally {
+    await assignmentContext.close();
+  }
+  await first.reload();
+  await expect(first.getByRole('link', { name: applicantName })).toBeVisible();
+  await first.getByRole('link', { name: applicantName }).click();
   await expect(
     first.getByRole('heading', { name: 'Independent review', exact: true }),
   ).toBeVisible();
@@ -758,7 +796,9 @@ test('staff keeps the selected organization and cycle through queues and Back', 
   await reviewerPage.goto(workspace(OTHER_ORG, OTHER_CYCLE));
   await expect(reviewerPage.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
   await reviewerPage.goto(workspace(ORG, archived));
-  await expect(reviewerPage.getByText('Ask your team lead about review assignments.')).toBeVisible();
+  await expect(
+    reviewerPage.getByText('Ask your team lead about review assignments.'),
+  ).toBeVisible();
   await reviewerPage.goto(`/workspace?org=${emptyOrg}`);
   await expect(
     reviewerPage.getByText('Ask your team lead when the next recruitment cycle will open.'),
