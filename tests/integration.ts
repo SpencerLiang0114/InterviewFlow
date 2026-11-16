@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { testCycleManagement } from './cycles.integration';
+import { testStaffManagement } from './staff.integration';
 import postgres from 'postgres';
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
@@ -434,8 +435,9 @@ try {
     );
   });
   await testCycleManagement(lead, foreign, unassigned, applicant);
+  await testStaffManagement(sql, lead, r2, foreign);
   console.log(
-    `Verified ${passed} M1 scenarios and 5 cycle management groups against real local OTP sessions and PostgreSQL.`,
+    `Verified ${passed} M1 scenarios, 5 cycle management groups, and 3 staff management groups against real local OTP sessions and PostgreSQL.`,
   );
 } finally {
   await sql.end();

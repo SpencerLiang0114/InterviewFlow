@@ -2,8 +2,8 @@ import 'server-only';
 import { requireIdentity } from '@/modules/identity/service';
 import type { Criterion, ReviewContent, Submission } from '@/lib/domain';
 
-export async function staffContext(orgId?: string) {
-  const { db, user } = await requireIdentity('/workspace');
+export async function staffContext(orgId?: string, returnTo = '/workspace') {
+  const { db, user } = await requireIdentity(returnTo);
   const { data: memberships, error } = await db
     .from('memberships')
     .select('organization_id,role,display_name')

@@ -1,8 +1,11 @@
 import 'server-only';
 import { z } from 'zod';
 import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 import { database } from '@/lib/supabase/server';
 import { safeReturnPath } from '@/lib/domain';
+import { failure } from '@/lib/action-error';
+import { identity } from '@/modules/identity/service';
 export async function sendCode(email: string) {
   const parsed = z.email().max(254).safeParse(email);
   if (!parsed.success) return { ok: false as const, error: 'Enter a valid email address.' };
@@ -33,4 +36,35 @@ export async function signOut() {
   const db = await database();
   await db.auth.signOut();
   redirect('/');
+}
+
+export async function manageMembership(
+  orgId: string,
+  userId: string,
+  revision: number,
+  role: string,
+  active: boolean,
+) {
+  if (
+    !z.uuid().safeParse(orgId).success ||
+    !z.uuid().safeParse(userId).success ||
+    !z.number().int().nonnegative().safeParse(revision).success ||
+    !z.enum(['owner', 'lead', 'reviewer']).safeParse(role).success ||
+    typeof active !== 'boolean'
+  )
+    return failure({ message: 'Invalid membership change' });
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to manage memberships.' });
+  const { error } = await db.rpc('manage_membership', {
+    p_organization_id: orgId,
+    p_user_id: userId,
+    p_revision: revision,
+    p_role: role,
+    p_active: active,
+  });
+  if (error) return failure(error);
+  revalidatePath('/workspace', 'layout');
+  revalidatePath('/review/[id]', 'page');
+  if (!active && user.id === userId) redirect('/dashboard');
+  return { ok: true as const };
 }

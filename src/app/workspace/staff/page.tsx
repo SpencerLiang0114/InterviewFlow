@@ -1,0 +1,75 @@
+import { notFound } from 'next/navigation';
+import { z } from 'zod';
+import { staffContext } from '@/modules/reviews/service';
+import { WorkspaceShell } from '@/components/workspace-shell';
+import { MembershipControls } from '@/components/membership-controls';
+import { Denied } from '@/components/states';
+
+export default async function StaffPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ org?: string }>;
+}) {
+  const { org } = await searchParams;
+  if (org && !z.uuid().safeParse(org).success) notFound();
+  const ctx = await staffContext(org, org ? `/workspace/staff?org=${org}` : '/workspace/staff');
+  if (!ctx)
+    return <Denied message="An active team membership is needed to view the staff directory." />;
+
+  const { data: members, error } = await ctx.db
+    .from('memberships')
+    .select('organization_id,user_id,display_name,role,active,revision')
+    .eq('organization_id', ctx.org.id)
+    .order('active', { ascending: false })
+    .order('display_name')
+    .order('user_id');
+  if (error) throw new Error('Unable to load the staff directory.');
+  const activeOwners = members.filter((member) => member.active && member.role === 'owner').length;
+  return (
+    <WorkspaceShell
+      org={ctx.org.name}
+      orgId={ctx.org.id}
+      cycle="Staff management"
+      name={ctx.membership.display_name}
+      role={ctx.membership.role}
+      tab="staff"
+    >
+      <section className="staff-directory">
+        <h1>Staff directory</h1>
+        <ul className="staff-list">
+          {members.map((member) => {
+            const owner = ctx.membership.role === 'owner';
+            const canManage =
+              owner || (ctx.membership.role === 'lead' && member.role === 'reviewer');
+            const lastOwner = member.active && member.role === 'owner' && activeOwners === 1;
+            const ownMembership = member.user_id === ctx.user.id;
+            return (
+              <li key={member.user_id} className="staff-member">
+                <h2>
+                  {member.display_name}
+                  {ownMembership && <span className="small muted"> (you)</span>}
+                </h2>
+                <p className="staff-member-status" aria-live="polite">
+                  {member.role} · {member.active ? 'Active' : 'Inactive'}
+                </p>
+                {canManage &&
+                  (lastOwner ? (
+                    <p className="small muted">
+                      Assign another active owner before changing this membership.
+                    </p>
+                  ) : (
+                    <MembershipControls
+                      key={member.revision}
+                      member={member}
+                      canChangeRole={owner}
+                      ownMembership={ownMembership}
+                    />
+                  ))}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </WorkspaceShell>
+  );
+}
