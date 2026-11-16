@@ -1,0 +1,107 @@
+import { writeFileSync } from 'node:fs';
+import {
+  id,
+  ORG,
+  OTHER_ORG,
+  CYCLE,
+  OTHER_CYCLE,
+  subteams,
+  questions,
+  rubric,
+  draft,
+  review,
+  reviewerNames,
+} from './fixtures';
+const sql: string[] = [
+  '-- Deterministic fictional fixtures. Regenerate with pnpm exec tsx scripts/generate-seed.ts.',
+];
+const q = (v: unknown) =>
+  `'${(typeof v === 'string' ? v : JSON.stringify(v)).replaceAll("'", "''")}'`;
+function user(key: string, email: string) {
+  const uid = id(key);
+  sql.push(
+    `insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at,confirmation_token,recovery_token,email_change_token_new,email_change) values('00000000-0000-0000-0000-000000000000',${q(uid)},'authenticated','authenticated',${q(email)},'',now(),'{"provider":"email","providers":["email"]}','{}',now(),now(),'','','','');`,
+  );
+  sql.push(
+    `insert into auth.identities(id,user_id,provider_id,identity_data,provider,created_at,updated_at) values(${q(id(`identity:${key}`))},${q(uid)},${q(uid)},${q({ sub: uid, email, email_verified: true })},'email',now(),now());`,
+  );
+  sql.push(`insert into public.profiles(id) values(${q(uid)});`);
+  return uid;
+}
+sql.push(
+  `insert into public.organizations values(${q(ORG)},'fieldwork','Fieldwork Collective','A fictional student team making everyday campus life a little more thoughtful. We research real needs, build small tools, and learn together.','hello@fieldwork.example.test'),(${q(OTHER_ORG)},'lantern','Lantern Lab','A second fictional organization for isolation testing.','hello@lantern.example.test');`,
+);
+for (const [org, cycle] of [
+  [ORG, CYCLE],
+  [OTHER_ORG, OTHER_CYCLE],
+]) {
+  sql.push(
+    `insert into public.cycles(id,organization_id,slug,title,state,deadline,eligibility,subteams,form_definition) values(${q(cycle)},${q(org)},'fall-2026','Fall 2026 recruitment','open',now()+interval '90 days','Open to Cornell students from any major or year. No prior internship or project-team experience is required.',${q(subteams)},${q(questions)});`,
+  );
+  sql.push(`insert into public.cycle_rubrics values(${q(cycle)},${q(rubric)});`);
+}
+const owner = user('owner', 'lead@example.test');
+sql.push(
+  `insert into public.memberships values(${q(ORG)},${q(owner)},'owner','Ellis Morgan',true);`,
+);
+for (let n = 1; n <= 8; n++) {
+  const uid = user(`reviewer:${n}`, `reviewer${n}@example.test`);
+  sql.push(
+    `insert into public.memberships values(${q(ORG)},${q(uid)},'reviewer',${q(reviewerNames[n - 1])},true);`,
+  );
+}
+const other = user('other-owner', 'other-lead@example.test');
+sql.push(
+  `insert into public.memberships values(${q(OTHER_ORG)},${q(other)},'owner','Harper Lane',true);`,
+);
+for (let n = 1; n <= 200; n++) {
+  const uid = user(`applicant:${n}`, `applicant${n}@example.test`);
+  const app = id(`application:${n}`);
+  const d = draft(n);
+  const isDraft = n > 190;
+  const state = n > 185 && n <= 190 ? 'withdrawn' : isDraft ? 'draft' : 'submitted';
+  sql.push(
+    `insert into public.applications(id,organization_id,cycle_id,applicant_id,lifecycle,draft,revision,snapshot,submitted_at) values(${q(app)},${q(ORG)},${q(CYCLE)},${q(uid)},${q(state)},${q(d)},1,${isDraft ? 'null' : q({ ...d, email: `applicant${n}@example.test`, form_definition: questions, subteams, attachments: [] })},${isDraft ? 'null' : `'2026-11-01T12:00:00Z'::timestamptz + interval '${n} minutes'`});`,
+  );
+  if (isDraft) continue;
+  sql.push(
+    `insert into public.application_workflow(application_id,organization_id) values(${q(app)},${q(ORG)});`,
+  );
+  if (state === 'withdrawn' || n > 160) continue;
+  const reviewIds: string[] = [];
+  const assignmentIds: string[] = [];
+  for (let k = 0; k < 2; k++) {
+    const rn = ((n - 1 + k) % 8) + 1;
+    const aid = id(`assignment:${n}:${k}`);
+    const rid = id(`review:${n}:${k}`);
+    const complete = n <= 60 || (n <= 110 && k === 0);
+    sql.push(
+      `insert into public.review_assignments(id,organization_id,application_id,reviewer_id,state,completed_at) values(${q(aid)},${q(ORG)},${q(app)},${q(id(`reviewer:${rn}`))},${q(n === 160 && k === 1 ? 'recused' : 'active')},${complete ? 'now()' : 'null'});`,
+    );
+    if (complete) {
+      sql.push(
+        `insert into public.reviews(id,assignment_id,application_id,organization_id,reviewer_id,status,content,revision,author_name,submitted_at) values(${q(rid)},${q(aid)},${q(app)},${q(ORG)},${q(id(`reviewer:${rn}`))},'submitted',${q(review(n, k === 1 && n % 3 === 0 ? 'discuss' : 'advance'))},1,${q(reviewerNames[rn - 1])},now());`,
+      );
+      reviewIds.push(rid);
+      assignmentIds.push(aid);
+    }
+  }
+  if (reviewIds.length === 2)
+    sql.push(
+      `update public.application_workflow set stage='deliberation',discussion_unlocked_at=now(),contributing_assignment_ids=array[${assignmentIds.map(q)}]::uuid[],contributing_review_ids=array[${reviewIds.map(q)}]::uuid[] where application_id=${q(app)};`,
+    );
+}
+// An applicant in the primary organization is allowed to review elsewhere.
+sql.push(
+  `insert into public.memberships values(${q(OTHER_ORG)},${q(id('applicant:1'))},'reviewer','Maya Chen',true);`,
+);
+const foreignUser = user('other-applicant', 'other-applicant@example.test');
+const d = draft(5);
+sql.push(
+  `insert into public.applications(id,organization_id,cycle_id,applicant_id,lifecycle,draft,snapshot,submitted_at) values(${q(id('other-application'))},${q(OTHER_ORG)},${q(OTHER_CYCLE)},${q(foreignUser)},'submitted',${q(d)},${q({ ...d, email: 'other-applicant@example.test', form_definition: questions, subteams, attachments: [] })},now());`,
+);
+sql.push(
+  `insert into public.application_workflow(application_id,organization_id) values(${q(id('other-application'))},${q(OTHER_ORG)});`,
+);
+writeFileSync('supabase/seed.sql', sql.join('\n') + '\n');
+console.log('Generated 200 fictional primary applications and a separate organization.');

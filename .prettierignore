@@ -1,0 +1,7 @@
+.next/
+node_modules/
+src/lib/database.types.ts
+supabase/seed.sql
+pnpm-lock.yaml
+test-results/
+playwright-report/

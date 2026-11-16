@@ -1,0 +1,421 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+
+  "public": {
+          Tables: {
+            "application_workflow": {
+                  Row: {
+                    "application_id": string,"contributing_assignment_ids": (string)[],"contributing_review_ids": (string)[],"discussion_unlocked_at": string | null,"organization_id": string,"stage": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "application_id": string,"contributing_assignment_ids"?: (string)[],"contributing_review_ids"?: (string)[],"discussion_unlocked_at"?: string | null,"organization_id": string,"stage"?: string
+                  }
+                  Update: {
+                    "application_id"?: string,"contributing_assignment_ids"?: (string)[],"contributing_review_ids"?: (string)[],"discussion_unlocked_at"?: string | null,"organization_id"?: string,"stage"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "application_workflow_application_id_organization_id_fkey"
+      columns: ["application_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "applications"
+      referencedColumns: ["id","organization_id"]
+    }
+                  ]
+                },"applications": {
+                  Row: {
+                    "applicant_id": string,"created_at": string,"cycle_id": string,"draft": NonNullable<Json>,"id": string,"lifecycle": string,"organization_id": string,"revision": number,"snapshot": Json | null,"submitted_at": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "applicant_id": string,"created_at"?: string,"cycle_id": string,"draft"?: NonNullable<Json>,"id"?: string,"lifecycle"?: string,"organization_id": string,"revision"?: number,"snapshot"?: Json | null,"submitted_at"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "applicant_id"?: string,"created_at"?: string,"cycle_id"?: string,"draft"?: NonNullable<Json>,"id"?: string,"lifecycle"?: string,"organization_id"?: string,"revision"?: number,"snapshot"?: Json | null,"submitted_at"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "applications_cycle_id_organization_id_fkey"
+      columns: ["cycle_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "cycles"
+      referencedColumns: ["id","organization_id"]
+    }
+                  ]
+                },"audit_events": {
+                  Row: {
+                    "actor_id": string | null,"application_id": string | null,"created_at": string,"event": string,"id": number,"organization_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"application_id"?: string | null,"created_at"?: string,"event": string,"id"?: never,"organization_id": string
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"application_id"?: string | null,"created_at"?: string,"event"?: string,"id"?: never,"organization_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "audit_events_application_id_fkey"
+      columns: ["application_id"]
+isOneToOne: false
+      referencedRelation: "applications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "audit_events_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"cycle_rubrics": {
+                  Row: {
+                    "cycle_id": string,"definition": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cycle_id": string,"definition": NonNullable<Json>
+                  }
+                  Update: {
+                    "cycle_id"?: string,"definition"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cycle_rubrics_cycle_id_fkey"
+      columns: ["cycle_id"]
+isOneToOne: true
+      referencedRelation: "cycles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"cycles": {
+                  Row: {
+                    "deadline": string,"eligibility": string,"form_definition": NonNullable<Json>,"id": string,"organization_id": string,"required_review_count": number,"slug": string,"state": string,"subteams": NonNullable<Json>,"timezone": string,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "deadline": string,"eligibility": string,"form_definition": NonNullable<Json>,"id"?: string,"organization_id": string,"required_review_count"?: number,"slug": string,"state": string,"subteams": NonNullable<Json>,"timezone"?: string,"title": string
+                  }
+                  Update: {
+                    "deadline"?: string,"eligibility"?: string,"form_definition"?: NonNullable<Json>,"id"?: string,"organization_id"?: string,"required_review_count"?: number,"slug"?: string,"state"?: string,"subteams"?: NonNullable<Json>,"timezone"?: string,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cycles_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"memberships": {
+                  Row: {
+                    "active": boolean,"display_name": string,"organization_id": string,"role": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"display_name": string,"organization_id": string,"role": string,"user_id": string
+                  }
+                  Update: {
+                    "active"?: boolean,"display_name"?: string,"organization_id"?: string,"role"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "memberships_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organizations": {
+                  Row: {
+                    "contact_email": string,"description": string,"id": string,"name": string,"slug": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_email": string,"description": string,"id"?: string,"name": string,"slug": string
+                  }
+                  Update: {
+                    "contact_email"?: string,"description"?: string,"id"?: string,"name"?: string,"slug"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"outbox_events": {
+                  Row: {
+                    "application_id": string,"created_at": string,"deduplication_key": string,"id": string,"kind": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "application_id": string,"created_at"?: string,"deduplication_key": string,"id"?: string,"kind": string
+                  }
+                  Update: {
+                    "application_id"?: string,"created_at"?: string,"deduplication_key"?: string,"id"?: string,"kind"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "outbox_events_application_id_fkey"
+      columns: ["application_id"]
+isOneToOne: false
+      referencedRelation: "applications"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profiles": {
+                  Row: {
+                    "id": string,"preferred_name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id": string,"preferred_name"?: string
+                  }
+                  Update: {
+                    "id"?: string,"preferred_name"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"review_assignments": {
+                  Row: {
+                    "application_id": string,"completed_at": string | null,"created_at": string,"id": string,"kind": string,"organization_id": string,"reviewer_id": string,"state": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "application_id": string,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"organization_id": string,"reviewer_id": string,"state"?: string
+                  }
+                  Update: {
+                    "application_id"?: string,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"organization_id"?: string,"reviewer_id"?: string,"state"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "review_assignments_application_id_organization_id_fkey"
+      columns: ["application_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "applications"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "review_assignments_organization_id_reviewer_id_fkey"
+      columns: ["organization_id","reviewer_id"]
+isOneToOne: false
+      referencedRelation: "memberships"
+      referencedColumns: ["organization_id","user_id"]
+    }
+                  ]
+                },"reviews": {
+                  Row: {
+                    "application_id": string,"assignment_id": string,"author_name": string | null,"content": NonNullable<Json>,"id": string,"organization_id": string,"reviewer_id": string,"revision": number,"status": string,"submitted_at": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "application_id": string,"assignment_id": string,"author_name"?: string | null,"content"?: NonNullable<Json>,"id"?: string,"organization_id": string,"reviewer_id": string,"revision"?: number,"status"?: string,"submitted_at"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "application_id"?: string,"assignment_id"?: string,"author_name"?: string | null,"content"?: NonNullable<Json>,"id"?: string,"organization_id"?: string,"reviewer_id"?: string,"revision"?: number,"status"?: string,"submitted_at"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reviews_assignment_id_application_id_organization_id_revie_fkey"
+      columns: ["assignment_id","application_id","organization_id","reviewer_id"]
+isOneToOne: false
+      referencedRelation: "review_assignments"
+      referencedColumns: ["id","application_id","organization_id","reviewer_id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "save_application":
+{ Args: { "p_data": Json,"p_id": string,"p_revision": number }; Returns: {
+              "applicant_id": string,
+"created_at": string,
+"cycle_id": string,
+"draft": NonNullable<Json>,
+"id": string,
+"lifecycle": string,
+"organization_id": string,
+"revision": number,
+"snapshot": Json | null,
+"submitted_at": string | null,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "applications"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"save_review":
+{ Args: { "p_assignment_id": string,"p_content": Json,"p_revision": number,"p_submit"?: boolean }; Returns: {
+              "application_id": string,
+"assignment_id": string,
+"author_name": string | null,
+"content": NonNullable<Json>,
+"id": string,
+"organization_id": string,
+"reviewer_id": string,
+"revision": number,
+"status": string,
+"submitted_at": string | null,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "reviews"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"start_application":
+{ Args: { "p_cycle_id": string }; Returns: string
+                           },
+"submit_application":
+{ Args: { "p_id": string,"p_revision": number }; Returns: {
+              "applicant_id": string,
+"created_at": string,
+"cycle_id": string,
+"draft": NonNullable<Json>,
+"id": string,
+"lifecycle": string,
+"organization_id": string,
+"revision": number,
+"snapshot": Json | null,
+"submitted_at": string | null,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "applications"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"withdraw_application":
+{ Args: { "p_id": string }; Returns: undefined
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+
+          }
+        }
+} as const
