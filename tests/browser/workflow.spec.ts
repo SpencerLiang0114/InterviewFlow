@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import postgres from 'postgres';
 import { inboxCode, localOnly } from '../auth';
+import { createQueueCycles } from '../queue-fixtures';
 import {
   ORG,
   CYCLE,
@@ -768,4 +769,59 @@ test('staff keeps the selected organization and cycle through queues and Back', 
   await signIn(applicant, 'applicant1@example.test', `/applications/${archivedApp}`);
   await expect(applicant.getByText(/Submitted Jun 2, 2028, 8:15 AM GMT\+9/)).toBeVisible();
   await applicant.close();
+});
+
+test('deep queue pages retain filters and navigate across page boundaries', async ({ page }) => {
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+  let cycle: string;
+  let directId: string;
+  try {
+    [cycle] = await createQueueCycles(sql, [1052]);
+    const [direct] = await sql<{ id: string }[]>`
+      select id from public.applications where cycle_id = ${cycle}
+      and snapshot->>'preferred_name' = 'Queue Applicant 1001'`;
+    directId = direct.id;
+  } finally {
+    await sql.end();
+  }
+  const workspace = `/workspace?org=${ORG}&cycle=${cycle}`;
+  await signIn(page, 'lead@example.test', workspace);
+
+  await page.getByRole('combobox', { name: 'Filter by subteam' }).selectOption('build');
+  await expect(page.getByText('1–50 of 526 applications')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Filter by reviewer' }).selectOption(id('reviewer:1'));
+  const query = page.getByRole('textbox', { name: 'Search applicants' });
+  await query.fill('% needle');
+  await expect(page.getByText('1–1 of 1 applications')).toBeVisible();
+  const rows = page.getByRole('table').locator('tbody tr');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Queue Applicant 1051 % Needle');
+
+  const filtered = `${workspace}&subteam=build&reviewer=${id('reviewer:1')}&sort=name`;
+  await page.goto(`${filtered}&page=10`);
+  await expect(page.getByText('451–500 of 526 applications')).toBeVisible();
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page).toHaveURL(`${filtered}&page=11`);
+  await expect(page.getByText('501–526 of 526 applications')).toBeVisible();
+  await expect(rows).toHaveCount(26);
+
+  await rows
+    .first()
+    .getByRole('link', { name: /Queue Applicant 1001/ })
+    .click();
+  await expect(page.locator('.queue-navigation')).toContainText('501 of 526');
+  await expect(page.locator('.rail-list button')).toHaveCount(26);
+  await page.getByRole('button', { name: 'Previous applicant' }).click();
+  await expect(page.locator('.queue-navigation')).toContainText('500 of 526');
+  await expect(page.locator('.rail-list button')).toHaveCount(50);
+  await page.getByRole('button', { name: 'Next applicant' }).click();
+  await expect(page).toHaveURL(new RegExp(`/review/${directId}\\?`));
+  await page.getByRole('button', { name: 'Back to applications' }).click();
+  await expect(page).toHaveURL(`${filtered}&page=11`);
+  await expect(rows).toHaveCount(26);
+
+  await page.goto(`/review/${directId}`);
+  await expect(page.getByRole('button', { name: 'Previous applicant' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Back to applications' }).click();
+  await expect(page).toHaveURL(`${workspace}&page=2`);
 });

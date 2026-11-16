@@ -19,21 +19,22 @@ export default async function Review({
   if (!z.uuid().safeParse(id).success) return <Denied />;
   const pair = scope.safeParse(p);
   if ((p.org !== undefined || p.cycle !== undefined) && !pair.success) return <Denied />;
+  const from =
+    typeof p.from === 'string' && p.from.split(/[?#]/, 1)[0] === '/workspace' ? p.from : null;
+  const query = new URL(from ?? '/workspace', 'http://localhost').searchParams;
   const data = await reviewWorkspace(
     id,
     staffHref(`/review/${id}`, p),
+    query,
     pair.data?.org,
     pair.data?.cycle,
   );
   if (!data) return <Denied />;
 
-  const fallback = '/workspace?tab=reviews';
-  const from =
-    typeof p.from === 'string' && p.from.split(/[?#]/, 1)[0] === '/workspace' ? p.from : fallback;
-  const query = new URL(from, 'http://localhost').searchParams;
   query.set('org', data.org.id);
   query.set('cycle', data.cycle.id);
-  if (data.isReviewer) query.set('tab', 'reviews');
+  if (data.myReviews) query.set('tab', 'reviews');
+  if (!from && data.queue.page > 1) query.set('page', String(data.queue.page));
   const returnTo = `/workspace?${query}`;
   if (!pair.success || p.from !== returnTo) {
     redirect(reviewHref(id, data.org.id, data.cycle.id, returnTo));

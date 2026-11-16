@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { requireIdentity } from '@/modules/identity/service';
 import type { Criterion, ReviewContent, Submission } from '@/lib/domain';
+import { readFilters, type views } from '@/lib/queue';
 
 export async function staffContext(orgId?: string | string[], returnTo = '/workspace') {
   const { db, user } = await requireIdentity(returnTo);
@@ -60,70 +61,75 @@ export type StaffRow = {
   stage: string;
   completed: number;
   required: number;
-  assigned: number;
   reviewers: { id: string; name: string }[];
   unlocked: boolean;
-  myAssignment: string | null;
   myCompleted: boolean;
 };
-type StaffCycleContext = NonNullable<Awaited<ReturnType<typeof staffCycleContext>>>;
+export type StaffQueue = {
+  rows: StaffRow[];
+  staff: StaffRow['reviewers'];
+  total: number;
+  myCompleted: number;
+  views: Record<(typeof views)[number]['id'], number>;
+  filtered: number;
+  page: number;
+  pages: number;
+  pageSize: number;
+  continueId: string | null;
+};
+type ReviewQueue = {
+  row: Pick<StaffRow, 'stage' | 'completed' | 'required'>;
+  rows: (Pick<StaffRow, 'id' | 'name' | 'myCompleted'> & {
+    preference: string | null;
+    myAssignment: boolean;
+  })[];
+  page: number;
+  position: number;
+  total: number;
+  myAssigned: number;
+  myCompleted: number;
+  previousId: string | null;
+  nextId: string | null;
+  nextReviewId: string | null;
+};
+type StaffContext = NonNullable<Awaited<ReturnType<typeof staffContext>>>;
+
+async function queryQueue(
+  ctx: StaffContext,
+  cycleId: string,
+  params: URLSearchParams,
+  myReviews: boolean,
+  applicationId?: string,
+) {
+  const { page, ...filters } = readFilters(params);
+  const { data, error } = await ctx.db.rpc('staff_queue', {
+    p_org_id: ctx.org.id,
+    p_cycle_id: cycleId,
+    p_filters: filters,
+    p_my_reviews: myReviews,
+    p_page: page,
+    p_application_id: applicationId,
+  });
+  if (error) throw new Error('Unable to load the review queue. Please try again.');
+  return data;
+}
 
 export async function staffApplications(
-  ctx: StaffCycleContext['ctx'],
-  cycle: NonNullable<StaffCycleContext['cycle']>,
+  ctx: StaffContext,
+  cycleId: string,
+  params: URLSearchParams,
+  myReviews: boolean,
 ) {
-  const [apps, workflows, assignments, members] = await Promise.all([
-    ctx.db
-      .from('applications')
-      .select('id,snapshot,submitted_at')
-      .eq('cycle_id', cycle.id)
-      .eq('lifecycle', 'submitted')
-      .order('submitted_at', { ascending: false })
-      .order('id'),
-    ctx.db
-      .from('application_workflow')
-      .select('application_id,stage,discussion_unlocked_at,applications!inner(cycle_id)')
-      .eq('organization_id', ctx.org.id)
-      .eq('applications.cycle_id', cycle.id),
-    ctx.db
-      .from('review_assignments')
-      .select('id,application_id,reviewer_id,state,completed_at,applications!inner(cycle_id)')
-      .eq('organization_id', ctx.org.id)
-      .eq('applications.cycle_id', cycle.id),
-    ctx.db
-      .from('memberships')
-      .select('user_id,display_name,active')
-      .eq('organization_id', ctx.org.id),
-  ]);
-  if ([apps, workflows, assignments, members].some((r) => r.error))
-    throw new Error('Unable to load the review queue. Please try again.');
-  const rows: StaffRow[] = (apps.data ?? []).map((a) => {
-    const snapshot = a.snapshot as unknown as Submission;
-    const w = workflows.data?.find((w) => w.application_id === a.id);
-    const all = assignments.data?.filter((s) => s.application_id === a.id) ?? [];
-    const active = all.filter((s) => s.state === 'active');
-    const mine = active.find((s) => s.reviewer_id === ctx.user.id);
-    return {
-      id: a.id,
-      name: snapshot.preferred_name,
-      preferences: snapshot.preferences,
-      submittedAt: a.submitted_at!,
-      stage: w?.stage ?? 'screening',
-      completed: all.filter((s) => s.completed_at).length,
-      required: cycle.required_review_count,
-      assigned: all.filter((s) => s.state === 'active' || s.completed_at).length,
-      reviewers: active.map((s) => ({
-        id: s.reviewer_id,
-        name: members.data?.find((m) => m.user_id === s.reviewer_id)?.display_name ?? 'Reviewer',
-      })),
-      unlocked: !!w?.discussion_unlocked_at,
-      myAssignment: mine?.id ?? null,
-      myCompleted: !!mine?.completed_at,
-    };
-  });
-  return { rows, staff: members.data ?? [] };
+  return (await queryQueue(ctx, cycleId, params, myReviews)) as StaffQueue | null;
 }
-export async function reviewWorkspace(id: string, returnTo: string, org?: string, cycleId?: string) {
+
+export async function reviewWorkspace(
+  id: string,
+  returnTo: string,
+  queueParams: URLSearchParams,
+  org?: string,
+  cycleId?: string,
+) {
   const { db, user } = await requireIdentity(returnTo);
   // RLS excludes unassigned reviewers and applies ownership precedence even for leads.
   const { data: app, error } = await db
@@ -138,10 +144,9 @@ export async function reviewWorkspace(id: string, returnTo: string, org?: string
   const context = await staffCycleContext(app.organization_id, app.cycle_id);
   if (!context?.cycle || context.cycle.state === 'draft') return null;
   const { ctx, cycle } = context;
-  const list = await staffApplications(ctx, cycle);
-  const row = list.rows.find((r) => r.id === id);
-  if (!row) return null;
-  const [workflow, assignment, rubric] = await Promise.all([
+  const myReviews = ctx.membership.role === 'reviewer' || queueParams.get('tab') === 'reviews';
+  const [queueData, workflow, assignment, rubric] = await Promise.all([
+    queryQueue(ctx, cycle.id, queueParams, myReviews, id),
     db
       .from('application_workflow')
       .select('discussion_unlocked_at,contributing_review_ids')
@@ -156,6 +161,8 @@ export async function reviewWorkspace(id: string, returnTo: string, org?: string
       .maybeSingle(),
     db.from('cycle_rubrics').select('definition').eq('cycle_id', app.cycle_id).single(),
   ]);
+  const queue = queueData as ReviewQueue | null;
+  if (!queue) return null;
   if (workflow.error || rubric.error || assignment.error)
     throw new Error('Unable to load the review workspace.');
   const own = assignment.data
@@ -183,9 +190,8 @@ export async function reviewWorkspace(id: string, returnTo: string, org?: string
     },
     org: ctx.org,
     cycle,
-    isReviewer: ctx.membership.role === 'reviewer',
-    row,
-    rows: list.rows,
+    myReviews,
+    queue,
     assignmentId: assignment.data?.id ?? null,
     own: own.data ? { ...own.data, content: own.data.content as unknown as ReviewContent } : null,
     rubric: rubric.data.definition as unknown as Criterion[],

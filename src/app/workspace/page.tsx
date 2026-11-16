@@ -9,7 +9,8 @@ import { staffHref, type SearchParams } from '@/lib/queue';
 
 export default async function Workspace({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const p = await searchParams;
-  const context = await staffCycleContext(p.org, p.cycle, staffHref('/workspace', p));
+  const href = staffHref('/workspace', p);
+  const context = await staffCycleContext(p.org, p.cycle, href);
   if (!context)
     return (
       <Denied message="This organization or cycle is unavailable to you. An active team membership is required to open a workspace." />
@@ -21,7 +22,12 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
   if (p.org !== ctx.org.id || p.cycle !== cycle?.id || p.tab !== tab) {
     redirect(staffHref('/workspace', { ...p, org: ctx.org.id, cycle: cycle?.id, tab }));
   }
-  const queue = cycle && cycle.state !== 'draft' ? await staffApplications(ctx, cycle) : null;
+  const queue =
+    cycle && cycle.state !== 'draft'
+      ? await staffApplications(ctx, cycle.id, new URLSearchParams(href.split('?')[1]), myReviews)
+      : null;
+  if (cycle && cycle.state !== 'draft' && !queue)
+    return <Denied message="This organization or cycle is unavailable to you." />;
   const managementLink = staffHref('/workspace/cycles', {
     org: ctx.org.id,
     cycle: cycle?.id ?? 'new',
@@ -56,8 +62,7 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
       {cycle && queue ? (
         <ApplicationTable
           key={`${cycle.id}:${tab ?? 'applications'}`}
-          rows={queue.rows}
-          staff={queue.staff}
+          queue={queue}
           subteams={cycle.subteams as unknown as Subteam[]}
           orgId={ctx.org.id}
           cycleId={cycle.id}
