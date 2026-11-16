@@ -1,7 +1,7 @@
 'use client';
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import {
   Search,
   ArrowUpRight,
@@ -12,23 +12,30 @@ import {
 } from 'lucide-react';
 import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from '@tanstack/react-table';
 import type { StaffRow } from '@/modules/reviews/service';
-import { filterRows, readFilters, views, inView } from '@/lib/queue';
+import { filterRows, readFilters, reviewHref, views, inView } from '@/lib/queue';
 import { formatDate, type Subteam } from '@/lib/domain';
 import { Empty } from '@/components/states';
 export function ApplicationTable({
   rows,
   subteams,
   staff,
+  orgId,
+  cycleId,
+  timezone,
+  emptyMessage,
   myReviews = false,
 }: {
   rows: StaffRow[];
   subteams: Subteam[];
   staff: { user_id: string; display_name: string }[];
+  orgId: string;
+  cycleId: string;
+  timezone: string;
+  emptyMessage: React.ReactNode;
   myReviews?: boolean;
 }) {
   const params = useSearchParams();
   const pathname = usePathname();
-  const router = useRouter();
   const f = readFilters(new URLSearchParams(params.toString()));
   const base = myReviews ? rows.filter((r) => r.myAssignment) : rows;
   const filtered = filterRows(base, f);
@@ -36,11 +43,11 @@ export function ApplicationTable({
   const page = Math.min(f.page, pages);
   const data = filtered.slice((page - 1) * 50, page * 50);
   const set = (key: string, value: string) => {
-    const p = new URLSearchParams(params.toString());
+    const p = new URLSearchParams(window.location.search);
     if (value) p.set(key, value);
     else p.delete(key);
     if (key !== 'page') p.delete('page');
-    router.replace(`${pathname}?${p}`, { scroll: false });
+    window.history.replaceState(null, '', `${pathname}?${p}`);
   };
   const returnTo = `${pathname}?${params.toString()}`;
   const columns = useMemo<ColumnDef<StaffRow>[]>(
@@ -51,7 +58,7 @@ export function ApplicationTable({
         cell: ({ row }) => (
           <Link
             className="applicant-cell"
-            href={`/review/${row.original.id}?from=${encodeURIComponent(returnTo)}`}
+            href={reviewHref(row.original.id, orgId, cycleId, returnTo)}
           >
             <span className="avatar">
               {row.original.name
@@ -80,7 +87,7 @@ export function ApplicationTable({
         accessorKey: 'submittedAt',
         header: 'Submitted',
         cell: ({ getValue }) => (
-          <span className="small muted">{formatDate(getValue<string>()).split(', 2026')[0]}</span>
+          <span className="small muted">{formatDate(getValue<string>(), timezone)}</span>
         ),
       },
       {
@@ -139,7 +146,7 @@ export function ApplicationTable({
         cell: ({ row }) => (
           <Link
             className="row-action"
-            href={`/review/${row.original.id}?from=${encodeURIComponent(returnTo)}`}
+            href={reviewHref(row.original.id, orgId, cycleId, returnTo)}
           >
             {myReviews
               ? row.original.myCompleted
@@ -153,7 +160,7 @@ export function ApplicationTable({
         ),
       },
     ],
-    [returnTo, subteams, myReviews],
+    [returnTo, subteams, myReviews, orgId, cycleId, timezone],
   );
   const table = useReactTable({
     data,
@@ -163,6 +170,7 @@ export function ApplicationTable({
     autoResetPageIndex: false,
   });
   const outstanding = base.filter((r) => !r.myCompleted).length;
+  const nextReview = myReviews ? filtered.find((r) => !r.myCompleted) : undefined;
   return (
     <>
       <div className="page-heading">
@@ -180,10 +188,10 @@ export function ApplicationTable({
               : 'Keep every application moving, one thoughtful review at a time.'}
           </p>
         </div>
-        {myReviews && base.find((r) => !r.myCompleted) && (
+        {nextReview && (
           <Link
             className="button"
-            href={`/review/${base.find((r) => !r.myCompleted)!.id}?from=${encodeURIComponent(returnTo)}`}
+            href={reviewHref(nextReview.id, orgId, cycleId, returnTo)}
           >
             Continue reviewing
             <ArrowUpRight size={16} />
@@ -320,9 +328,7 @@ export function ApplicationTable({
             base.length ? 'No applications match these filters' : 'No applications to review yet'
           }
         >
-          {base.length
-            ? 'Try another name or clear your filters.'
-            : 'Applications and active assignments will appear here when they are available.'}
+          {base.length ? 'Try another name or clear your filters.' : emptyMessage}
         </Empty>
       )}
       <div className="table-footer">

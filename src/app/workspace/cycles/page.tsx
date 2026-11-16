@@ -6,15 +6,16 @@ import { WorkspaceShell } from '@/components/workspace-shell';
 import { Denied } from '@/components/states';
 import { CycleEditor, OrganizationEditor } from '@/components/cycle-editor';
 import type { Criterion } from '@/lib/domain';
+import { staffHref, type SearchParams } from '@/lib/queue';
 
 export default async function CyclesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string; cycle?: string; preview?: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
   const p = await searchParams;
-  if (p.org && !z.uuid().safeParse(p.org).success) notFound();
-  const ctx = await staffContext(p.org);
+  if (p.org !== undefined && !z.uuid().safeParse(p.org).success) notFound();
+  const ctx = await staffContext(p.org, staffHref('/workspace/cycles', p));
   if (!ctx || ctx.membership.role === 'reviewer')
     return <Denied message="An owner or lead membership is needed to manage cycles." />;
   const [cycles, profile] = await Promise.all([
@@ -27,7 +28,7 @@ export default async function CyclesPage({
   ]);
   if (cycles.error || profile.error) throw new Error('Unable to load cycle management.');
   const selected = cycles.data.find((c) => c.id === p.cycle);
-  if (p.cycle && p.cycle !== 'new' && !selected) notFound();
+  if (p.cycle !== undefined && p.cycle !== 'new' && !selected) notFound();
   const rubric = selected
     ? await ctx.db
         .from('cycle_rubrics')
@@ -40,7 +41,9 @@ export default async function CyclesPage({
     <WorkspaceShell
       org={ctx.org.name}
       orgId={ctx.org.id}
-      cycle="Cycle management"
+      organizations={ctx.organizations}
+      cycle={selected?.title ?? 'Cycle management'}
+      cycleId={selected?.id}
       name={ctx.membership.display_name}
       role={ctx.membership.role}
       tab="cycles"

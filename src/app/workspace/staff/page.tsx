@@ -1,22 +1,21 @@
-import { notFound } from 'next/navigation';
-import { z } from 'zod';
-import { staffContext } from '@/modules/reviews/service';
+import { staffCycleContext } from '@/modules/reviews/service';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { MembershipControls } from '@/components/membership-controls';
 import { StaffInvitations } from '@/components/staff-invitations';
 import { Denied } from '@/components/states';
 import { listStaffInvitations } from '@/modules/identity/invitations';
+import { staffHref, type SearchParams } from '@/lib/queue';
 
 export default async function StaffPage({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
-  const { org } = await searchParams;
-  if (org && !z.uuid().safeParse(org).success) notFound();
-  const ctx = await staffContext(org, org ? `/workspace/staff?org=${org}` : '/workspace/staff');
-  if (!ctx)
-    return <Denied message="An active team membership is needed to view the staff directory." />;
+  const p = await searchParams;
+  const context = await staffCycleContext(p.org, p.cycle, staffHref('/workspace/staff', p));
+  if (!context)
+    return <Denied message="The staff directory is unavailable for this organization or cycle." />;
+  const { ctx, cycle } = context;
 
   const { data: members, error } = await ctx.db
     .from('memberships')
@@ -34,7 +33,9 @@ export default async function StaffPage({
     <WorkspaceShell
       org={ctx.org.name}
       orgId={ctx.org.id}
-      cycle="Staff management"
+      organizations={ctx.organizations}
+      cycle={cycle?.title ?? 'Staff management'}
+      cycleId={cycle?.id}
       name={ctx.membership.display_name}
       role={ctx.membership.role}
       tab="staff"

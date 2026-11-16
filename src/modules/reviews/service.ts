@@ -1,26 +1,56 @@
 import 'server-only';
+import { z } from 'zod';
 import { requireIdentity } from '@/modules/identity/service';
 import type { Criterion, ReviewContent, Submission } from '@/lib/domain';
 
-export async function staffContext(orgId?: string, returnTo = '/workspace') {
+export async function staffContext(orgId?: string | string[], returnTo = '/workspace') {
   const { db, user } = await requireIdentity(returnTo);
+  if (orgId !== undefined && !z.uuid().safeParse(orgId).success) return null;
   const { data: memberships, error } = await db
     .from('memberships')
-    .select('organization_id,role,display_name')
+    .select('organization_id,role,display_name,organizations!inner(id,name,slug)')
     .eq('user_id', user.id)
-    .eq('active', true);
+    .eq('active', true)
+    .order('organization_id');
   if (error) throw new Error('Unable to check your membership.');
   const membership = orgId
-    ? memberships?.find((m) => m.organization_id === orgId)
-    : memberships?.[0];
+    ? memberships.find((m) => m.organization_id === orgId)
+    : memberships[0];
   if (!membership) return null;
-  const { data: org } = await db
-    .from('organizations')
-    .select('id,name,slug')
-    .eq('id', membership.organization_id)
-    .single();
-  if (!org) return null;
-  return { db, user, membership, org, memberships: memberships ?? [] };
+  return {
+    db,
+    user,
+    membership,
+    org: membership.organizations,
+    organizations: memberships.map((m) => m.organizations),
+  };
+}
+
+export async function staffCycleContext(
+  orgId?: string | string[],
+  cycleId?: string | string[],
+  returnTo = '/workspace',
+) {
+  const ctx = await staffContext(orgId, returnTo);
+  if (!ctx) return null;
+  if (cycleId !== undefined && (!orgId || !z.uuid().safeParse(cycleId).success)) return null;
+
+  let query = ctx.db
+    .from('cycles')
+    .select('id,title,slug,state,deadline,timezone,required_review_count,subteams')
+    .eq('organization_id', ctx.org.id)
+    .order('deadline', { ascending: false })
+    .order('id');
+  if (ctx.membership.role === 'reviewer') query = query.neq('state', 'draft');
+  const { data: cycles, error } = await query;
+  if (error) throw new Error('Unable to load recruitment cycles.');
+  const cycle = cycleId
+    ? cycles.find((c) => c.id === cycleId)
+    : (cycles.find((c) => c.state === 'open') ??
+      cycles.find((c) => c.state !== 'draft') ??
+      cycles[0]);
+  if (cycleId && !cycle) return null;
+  return { ctx, cycles, cycle };
 }
 export type StaffRow = {
   id: string;
@@ -36,21 +66,12 @@ export type StaffRow = {
   myAssignment: string | null;
   myCompleted: boolean;
 };
-export async function staffApplications(orgId?: string, cycleId?: string) {
-  const ctx = await staffContext(orgId);
-  if (!ctx) return null;
-  let cycleQuery = ctx.db
-    .from('cycles')
-    .select('id,title,required_review_count,subteams')
-    .eq('organization_id', ctx.org.id)
-    .neq('state', 'draft');
-  if (cycleId) cycleQuery = cycleQuery.eq('id', cycleId);
-  const { data: cycle, error: cycleError } = await cycleQuery
-    .order('deadline', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (cycleError) throw new Error('Unable to load the current cycle.');
-  if (!cycle) return { ctx, cycle: null, rows: [], staff: [] };
+type StaffCycleContext = NonNullable<Awaited<ReturnType<typeof staffCycleContext>>>;
+
+export async function staffApplications(
+  ctx: StaffCycleContext['ctx'],
+  cycle: NonNullable<StaffCycleContext['cycle']>,
+) {
   const [apps, workflows, assignments, members] = await Promise.all([
     ctx.db
       .from('applications')
@@ -61,12 +82,14 @@ export async function staffApplications(orgId?: string, cycleId?: string) {
       .order('id'),
     ctx.db
       .from('application_workflow')
-      .select('application_id,stage,discussion_unlocked_at')
-      .eq('organization_id', ctx.org.id),
+      .select('application_id,stage,discussion_unlocked_at,applications!inner(cycle_id)')
+      .eq('organization_id', ctx.org.id)
+      .eq('applications.cycle_id', cycle.id),
     ctx.db
       .from('review_assignments')
-      .select('id,application_id,reviewer_id,state,completed_at')
-      .eq('organization_id', ctx.org.id),
+      .select('id,application_id,reviewer_id,state,completed_at,applications!inner(cycle_id)')
+      .eq('organization_id', ctx.org.id)
+      .eq('applications.cycle_id', cycle.id),
     ctx.db
       .from('memberships')
       .select('user_id,display_name,active')
@@ -98,10 +121,10 @@ export async function staffApplications(orgId?: string, cycleId?: string) {
       myCompleted: !!mine?.completed_at,
     };
   });
-  return { ctx, cycle, rows, staff: members.data ?? [] };
+  return { rows, staff: members.data ?? [] };
 }
-export async function reviewWorkspace(id: string) {
-  const { db, user } = await requireIdentity(`/review/${id}`);
+export async function reviewWorkspace(id: string, returnTo: string, org?: string, cycleId?: string) {
+  const { db, user } = await requireIdentity(returnTo);
   // RLS excludes unassigned reviewers and applies ownership precedence even for leads.
   const { data: app, error } = await db
     .from('applications')
@@ -111,8 +134,13 @@ export async function reviewWorkspace(id: string) {
     .maybeSingle();
   if (error) throw new Error('Unable to load this application.');
   if (!app || app.applicant_id === user.id) return null;
-  const list = await staffApplications(app.organization_id, app.cycle_id);
-  if (!list?.cycle) return null;
+  if (org !== undefined && (app.organization_id !== org || app.cycle_id !== cycleId)) return null;
+  const context = await staffCycleContext(app.organization_id, app.cycle_id);
+  if (!context?.cycle || context.cycle.state === 'draft') return null;
+  const { ctx, cycle } = context;
+  const list = await staffApplications(ctx, cycle);
+  const row = list.rows.find((r) => r.id === id);
+  if (!row) return null;
   const [workflow, assignment, rubric] = await Promise.all([
     db
       .from('application_workflow')
@@ -153,9 +181,10 @@ export async function reviewWorkspace(id: string) {
       snapshot: app.snapshot as unknown as Submission,
       submittedAt: app.submitted_at!,
     },
-    org: list.ctx.org,
-    cycle: list.cycle,
-    row: list.rows.find((r) => r.id === id)!,
+    org: ctx.org,
+    cycle,
+    isReviewer: ctx.membership.role === 'reviewer',
+    row,
     rows: list.rows,
     assignmentId: assignment.data?.id ?? null,
     own: own.data ? { ...own.data, content: own.data.content as unknown as ReviewContent } : null,

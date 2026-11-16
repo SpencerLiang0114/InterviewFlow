@@ -3,7 +3,17 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import postgres from 'postgres';
 import { inboxCode, localOnly } from '../auth';
-import { ORG, OTHER_ORG, OTHER_CYCLE, id, reviewerNames } from '../../scripts/fixtures';
+import {
+  ORG,
+  CYCLE,
+  OTHER_ORG,
+  OTHER_CYCLE,
+  draft,
+  id,
+  questions,
+  subteams,
+  reviewerNames,
+} from '../../scripts/fixtures';
 import AxeBuilder from '@axe-core/playwright';
 test.beforeAll(() => {
   localOnly();
@@ -57,7 +67,7 @@ test('staff invitation survives email OTP and opens the invited reviewer workspa
     await enterOtp(invitee, email);
     await expect(invitee).toHaveURL(new URL(pathname, link).href);
     await invitee.getByRole('button', { name: 'Accept invitation' }).click();
-    await expect(invitee).toHaveURL(`/workspace?org=${ORG}`);
+    await expect(invitee).toHaveURL(`/workspace?org=${ORG}&cycle=${CYCLE}&tab=reviews`);
     await expect(invitee.getByRole('link', { name: 'My reviews' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -611,4 +621,151 @@ test('staff directory confirms revocation and another owner can restore an owner
   await owner.reload();
   await expect(owner.getByRole('heading', { name: 'Staff directory' })).toBeVisible();
   await Promise.all([ownerContext.close(), reviewerContext.close(), backupContext.close()]);
+});
+
+test('staff keeps the selected organization and cycle through queues and Back', async ({
+  page,
+  browser,
+}) => {
+  const archived = randomUUID();
+  const closed = randomUUID();
+  const unpublished = randomUUID();
+  const emptyOrg = randomUUID();
+  const [currentApp, archivedApp, nextApp, lanternApp] = Array.from({ length: 4 }, randomUUID);
+  const name = 'Shared Context Applicant';
+  const owner = id('owner');
+  const reviewer = id('reviewer:1');
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`insert into public.organizations(id,slug,name,description,contact_email)
+        values(${emptyOrg},${`empty-${emptyOrg}`},'Empty Test Team','No recruitment cycles.','test@example.test')`;
+      await tx`insert into public.memberships(organization_id,user_id,role,display_name)
+        values(${OTHER_ORG},${owner},'lead','Ellis Morgan'),
+              (${emptyOrg},${owner},'owner','Ellis Morgan'),
+              (${emptyOrg},${reviewer},'reviewer','Test Reviewer')`;
+      for (const [cycle, title, state] of [
+        [archived, 'Archived Tokyo cycle', 'archived'],
+        [closed, 'Closed Tokyo cycle', 'closed'],
+        [unpublished, 'Private Tokyo draft', 'draft'],
+      ]) {
+        await tx`insert into public.cycles(id,organization_id,slug,title,state,deadline,timezone,eligibility,subteams,form_definition)
+          select ${cycle},organization_id,${cycle},${title},${state},'2028-06-30T23:30:00Z','Asia/Tokyo',eligibility,subteams,form_definition
+          from public.cycles where id=${CYCLE}`;
+      }
+      await tx`insert into public.cycle_rubrics(cycle_id,definition)
+        select ${archived},definition from public.cycle_rubrics where cycle_id=${CYCLE}`;
+      for (const [app, org, cycle, applicant, preferredName] of [
+        [currentApp, ORG, CYCLE, 0, name],
+        [archivedApp, ORG, archived, 1, name],
+        [nextApp, ORG, archived, 2, 'Shared Context Second'],
+        [lanternApp, OTHER_ORG, OTHER_CYCLE, 2, name],
+      ] as const) {
+        const user = applicant ? `applicant:${applicant}` : 'other-owner';
+        const snapshot = {
+          ...draft(applicant || 1),
+          preferred_name: preferredName,
+          email: applicant ? `applicant${applicant}@example.test` : 'other-lead@example.test',
+          subteams,
+          form_definition: questions,
+          attachments: [],
+        };
+        await tx`insert into public.applications(id,organization_id,cycle_id,applicant_id,lifecycle,snapshot,submitted_at)
+          values(${app},${org},${cycle},${id(user)},'submitted',${tx.json(snapshot)},'2028-06-01T23:15:00Z')`;
+        await tx`insert into public.application_workflow(application_id,organization_id) values(${app},${org})`;
+      }
+      await tx`insert into public.review_assignments(organization_id,application_id,reviewer_id)
+        values(${ORG},${archivedApp},${owner}),(${ORG},${nextApp},${owner})`;
+    });
+  } finally {
+    await sql.end();
+  }
+
+  const workspace = (org: string, cycle: string) => `/workspace?org=${org}&cycle=${cycle}`;
+  const pickOrg = page.getByRole('navigation', { name: 'Your organizations' });
+  const pickCycle = page.getByRole('navigation', { name: 'Recruitment cycles' });
+  const rowLink = page.getByRole('table').getByRole('link', { name: new RegExp(name) });
+  await signIn(page, 'lead@example.test', workspace(ORG, CYCLE));
+  await expect(pickOrg.getByRole('link', { name: 'Fieldwork Collective' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(rowLink).toHaveAttribute('href', new RegExp(`/review/${currentApp}\\?`));
+  await pickOrg.getByRole('link', { name: 'Lantern Lab' }).click();
+  await expect(page).toHaveURL(workspace(OTHER_ORG, OTHER_CYCLE));
+  await expect(rowLink).toHaveAttribute('href', new RegExp(`/review/${lanternApp}\\?`));
+  await page.goBack();
+  await expect(page).toHaveURL(workspace(ORG, CYCLE));
+
+  await pickCycle.getByRole('link', { name: /Archived Tokyo cycle/ }).click();
+  await expect(page).toHaveURL(workspace(ORG, archived));
+  await expect(page.getByText('Deadline Jul 1, 2028, 8:30 AM GMT+9')).toBeVisible();
+  await expect(rowLink.locator('../..')).toContainText('Jun 2, 2028, 8:15 AM GMT+9');
+  await page.getByRole('link', { name: 'Staff', exact: true }).click();
+  await expect(page).toHaveURL(`/workspace/staff?org=${ORG}&cycle=${archived}`);
+  await page.getByRole('link', { name: 'Applications', exact: true }).click();
+  await expect(page).toHaveURL(workspace(ORG, archived));
+  await page.getByRole('link', { name: 'My reviews', exact: true }).click();
+  await expect(page).toHaveURL(`${workspace(ORG, archived)}&tab=reviews`);
+  await expect(page.getByRole('heading', { name: /^My reviews/ })).toBeVisible();
+  const search = page.getByRole('textbox', { name: 'Search applicants' });
+  await search.pressSequentially('Shared Context');
+  await page.getByRole('combobox', { name: 'Sort applications' }).selectOption('name');
+  const filtered = `${workspace(ORG, archived)}&tab=reviews&q=Shared+Context&sort=name`;
+  await expect(page).toHaveURL(filtered);
+  await rowLink.click();
+  const detail = (app: string) =>
+    `/review/${app}?org=${ORG}&cycle=${archived}&from=${encodeURIComponent(filtered)}`;
+  await expect(page).toHaveURL(detail(archivedApp));
+  await expect(page.getByText('Submitted Jun 2, 2028, 8:15 AM GMT+9')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(filtered);
+  await expect(search).toHaveValue('Shared Context');
+  await page.getByRole('link', { name: 'Continue reviewing' }).click();
+  await page.getByRole('button', { name: 'Next applicant' }).click();
+  await expect(page).toHaveURL(detail(nextApp));
+  await page.getByRole('button', { name: 'Back to my reviews' }).click();
+  await expect(page).toHaveURL(filtered);
+  await expect(rowLink).toBeVisible();
+
+  await pickCycle.getByRole('link', { name: /Closed Tokyo cycle/ }).click();
+  await expect(page).toHaveURL(`${workspace(ORG, closed)}&tab=reviews`);
+  await expect(page.getByRole('link', { name: 'View applications for this cycle' })).toBeVisible();
+  await pickCycle.getByRole('link', { name: /Private Tokyo draft/ }).click();
+  await page.getByRole('link', { name: 'Edit or publish draft' }).click();
+  await expect(page).toHaveURL(`/workspace/cycles?org=${ORG}&cycle=${unpublished}`);
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Private Tokyo draft');
+  await pickOrg.getByRole('link', { name: 'Empty Test Team' }).click();
+  await expect(page.getByRole('link', { name: 'Create a draft cycle' })).toHaveAttribute(
+    'href',
+    `/workspace/cycles?org=${emptyOrg}&cycle=new`,
+  );
+
+  for (const path of [
+    workspace(ORG, OTHER_CYCLE),
+    workspace(ORG, randomUUID()),
+    `${workspace(ORG, archived)}&cycle=${CYCLE}`,
+    `/review/${archivedApp}?org=${ORG}&cycle=${CYCLE}`,
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
+  }
+
+  const reviewerPage = await browser.newPage();
+  await signIn(reviewerPage, 'reviewer1@example.test', workspace(ORG, unpublished));
+  await expect(reviewerPage.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
+  await reviewerPage.goto(workspace(OTHER_ORG, OTHER_CYCLE));
+  await expect(reviewerPage.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
+  await reviewerPage.goto(workspace(ORG, archived));
+  await expect(reviewerPage.getByText('Ask your team lead about review assignments.')).toBeVisible();
+  await reviewerPage.goto(`/workspace?org=${emptyOrg}`);
+  await expect(
+    reviewerPage.getByText('Ask your team lead when the next recruitment cycle will open.'),
+  ).toBeVisible();
+  await reviewerPage.close();
+
+  const applicant = await browser.newPage();
+  await signIn(applicant, 'applicant1@example.test', `/applications/${archivedApp}`);
+  await expect(applicant.getByText(/Submitted Jun 2, 2028, 8:15 AM GMT\+9/)).toBeVisible();
+  await applicant.close();
 });

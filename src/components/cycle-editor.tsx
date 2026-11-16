@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import type { Database } from '@/lib/database.types';
 import {
+  formatDate,
   formDefinitionSchema,
   rubricDefinitionSchema,
   type Criterion,
@@ -238,7 +239,7 @@ export function CycleEditor({
             <p className="field-hint">
               Enter UTC time. Applicants see the deadline in the display timezone.
               {saved &&
-                ` Saved: ${new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: saved.timezone }).format(new Date(saved.deadline))} (${saved.timezone}).`}
+                ` Saved: ${formatDate(saved.deadline, saved.timezone)} (${saved.timezone}).`}
             </p>
           </div>
           <h3>Subteams</h3>

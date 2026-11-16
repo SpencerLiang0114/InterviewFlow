@@ -51,7 +51,7 @@ export default async function Application({ params }: { params: Promise<{ id: st
                     : 'Thanks for sharing your experience. Your submitted copy is saved below.'}
                 </p>
                 <p className="small">
-                  Submitted {formatDate(app.submitted_at!)} · Receipt {id.slice(0, 8)}
+                  Submitted {formatDate(app.submitted_at!, app.cycle.timezone)} · Receipt {id.slice(0, 8)}
                 </p>
               </div>
             </div>

@@ -20,7 +20,7 @@ import {
   validateReview,
   type ReviewContent,
 } from '@/lib/domain';
-import { filterRows, readFilters } from '@/lib/queue';
+import { filterRows, readFilters, reviewHref } from '@/lib/queue';
 import { saveReview, loadReviewDraft } from '@/app/actions';
 import { useAutosave } from '@/hooks/use-autosave';
 import { SaveStatus, Conflict } from '@/components/save-status';
@@ -37,6 +37,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
   const [copy, setCopy] = useState('');
   const locked = data.own?.status === 'submitted';
   const canReview = !!data.assignmentId;
+  const { timezone } = data.cycle;
   const saver = useAutosave(
     content,
     data.own?.revision ?? 0,
@@ -55,7 +56,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
   const navigate = async (id: string) => {
     if (busy) return;
     if (canReview && !locked && !(await saver.flush())) return;
-    router.push(`/review/${id}?from=${encodeURIComponent(returnTo)}`);
+    router.push(reviewHref(id, data.org.id, data.cycle.id, returnTo));
   };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -105,7 +106,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
             <div className="locked-review">
               <LockKeyhole size={16} />
               <span>
-                Submitted {formatDate(data.own!.submitted_at!)}
+                Submitted {formatDate(data.own!.submitted_at!, timezone)}
                 <br />
                 by {data.own!.author_name}
               </span>
@@ -138,7 +139,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
                   setErrors([result.error]);
                   return;
                 }
-                if (next) router.push(`/review/${next.id}?from=${encodeURIComponent(returnTo)}`);
+                if (next) router.push(reviewHref(next.id, data.org.id, data.cycle.id, returnTo));
                 else router.refresh();
               } catch {
                 setErrors([
@@ -252,7 +253,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
         <>
           <p className="muted">
             All {data.row.required} required reviews are complete. Screening contributions were
-            locked on {formatDate(data.unlockedAt)}.
+            locked on {formatDate(data.unlockedAt, timezone)}.
           </p>
           <div className="peer-grid">
             {data.peers.map((peer) => (
@@ -266,7 +267,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
                   </span>
                   <div>
                     <strong>{peer.author_name}</strong>
-                    <p className="small muted">{formatDate(peer.submitted_at!)}</p>
+                    <p className="small muted">{formatDate(peer.submitted_at!, timezone)}</p>
                   </div>
                   <LockKeyhole size={15} />
                 </div>
@@ -424,7 +425,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
             <span className="badge subtle">
               {data.row.stage === 'deliberation' ? 'Ready to discuss' : 'Screening'}
             </span>
-            <span>Submitted {formatDate(data.application.submittedAt)}</span>
+            <span>Submitted {formatDate(data.application.submittedAt, timezone)}</span>
           </div>
           <ApplicationDocument snapshot={data.application.snapshot} />
           <div className="desktop-discussion">{discussion}</div>

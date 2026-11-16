@@ -41,7 +41,7 @@ pnpm test:e2e
 pnpm build
 ```
 
-Integration tests use separate real OTP sessions, direct Supabase APIs, and administrator-only fixture setup. They mutate memberships and assignments, so reset before browser testing or a clean demonstration. Browser tests cover staff invitation acceptance with email OTP, custom cycle preview and publication, submission and independent review, responsive layouts, stale-tab recovery, and a failed autosave. Screenshots are in `docs/screenshots`. GitHub Actions runs the same checks on a fresh local stack.
+Integration tests use separate real OTP sessions, direct Supabase APIs, and administrator-only fixture setup. They mutate memberships and assignments, so reset before browser testing or a clean demonstration. Browser tests cover switching organizations and cycles, staff invitation acceptance with email OTP, custom cycle preview and publication, submission and independent review, responsive layouts, stale-tab recovery, and a failed autosave. Screenshots are in `docs/screenshots`. GitHub Actions runs the same checks on a fresh local stack.
 
 To run the Node production build locally: `pnpm build && pnpm start`. Stop an existing development server on port 3000 first. A hosted deployment needs a Supabase project, the migration, public URL/publishable key, and supported Supabase Auth SMTP settings using the OTP template. Runtime application code does not need a service-role secret.
 
@@ -62,6 +62,8 @@ See [Product](docs/PRODUCT.md), [Design](docs/DESIGN.md), and [Plan and verifica
 Before a real pilot, implement the remaining milestones, including retention/deletion, résumé authorization, rate limits, operational logs, provider setup, and backup/restore verification. The proposed retention default is deletion 12 months after cycle closure; it is not yet implemented. No hosted deployment or real applicant pilot has been verified.
 
 ## Manage cycles
+
+In the team workspace, select your organization and recruitment cycle by name. **Applications** and **My reviews** share that selection, and opening a review preserves the current queue filters for the return trip. A workspace opened without a cycle selects the open cycle with the latest deadline, then falls back to the latest published cycle. Owners and leads can open drafts from the workspace or **Cycles & profile**. Reviewers can select open, closed, and archived cycles to see their assignments. Deadlines and submission dates use the selected cycle’s timezone.
 
 Owners and leads can create a private draft, return to it from **Cycles & profile**, and edit its slug, title, eligibility, deadline, display timezone, and subteams. Slugs are unique within an organization. Enter the deadline in UTC; public pages display it in the configured timezone. Draft deadlines must be in the future. Public organization description and contact email are editable on the same page.
 
