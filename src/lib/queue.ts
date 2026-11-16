@@ -1,4 +1,22 @@
 import type { StaffRow } from '@/modules/reviews/service';
+export type SearchParams = Record<string, string | string[] | undefined>;
+
+export function staffHref(path: string, params: SearchParams) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) {
+      for (const item of value) query.append(key, item);
+    } else if (value !== undefined) {
+      query.set(key, value);
+    }
+  }
+  return query.size ? `${path}?${query}` : path;
+}
+
+export function reviewHref(id: string, org: string, cycle: string, from: string) {
+  return staffHref(`/review/${id}`, { org, cycle, from });
+}
+
 export type Filters = {
   view: string;
   q: string;

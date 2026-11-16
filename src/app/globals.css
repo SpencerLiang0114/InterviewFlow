@@ -1315,10 +1315,16 @@ tbody tr:hover {
 }
 .org-switcher {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   gap: 16px;
   padding-top: 18px;
   color: var(--primary);
   font-size: 12px;
+}
+.org-switcher a[aria-current='page'] {
+  font-weight: 700;
+  text-decoration: underline;
 }
 .focus-workspace {
   min-height: 100vh;
@@ -2244,10 +2250,6 @@ tbody tr:hover {
   max-width: 850px;
   margin: 32px auto;
   padding: 0 24px;
-}
-.cycle-management > .org-switcher {
-  flex-wrap: wrap;
-  overflow-wrap: anywhere;
 }
 .cycle-section {
   margin-top: 32px;

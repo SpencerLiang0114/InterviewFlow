@@ -67,3 +67,9 @@ Migration 005 adds staff invitations and one private outbox intent per successfu
 Acceptance checks the current verified email, link, invitation status, and membership boundary under the organization lock. It consumes the invitation and grants membership atomically. The link carries the secret in the URL fragment. The browser removes it from the address bar and keeps it in tab-scoped session storage through OTP sign-in. Invitation audit events record actor, invitation ID, and role.
 
 Direct API tests cover role grants, organization isolation, token and email binding, concurrent issuance and single use, the applicant boundary, and the private outbox. The browser test copies the link, redeems it after real email OTP, checks the resulting reviewer workspace, and verifies invitation status updates in the staff directory.
+
+## Milestone 2 — issue #5
+
+The staff queue and review detail URLs carry the organization and cycle UUIDs. The workspace checks the pair against active membership and the cycle’s organization. Owners and leads can select drafts and continue to cycle management. Reviewers can select published cycles and see their assigned applications. Review navigation uses the selected cycle and retains queue filters when returning to the list. Deadlines, receipts, and review timestamps use the configured cycle timezone.
+
+Browser coverage exercises two organizations with overlapping applicant names, open through archived cycles, role-specific empty states, denied scope, queue filters, and Back navigation. Tokyo fixtures verify that dates show the correct local day and year. This change uses the existing schema and row policies.

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ClipboardCheck, Files, ArrowUpRight, LogOut, Users } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { signOut } from '@/app/actions';
+import { staffHref } from '@/lib/queue';
 export function WorkspaceShell({
   children,
   org,
@@ -10,6 +11,8 @@ export function WorkspaceShell({
   role,
   tab,
   orgId,
+  organizations,
+  cycleId,
 }: {
   children: React.ReactNode;
   org: string;
@@ -18,7 +21,10 @@ export function WorkspaceShell({
   role: string;
   tab: string;
   orgId: string;
+  organizations: { id: string; name: string }[];
+  cycleId?: string;
 }) {
+  const scope = { org: orgId, cycle: cycleId };
   return (
     <div className="workspace-shell">
       <aside className="global-sidebar">
@@ -40,7 +46,7 @@ export function WorkspaceShell({
           {role !== 'reviewer' && (
             <Link
               aria-current={tab === 'applications' ? 'page' : undefined}
-              href={`/workspace?org=${orgId}`}
+              href={staffHref('/workspace', scope)}
             >
               <Files size={18} />
               Applications
@@ -49,7 +55,7 @@ export function WorkspaceShell({
           {role !== 'reviewer' && (
             <Link
               aria-current={tab === 'cycles' ? 'page' : undefined}
-              href={`/workspace/cycles?org=${orgId}`}
+              href={staffHref('/workspace/cycles', scope)}
             >
               <Files size={18} />
               Cycles & profile
@@ -57,14 +63,14 @@ export function WorkspaceShell({
           )}
           <Link
             aria-current={tab === 'reviews' ? 'page' : undefined}
-            href={`/workspace?org=${orgId}&tab=reviews`}
+            href={staffHref('/workspace', { ...scope, tab: 'reviews' })}
           >
             <ClipboardCheck size={18} />
             My reviews
           </Link>
           <Link
             aria-current={tab === 'staff' ? 'page' : undefined}
-            href={`/workspace/staff?org=${orgId}`}
+            href={staffHref('/workspace/staff', scope)}
           >
             <Users size={18} />
             Staff
@@ -101,7 +107,26 @@ export function WorkspaceShell({
           <span>{cycle}</span>
           <span className="badge subtle">Private team workspace</span>
         </header>
-        <main id="main">{children}</main>
+        <main id="main">
+          {organizations.length > 1 && (
+            <nav className="org-switcher" aria-label="Your organizations">
+              {organizations.map((organization) => (
+                <Link
+                  key={organization.id}
+                  href={staffHref('/workspace', {
+                    org: organization.id,
+                    cycle: organization.id === orgId ? cycleId : undefined,
+                    tab: tab === 'reviews' ? 'reviews' : undefined,
+                  })}
+                  aria-current={organization.id === orgId ? 'page' : undefined}
+                >
+                  {organization.name}
+                </Link>
+              ))}
+            </nav>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );

@@ -204,7 +204,7 @@ export function safeReturnPath(value: string | null | undefined, fallback = '/da
     ? value
     : fallback;
 }
-export function formatDate(value: string, timezone = 'America/New_York') {
+export function formatDate(value: string, timezone: string) {
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
