@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { testCycleManagement } from './cycles.integration';
 import postgres from 'postgres';
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
@@ -59,7 +60,7 @@ try {
     const cross = await r1.client.rpc('start_application', { p_cycle_id: OTHER_CYCLE });
     assert.equal(cross.error, null);
     const newOrgId = randomUUID();
-    await sql`insert into public.organizations values(${newOrgId},${'test-' + newOrgId},'Test','Test','test@example.test')`;
+    await sql`insert into public.organizations(id,slug,name,description,contact_email) values(${newOrgId},${'test-' + newOrgId},'Test','Test','test@example.test')`;
     const results = await Promise.allSettled([
       applicant.client.rpc('start_application', { p_cycle_id: CYCLE }),
       sql`insert into public.memberships(organization_id,user_id,role,display_name) values(${ORG},${applicant.user.id},'reviewer','Race')`,
@@ -432,8 +433,9 @@ try {
       /deadline/,
     );
   });
+  await testCycleManagement(lead, foreign, unassigned, applicant);
   console.log(
-    `Verified ${passed} integration scenarios against real local OTP sessions and PostgreSQL.`,
+    `Verified ${passed} M1 scenarios and 4 cycle management scenarios against real local OTP sessions and PostgreSQL.`,
   );
 } finally {
   await sql.end();
