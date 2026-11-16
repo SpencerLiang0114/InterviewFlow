@@ -82,3 +82,9 @@ Migration 006 adds the caller-authorized `staff_queue` query. PostgreSQL selects
 Review detail computes the applicant's position, neighboring IDs, and next outstanding review across the filtered queue. It returns up to 50 names and statuses for the review rail. Back preserves the source filters and page, and a direct link without queue context returns to the page containing the application.
 
 Integration fixtures cover one 1,052-applicant cycle and two 200-applicant cycles in the same organization. Browser coverage exercises literal searches, combined filters, deep pages, direct links, and navigation across a page boundary. Local `EXPLAIN (ANALYZE, BUFFERS)` under authenticated RLS used the cycle index on applications, the workflow primary key, and the assignment index on application ID for filtered lead and reviewer queues and deep detail. The existing indexes covered those access paths.
+
+### Screening assignment preview and commit
+
+Migration 007 adds lead and owner RPCs for selected applications in a published cycle. Preview includes the cycle workload and eligible reviewers for each missing slot. The queue lets staff adjust and explicitly commit their proposals. Commit locks the organization and selected applications in ID order, recalculates the preview version, and checks candidates and slot counts before saving assignments and one audit event per new reviewer. Existing completed contributions still occupy slots, including after membership revocation.
+
+Integration coverage includes uneven workloads, shortages, authorization, invalid choices, concurrent commits, stale previews after revocation or withdrawal, and preservation of completed and frozen screening. The OTP browser workflow uses the assignment controls and checks that the new task appears in My reviews before completing independent reviews.

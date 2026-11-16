@@ -19,8 +19,8 @@ The generated `.env.local` is ignored. Ordinary application requests use only th
 
 ## Try the whole first milestone
 
-1. Sign in with a new fictional address such as `new-applicant@example.test`. Complete the form, review the full copy, and explicitly submit. Copy the application UUID from its URL.
-2. Run `pnpm bootstrap assign-local <application-uuid>`. This local administrator fixture command assigns `reviewer1@example.test` and `reviewer2@example.test`. Operational assignment controls are Milestone 2.
+1. Sign in with a new fictional address such as `new-applicant@example.test`. Complete the form, review the full copy, and explicitly submit.
+2. Sign in as `lead@example.test`, open **Applications**, select the new submission, and choose **Preview screening assignments**. Choose Nora Ellis and Eli Park for the two slots, then commit.
 3. In separate browser profiles, sign in as each reviewer through the normal OTP flow. Open [My reviews](http://127.0.0.1:3000/workspace?tab=reviews). Submit the first evaluation; the second reviewer still cannot see it. Submit the second evaluation to unlock both perspectives.
 4. Sign in as `lead@example.test` and open [Applications](http://127.0.0.1:3000/workspace). Search for the applicant and read the unlocked evidence. The applicant portal continues to show only the submitted copy.
 
@@ -41,7 +41,7 @@ pnpm test:e2e
 pnpm build
 ```
 
-Integration tests use separate real OTP sessions, direct Supabase APIs, and administrator-only fixture setup. They mutate memberships and assignments, so reset before browser testing or a clean demonstration. Browser tests cover switching organizations and cycles, staff invitation acceptance with email OTP, custom cycle preview and publication, submission and independent review, responsive layouts, stale-tab recovery, and a failed autosave. Screenshots are in `docs/screenshots`. GitHub Actions runs the same checks on a fresh local stack.
+Integration tests use separate real OTP sessions, direct Supabase APIs, and administrator-only fixture setup. They mutate memberships and assignments, so reset before browser testing or a clean demonstration. Browser tests cover switching organizations and cycles, staff invitation acceptance with email OTP, custom cycle preview and publication, submission, screening assignment and independent review, responsive layouts, stale-tab recovery, and a failed autosave. Screenshots are in `docs/screenshots`. GitHub Actions runs the same checks on a fresh local stack.
 
 To run the Node production build locally: `pnpm build && pnpm start`. Stop an existing development server on port 3000 first. A hosted deployment needs a Supabase project, the migration, public URL/publishable key, and supported Supabase Auth SMTP settings using the OTP template. Runtime application code does not need a service-role secret.
 
@@ -76,6 +76,12 @@ Choose **Save and preview** to try the saved applicant form and reviewer rubric,
 Published deadlines can only be extended. Close an open cycle to stop applications and then archive it with a second save. Archive is terminal. Each cycle save records the actor and changes to the cycle row in the audit log.
 
 Closing or archiving blocks new applications and new submissions. Existing applicants can still read their records, save unsubmitted drafts, and withdraw submitted applications. Submitted snapshots and review evidence remain immutable, and existing assignments can still be completed under the same two-review privacy gate. Archive does not delete data or revoke reviews. Cycle closure and application entry/submission are serialized in the database.
+
+### Screening assignments
+
+As an owner or lead, choose a published cycle and select applications on the current queue page. Use **Needs assignment** to find applications with missing slots. **Preview screening assignments** fills those slots starting with the oldest application, choosing the eligible reviewer with the fewest outstanding reviews in that cycle and including proposals already made in the preview. Equal workloads are resolved by reviewer ID.
+
+Review each proposed reviewer and the projected workloads. You can choose a different eligible reviewer or leave a slot open. **Commit assignments** saves the selected reviewers and their tasks appear in **My reviews**. If assignments or eligibility change before commit, refresh the preview and review it again. Existing assignments and completed reviews continue to count, including completed reviews from revoked memberships.
 
 ## Manage staff access
 

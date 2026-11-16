@@ -3,6 +3,7 @@ import { testCycleManagement } from './cycles.integration';
 import { testStaffManagement } from './staff.integration';
 import { testStaffInvitations } from './invitations.integration';
 import { testStaffQueue } from './queue.integration';
+import { testScreeningAssignments } from './screening-assignments.integration';
 import postgres from 'postgres';
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
@@ -440,8 +441,9 @@ try {
   await testStaffManagement(sql, lead, r2, foreign);
   await testStaffInvitations(sql, lead.client, r2.client, foreign.client);
   await testStaffQueue(sql, lead.client, r1.client, foreign.client, applicant.client);
+  await testScreeningAssignments(sql, lead, r1, r2, foreign, unassigned, applicant);
   console.log(
-    `Verified ${passed} M1 scenarios, 5 cycle management groups, 3 staff management groups, 3 invitation groups, and staff queue pagination against real local OTP sessions and PostgreSQL.`,
+    `Verified ${passed} M1 scenarios, 5 cycle management groups, 3 staff management groups, 3 invitation groups, staff queue pagination, and screening assignment preview and commit against real local OTP sessions and PostgreSQL.`,
   );
 } finally {
   await sql.end();

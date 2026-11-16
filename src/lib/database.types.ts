@@ -266,6 +266,9 @@ isOneToOne: false
             "accept_staff_invitation":
 { Args: { "p_invitation_id": string,"p_token": string }; Returns: string
                            },
+"commit_screening_assignments":
+{ Args: { "p_application_ids": (string)[],"p_assignments": Json,"p_cycle_id": string,"p_org_id": string,"p_version": string }; Returns: number
+                           },
 "create_staff_invitation":
 { Args: { "p_email": string,"p_organization_id": string,"p_role": string }; Returns: {
               "invitation_id": string,"token": string
@@ -307,6 +310,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"preview_screening_assignments":
+{ Args: { "p_application_ids": (string)[],"p_cycle_id": string,"p_org_id": string }; Returns: Json
+                           },
 "publish_cycle":
 { Args: { "p_id": string,"p_revision": number }; Returns: {
               "deadline": string,
