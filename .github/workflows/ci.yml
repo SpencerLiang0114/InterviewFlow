@@ -1,5 +1,9 @@
 name: Verify
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -19,8 +23,17 @@ jobs:
       - run: pnpm test:integration
       - run: pnpm db:reset
       - run: pnpm exec playwright install --with-deps chromium
+      - name: Wait for local Supabase after reset
+        run: |
+          publishable_key=$(sed -n 's/^NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=//p' .env.local)
+          for endpoint in 'rest/v1/organizations?select=id&limit=1' 'auth/v1/health'; do
+            curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 2 \
+              --max-time 4 --output /dev/null --header "apikey: $publishable_key" \
+              "http://127.0.0.1:54321/$endpoint"
+          done
       - run: pnpm test:e2e
       - run: pnpm build
+      - run: node --env-file=.env.local scripts/check-client-bundle.mjs
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
