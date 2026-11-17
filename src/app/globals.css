@@ -363,19 +363,6 @@ fieldset {
   color: var(--primary);
   margin-bottom: 16px;
 }
-.lede {
-  font-size: 40px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -1.3px;
-}
-.story-intro {
-  font-size: 17px;
-  line-height: 1.7;
-  margin-top: 24px;
-  max-width: 55ch;
-  color: var(--muted-foreground);
-}
 .public-story section {
   margin-top: 40px;
 }
@@ -390,7 +377,7 @@ fieldset {
 }
 .subteam-list > div {
   display: grid;
-  grid-template-columns: 110px 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   border-bottom: 1px solid var(--border);
   padding: 18px 0;
@@ -400,11 +387,6 @@ fieldset {
   display: flex;
   gap: 12px;
   align-items: center;
-}
-.subteam-list p {
-  font-size: 14px;
-  color: var(--muted-foreground);
-  line-height: 1.65;
 }
 .process-section ol {
   list-style: none;
@@ -434,14 +416,6 @@ fieldset {
   font-size: 12px;
 }
 .process-section li strong,
-.process-section li span {
-  display: block;
-}
-.process-section li span {
-  color: var(--muted-foreground);
-  margin-top: 3px;
-  font-size: 13px;
-}
 .application-callout {
   align-self: start;
   position: sticky;
@@ -564,11 +538,6 @@ fieldset {
 }
 .auth-card {
   margin: 40px 0 24px;
-}
-.auth-card > p {
-  font-size: 15px;
-  margin: 14px 0 32px;
-  line-height: 1.7;
 }
 .auth-form {
   display: flex;
@@ -1920,9 +1889,6 @@ tbody tr:hover {
     padding: 0 24px;
     height: 76px;
   }
-  .lede {
-    font-size: 36px;
-  }
   .public-layout {
     gap: 40px;
   }
@@ -2155,16 +2121,8 @@ tbody tr:hover {
   .application-callout {
     padding: 20px;
   }
-  .lede {
-    font-size: 33px;
-    letter-spacing: -1px;
-  }
   .subteam-list > div {
-    grid-template-columns: 80px 1fr;
     gap: 14px;
-  }
-  .subteam-list p {
-    font-size: 13px;
   }
   .public-footer {
     display: block;
@@ -2395,10 +2353,6 @@ tbody tr:hover {
 .management-heading {
   margin-bottom: 24px;
 }
-.management-heading > p {
-  margin-top: 12px;
-  max-width: 65ch;
-}
 .management-section-heading {
   display: flex;
   flex-wrap: wrap;
@@ -2505,10 +2459,6 @@ tbody tr:hover {
 .staff-directory {
   max-width: 850px;
   margin: 32px auto;
-}
-.staff-invitations > .section-description {
-  margin-block: 8px 24px;
-  max-width: 65ch;
 }
 .staff-invitations > .staff-list {
   margin-top: 16px;
@@ -2632,4 +2582,13 @@ tbody tr:hover {
     white-space: normal;
     min-height: 44px;
   }
+}
+
+/* Keep heading-to-content rhythm when section introductions are omitted. */
+.criterion-title {
+  margin-bottom: 16px;
+}
+.auth-card > h1,
+.staff-invitations > h2 {
+  margin-bottom: 24px;
 }

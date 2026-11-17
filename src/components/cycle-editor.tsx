@@ -209,11 +209,6 @@ export function CycleEditor({
         </h2>
         <span className="badge subtle">{saved?.state ?? 'New draft'}</span>
       </div>
-      <p className="section-description">
-        {draft
-          ? 'Drafts are private to your team. Save and preview the applicant form and reviewer rubric before publishing.'
-          : 'Published configuration is frozen. You can extend the deadline, close applications, then archive the cycle. Closing and archiving preserve applications and allow ongoing reviews to finish. Archive is permanent.'}
-      </p>
       {!draft && saved && (
         <Link className="text-button" href={`/teams/${orgSlug}/${saved.slug}`}>
           View public cycle
@@ -452,9 +447,6 @@ export function OrganizationEditor({ organization }: { organization: Organizatio
   return (
     <section className="cycle-section" aria-labelledby="profile-heading">
       <h2 id="profile-heading">Public organization profile</h2>
-      <p className="section-description">
-        Shown on your public cycle pages. Changes apply to every cycle in this organization.
-      </p>
       <form
         onChange={() => {
           setDirty(true);

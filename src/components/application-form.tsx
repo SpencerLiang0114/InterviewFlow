@@ -163,9 +163,6 @@ export function ApplicationForm({
             <StepHeading id="application-step-heading">{steps[step]}</StepHeading>
             {step === 0 && (
               <>
-                <p className="muted section-description">
-                  A few details so the team can get to know you.
-                </p>
                 <div className="field">
                   <label htmlFor="preferred_name">
                     Preferred name <span className="required">Required</span>
@@ -221,10 +218,6 @@ export function ApplicationForm({
             )}
             {step === 1 && (
               <>
-                <p className="muted section-description">
-                  What would you like to explore? Choose up to three different subteams, in order of
-                  preference.
-                </p>
                 {[0, 1, 2].map((i) => (
                   <div key={i} className="field">
                     <label htmlFor={i === 0 ? 'preferences' : `preference-${i}`}>
@@ -267,10 +260,6 @@ export function ApplicationForm({
             )}
             {step === 2 && (
               <>
-                <p className="muted section-description">
-                  Schoolwork, hobbies, and personal projects all count. Specific examples help us
-                  understand your experience.
-                </p>
                 {questions.map((q) => (
                   <div className="field answer-field" key={q.id}>
                     <label

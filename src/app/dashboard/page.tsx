@@ -14,7 +14,6 @@ export default async function Dashboard() {
           <div>
             <p className="eyeline">Your portal</p>
             <h1>My applications</h1>
-            <p className="muted">Saved drafts, submitted copies, and updates from your teams.</p>
           </div>
           <form action={signOut}>
             <button className="text-button">Sign out</button>

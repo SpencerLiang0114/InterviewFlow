@@ -147,10 +147,6 @@ export function ScreeningAssignments({
           <h2 id="screening-preview-heading" ref={heading} tabIndex={-1}>
             Screening assignment preview
           </h2>
-          <p className="muted">
-            Review the proposed slots and workloads, then commit to assign the tasks. Previous
-            assignees are excluded from replacement choices.
-          </p>
           {preview.applicationIds.length > preview.snapshot.applications.length && (
             <p className="small muted">
               {preview.applicationIds.length - preview.snapshot.applications.length} selected with

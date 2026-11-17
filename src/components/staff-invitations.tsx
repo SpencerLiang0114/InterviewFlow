@@ -90,10 +90,6 @@ export function StaffInvitations({
   return (
     <section className="staff-invitations" aria-labelledby="staff-invitations-heading">
       <h2 id="staff-invitations-heading">Staff invitations</h2>
-      <p className="section-description">
-        Create a link and share it with your invitee. They must verify that email to join. Links
-        expire after seven days.
-      </p>
       <div className="staff-member">
         <form
           className="auth-form"

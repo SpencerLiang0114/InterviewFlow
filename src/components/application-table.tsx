@@ -198,11 +198,6 @@ export function ApplicationTable({
             {myReviews ? 'My reviews' : 'Applications'}
             <span className="title-count">{total}</span>
           </h1>
-          <p className="muted">
-            {myReviews
-              ? 'Read closely. Ground your evaluation in the application.'
-              : 'Keep every application moving, one thoughtful review at a time.'}
-          </p>
         </div>
         {queue.continueId && (
           <Link className="button" href={reviewHref(queue.continueId, orgId, cycleId, returnTo)}>

@@ -612,9 +612,7 @@ test('owner maintains the public profile and closes then archives a published cy
   await expect(page.getByLabel('Cycle state')).toHaveValue('archived');
   await page.goto('/teams/lantern/fall-2026');
   await expect(page.getByText('Applications closed', { exact: true })).toBeVisible();
-  await expect(
-    page.getByText('A team building thoughtful campus tools.', { exact: true }),
-  ).toBeVisible();
+
   await expect(page.getByRole('link', { name: 'recruitment@example.test' })).toBeVisible();
 });
 

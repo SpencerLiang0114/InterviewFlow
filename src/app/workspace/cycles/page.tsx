@@ -51,9 +51,6 @@ export default async function CyclesPage({
       <div className="cycle-management">
         <header className="management-heading">
           <h1>Cycles &amp; public profile</h1>
-          <p className="muted">
-            Prepare a recruitment cycle, preview the application, and open it to applicants.
-          </p>
         </header>
         <nav className="org-switcher" aria-label="Recruitment cycles">
           <Link

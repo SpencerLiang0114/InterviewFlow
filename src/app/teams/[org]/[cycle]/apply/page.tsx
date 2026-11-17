@@ -18,10 +18,6 @@ export default async function Apply({
         <p>
           {c.org.name} · {c.title}
         </p>
-        <p>
-          We’ll save your progress as you write. You’ll review the complete application before
-          submitting.
-        </p>
         <StartApplication cycleId={c.id} />
       </main>
     </>

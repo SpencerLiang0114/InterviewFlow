@@ -22,7 +22,6 @@ export function ReviewCriterion({
         <span>{i + 1}</span>
         <Heading>{c.name}</Heading>
       </div>
-      <p className="field-hint">{c.description}</p>
       <label className="small" htmlFor={`level-${c.id}`}>
         Assessment
       </label>

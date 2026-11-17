@@ -110,9 +110,7 @@ test('staff management keeps mobile context, account access and confirmation foc
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).not.toHaveURL(/workspace/);
   await signIn(page, 'reviewer3@example.test', `/workspace/staff?org=${ORG}&cycle=${CYCLE}`);
-  await expect(
-    page.getByText('Your team’s staff. Ask an owner or lead to update access.'),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Staff directory' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Staff invitations' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Deactivate' })).toHaveCount(0);
 });

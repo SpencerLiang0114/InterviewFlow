@@ -164,10 +164,6 @@ export function CycleDefinitions({
       </Button>
 
       <h3>Reviewer rubric</h3>
-      <p className="section-description">
-        Two reviewers assess each application independently. Each criterion also supports Not enough
-        evidence.
-      </p>
       {rubric.map((criterion, index) => (
         <fieldset className="cycle-subteam" key={criterion.id}>
           <legend>Criterion {index + 1}</legend>

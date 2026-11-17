@@ -6,11 +6,7 @@ import { Denied } from '@/components/states';
 import { listStaffInvitations } from '@/modules/identity/invitations';
 import { staffHref, type SearchParams } from '@/lib/queue';
 
-export default async function StaffPage({
-  searchParams,
-}: {
-  searchParams: Promise<SearchParams>;
-}) {
+export default async function StaffPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const p = await searchParams;
   const context = await staffCycleContext(p.org, p.cycle, staffHref('/workspace/staff', p));
   if (!context)
@@ -43,13 +39,6 @@ export default async function StaffPage({
       <section className="staff-directory">
         <header className="management-heading">
           <h1>Staff directory</h1>
-          <p className="muted">
-            {owner
-              ? 'Manage team access and invite the people who will review applications.'
-              : canInvite
-                ? 'Invite reviewers and manage their access. An owner manages lead and owner roles.'
-                : 'Your team’s staff. Ask an owner or lead to update access.'}
-          </p>
         </header>
         {invitations && (
           <StaffInvitations

@@ -29,18 +29,8 @@ export default async function CyclePage({
             </div>
           </div>
           <h1>{c.org.name}</h1>
-          <p className="lede">
-            Make something useful.
-            <br />
-            Learn with people who care.
-          </p>
-          <p className="story-intro">{c.org.description}</p>
           <section>
             <h2>There’s more than one way to contribute</h2>
-            <p className="muted">
-              Choose up to three subteams in order of preference. Curiosity is a good starting
-              point.
-            </p>
             <div className="subteam-list">
               {c.subteams.map((s) => (
                 <div key={s.id}>
@@ -48,33 +38,24 @@ export default async function CyclePage({
                     {s.name}
                     <ArrowUpRight size={16} aria-hidden="true" />
                   </h3>
-                  <p>{s.description}</p>
                 </div>
               ))}
             </div>
           </section>
           <section>
             <h2>Bring your experience, whatever it looks like</h2>
-            <p>{c.eligibility}</p>
-            <p className="muted">
-              Tell us about schoolwork, hobbies, personal projects, and the people you’ve worked
-              with. We’re interested in how you think and learn.
-            </p>
           </section>
           <section className="process-section">
             <h2>What happens after you apply</h2>
             <ol>
               <li>
                 <strong>A copy for you</strong>
-                <span>Your submitted answers and receipt stay in your portal.</span>
               </li>
               <li>
                 <strong>Two independent perspectives</strong>
-                <span>Reviewers read your application separately before discussing it.</span>
               </li>
               <li>
                 <strong>Deliberate updates</strong>
-                <span>Only updates deliberately published by the team appear in your portal.</span>
               </li>
             </ol>
           </section>
