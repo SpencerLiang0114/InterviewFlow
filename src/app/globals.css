@@ -180,11 +180,6 @@ fieldset {
   font-weight: 400;
   color: var(--muted-foreground);
 }
-.eyeline {
-  font-size: 12px;
-  color: var(--muted-foreground);
-  margin-bottom: 8px;
-}
 .button {
   display: inline-flex;
   align-items: center;
@@ -484,23 +479,6 @@ fieldset {
 .deadline strong {
   font-size: 13px;
   margin: 5px 0;
-}
-.check-list {
-  list-style: none;
-  padding: 0;
-  margin: 20px 0;
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-.check-list li {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  margin: 12px 0;
-}
-.check-list svg {
-  color: var(--primary);
-  flex-shrink: 0;
 }
 .application-callout > .button,
 .application-callout > [data-slot='button'] {
@@ -1619,33 +1597,13 @@ tbody tr:hover {
 .criterion select {
   font-size: 16px;
   padding: 9px 10px;
+  margin-bottom: 18px;
 }
 .criterion textarea {
   font-size: 16px;
   line-height: 1.7;
   min-height: 108px;
   padding: 10px;
-}
-.anchor-description {
-  background: #eef2f7;
-  padding: 10px 12px;
-  border-radius: 4px;
-  color: #3d3d3a;
-  font-size: 11px;
-  line-height: 1.6;
-  margin-top: 8px;
-}
-.rubric-anchors {
-  font-size: 11px;
-  color: var(--muted-foreground);
-  margin: 12px 0 18px;
-}
-.rubric-anchors summary {
-  color: var(--primary);
-}
-.rubric-anchors p {
-  margin-top: 10px;
-  line-height: 1.65;
 }
 .criterion > span.field-hint {
   font-size: 10px;
@@ -1664,19 +1622,30 @@ tbody tr:hover {
 .recommendation select {
   font-size: 16px;
 }
-.review-submit {
-  padding-top: 16px;
+.review-footer {
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  margin-top: 24px;
 }
-.review-submit p {
-  font-size: 11px;
-  line-height: 1.7;
-  margin-bottom: 16px;
+.review-footer .error-text {
+  margin-top: 12px;
 }
-.review-submit [data-slot='button'] {
-  width: 100%;
+.review-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.review-actions > div {
+  display: flex;
+}
+.review-actions [data-slot='button'] {
+  min-height: 44px;
   font-size: 12px;
+}
+.review-submit-button {
+  flex: 1;
+  min-width: 0;
   white-space: normal;
-  min-height: 40px;
 }
 .locked-review {
   display: flex;
@@ -2036,9 +2005,7 @@ tbody tr:hover {
     font-size: 15px;
   }
   .criterion > .field-hint,
-  .criterion label,
-  .anchor-description,
-  .rubric-anchors {
+  .criterion label {
     font-size: 13px;
   }
   .criterion select,
@@ -2046,7 +2013,7 @@ tbody tr:hover {
   .recommendation select {
     font-size: 16px;
   }
-  .review-submit [data-slot='button'] {
+  .review-actions [data-slot='button'] {
     font-size: 14px;
   }
   .tab-application .evaluation-column,

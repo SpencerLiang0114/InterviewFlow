@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 export const metadata: Metadata = {
   title: { default: 'InterviewFlow', template: '%s · InterviewFlow' },
-  description: 'A thoughtful application and independent review workspace for student teams.',
+  description: 'Application and review workspace for student teams.',
   robots: { index: false, follow: false },
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {

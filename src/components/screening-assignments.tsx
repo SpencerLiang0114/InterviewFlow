@@ -91,9 +91,6 @@ export function ScreeningAssignments({
             loadPreview(new FormData(event.currentTarget).getAll('applicationId').map(String));
           }}
         >
-          <span className="small muted">
-            Select applications below to fill missing screening slots.
-          </span>
           <button ref={trigger} type="submit" className="button secondary" disabled={pending}>
             Preview screening assignments
           </button>

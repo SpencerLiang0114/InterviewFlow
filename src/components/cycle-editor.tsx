@@ -299,11 +299,11 @@ export function CycleEditor({
                 defaultValue={cycle ? deadlineValue(cycle.deadline) : ''}
                 min={!draft && saved ? deadlineValue(saved.deadline) : undefined}
               />
-              <p className="field-hint">
-                Enter UTC time. Applicants see the deadline in the display timezone.
-                {saved &&
-                  ` Saved: ${formatDate(saved.deadline, saved.timezone)} (${saved.timezone}).`}
-              </p>
+              {saved && (
+                <p className="field-hint">
+                  Saved: {formatDate(saved.deadline, saved.timezone)} ({saved.timezone})
+                </p>
+              )}
             </div>
           </div>
           <h3>Subteams</h3>
@@ -377,12 +377,8 @@ export function CycleEditor({
               <label htmlFor="cycle-state">Cycle state</label>
               <select id="cycle-state" name="state" defaultValue={saved!.state} key={saved!.state}>
                 <option value={saved!.state}>{saved!.state}</option>
-                {saved!.state === 'open' && (
-                  <option value="closed">closed — stop applications and submissions</option>
-                )}
-                {saved!.state === 'closed' && (
-                  <option value="archived">archived — permanent</option>
-                )}
+                {saved!.state === 'open' && <option value="closed">closed</option>}
+                {saved!.state === 'closed' && <option value="archived">archived</option>}
               </select>
             </div>
           )}

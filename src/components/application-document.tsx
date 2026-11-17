@@ -14,7 +14,6 @@ export function ApplicationDocument({
   return (
     <article className="application-document">
       <header>
-        <span className="eyeline">Application</span>
         <NameHeading>{snapshot.preferred_name}</NameHeading>
         <p className="muted">
           Class of {snapshot.graduation_year}

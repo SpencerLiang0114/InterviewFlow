@@ -191,9 +191,6 @@ export function ApplicationTable({
     <>
       <div className="page-heading">
         <div>
-          <p className="eyeline">
-            {myReviews ? 'Your independent perspective' : 'Recruitment workspace'}
-          </p>
           <h1>
             {myReviews ? 'My reviews' : 'Applications'}
             <span className="title-count">{total}</span>

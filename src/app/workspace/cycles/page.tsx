@@ -80,11 +80,6 @@ export default async function CyclesPage({
             initialPreview={p.preview === '1'}
           />
         )}
-        {!p.cycle && (
-          <p className="section-description">
-            Choose a saved cycle to manage it, or create a private draft.
-          </p>
-        )}
         <OrganizationEditor key={ctx.org.id} organization={profile.data} />
       </div>
     </WorkspaceShell>

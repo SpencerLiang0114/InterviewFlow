@@ -12,7 +12,6 @@ export default async function Dashboard() {
       <main id="main" className="dashboard">
         <div className="page-heading">
           <div>
-            <p className="eyeline">Your portal</p>
             <h1>My applications</h1>
           </div>
           <form action={signOut}>
@@ -45,9 +44,7 @@ export default async function Dashboard() {
               </Link>
             ))
           ) : (
-            <Empty title="Your next chapter starts with an application">
-              Open a team’s application link to begin. Your saved progress will appear here.
-            </Empty>
+            <Empty title="No applications yet" />
           )}
         </div>
       </main>

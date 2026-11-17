@@ -37,10 +37,7 @@ export function WorkspaceShell({
               .slice(0, 2)
               .join('')}
           </span>
-          <div>
-            <strong>{org}</strong>
-            <span className="small muted">Fictional pilot workspace</span>
-          </div>
+          <strong>{org}</strong>
         </div>
         <nav aria-label="Workspace">
           {role !== 'reviewer' && (
@@ -119,7 +116,6 @@ export function WorkspaceShell({
             <strong>{org}</strong>
             <span>{cycle}</span>
           </div>
-          <span className="badge subtle">Private team workspace</span>
         </header>
         <main id="main">
           {organizations.length > 1 && (

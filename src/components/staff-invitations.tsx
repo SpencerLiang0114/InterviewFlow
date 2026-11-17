@@ -28,7 +28,7 @@ function CopyInvitationLink({ url }: { url: string }) {
 
   return (
     <div className="auth-form">
-      <p className="small muted">Copy this link now and share it with the invited person.</p>
+      <p className="small muted">Copy this link now.</p>
       <label htmlFor={id}>Invitation link</label>
       <input id={id} ref={field} value={url} readOnly />
       <Button
@@ -79,7 +79,7 @@ export function StaffInvitations({
         if (!result.ok) setError(result.error);
         else {
           if (created?.id === id) setCreated(undefined);
-          setStatus('Invitation revoked. The link can no longer be accepted.');
+          setStatus('Invitation revoked.');
         }
       } catch {
         setError('Reload the staff page to check whether the invitation was revoked.');
@@ -107,7 +107,7 @@ export function StaffInvitations({
                     url: new URL(result.path, window.location.origin).href,
                   });
                   setEmail('');
-                  setStatus('Invitation created. Copy and share the link below.');
+                  setStatus('Invitation created.');
                 }
               } catch {
                 setError('Reload the staff page to check whether the invitation was created.');
@@ -181,11 +181,7 @@ export function StaffInvitations({
           ))}
         </ul>
       )}
-      {invitations.length === 0 && (
-        <p className="small muted">
-          No invitations yet. Create one to bring a reviewer onto the team.
-        </p>
-      )}
+      {invitations.length === 0 && <p className="small muted">No invitations yet.</p>}
       <dialog
         ref={confirmation}
         aria-labelledby="revoke-invitation-heading"
@@ -200,8 +196,7 @@ export function StaffInvitations({
       >
         <h3 id="revoke-invitation-heading">Revoke this invitation?</h3>
         <p id="revoke-invitation-description">
-          {revoking?.email} will no longer be able to use this link. You can create a new invitation
-          later.
+          {revoking?.email} will no longer be able to use this link.
         </p>
         <form method="dialog" className="cycle-actions">
           <Button type="submit" value="cancel" variant="outline" autoFocus>

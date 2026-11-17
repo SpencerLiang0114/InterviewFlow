@@ -181,9 +181,7 @@ export function ApplicationForm({
                 <div className="field">
                   <label htmlFor="contact_email">Verified email</label>
                   <input id="contact_email" value={email} readOnly />
-                  <p className="field-hint">
-                    This email will be included in your submitted application.
-                  </p>
+                  <p className="field-hint">Included in your submitted application.</p>
                 </div>
                 <div className="field-grid">
                   <div className="field">
@@ -195,7 +193,6 @@ export function ApplicationForm({
                       {...register('graduation_year')}
                       inputMode="numeric"
                       maxLength={4}
-                      placeholder="2028"
                       aria-invalid={!!errors.graduation_year}
                     />
                     {errors.graduation_year && (
@@ -206,12 +203,7 @@ export function ApplicationForm({
                     <label htmlFor="major">
                       Major <span className="muted">Optional</span>
                     </label>
-                    <input
-                      id="major"
-                      {...register('major')}
-                      maxLength={120}
-                      placeholder="Undecided is welcome"
-                    />
+                    <input id="major" {...register('major')} maxLength={120} />
                   </div>
                 </div>
               </>
@@ -271,9 +263,11 @@ export function ApplicationForm({
                         {q.required ? 'Required' : 'Optional'}
                       </span>
                     </label>
-                    <p id={`hint-${q.id}`} className="field-hint">
-                      {q.hint}
-                    </p>
+                    {q.hint ? (
+                      <p id={`hint-${q.id}`} className="field-hint">
+                        {q.hint}
+                      </p>
+                    ) : null}
                     {q.type === 'long_text' ? (
                       <textarea
                         id={`answers.${q.id}`}
@@ -281,7 +275,7 @@ export function ApplicationForm({
                         rows={7}
                         maxLength={q.limit}
                         required={q.required}
-                        aria-describedby={`hint-${q.id}`}
+                        aria-describedby={q.hint ? `hint-${q.id}` : undefined}
                         aria-invalid={!!errors.answers?.[q.id]}
                       />
                     ) : q.type === 'single_select' ? (
@@ -289,7 +283,7 @@ export function ApplicationForm({
                         id={`answers.${q.id}`}
                         {...register(`answers.${q.id}`)}
                         required={q.required}
-                        aria-describedby={`hint-${q.id}`}
+                        aria-describedby={q.hint ? `hint-${q.id}` : undefined}
                         aria-invalid={!!errors.answers?.[q.id]}
                       >
                         <option value="">Choose an option</option>
@@ -305,7 +299,14 @@ export function ApplicationForm({
                         role="group"
                         tabIndex={-1}
                         aria-labelledby={`label-${q.id}`}
-                        aria-describedby={`hint-${q.id}${errors.answers?.[q.id] ? ` error-${q.id}` : ''}`}
+                        aria-describedby={
+                          [
+                            q.hint ? `hint-${q.id}` : '',
+                            errors.answers?.[q.id] ? `error-${q.id}` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ') || undefined
+                        }
                       >
                         {q.options?.map((o) => {
                           const answer = data.answers[q.id];
@@ -337,14 +338,14 @@ export function ApplicationForm({
                         type={q.type === 'url' ? 'url' : 'text'}
                         maxLength={q.limit}
                         required={q.required}
-                        aria-describedby={`hint-${q.id}`}
+                        aria-describedby={q.hint ? `hint-${q.id}` : undefined}
                         aria-invalid={!!errors.answers?.[q.id]}
                       />
                     )}
                     {q.type !== 'multi_select' && q.type !== 'single_select' && (
                       <p className="character-count">
                         {String(data.answers[q.id] ?? '').length.toLocaleString()} /{' '}
-                        {q.limit.toLocaleString()} characters
+                        {q.limit.toLocaleString()}
                       </p>
                     )}
                     {errors.answers?.[q.id] && (
@@ -358,11 +359,7 @@ export function ApplicationForm({
             )}
             {step === 3 && (
               <>
-                <p className="notice">
-                  {id
-                    ? 'Check your complete application below. Submitted answers cannot be edited. Your submission will include your verified email and the information shown here.'
-                    : 'This is how a completed application will appear.'}
-                </p>
+                {id && <p className="notice">Submitted answers cannot be edited.</p>}
                 <ApplicationDocument
                   preview={!id}
                   snapshot={{
@@ -375,8 +372,8 @@ export function ApplicationForm({
                 />
                 {id && (
                   <p className="small muted">
-                    The proposed retention period is 12 months after cycle closure. This fictional
-                    pilot is for development; do not submit real personal materials.
+                    Retained for 12 months after cycle closure. Fictional pilot — do not submit real
+                    personal materials.
                   </p>
                 )}
               </>

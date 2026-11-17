@@ -192,8 +192,6 @@ export function validateReview(content: ReviewContent, rubric: Criterion[]): str
   for (const criterion of rubric) {
     const value = content.criteria[criterion.id];
     if (!value?.level) errors.push(`Choose an assessment for ${criterion.name.toLowerCase()}.`);
-    if (!value?.note || value.note.trim().length < 10)
-      errors.push(`Add at least 10 characters of evidence for ${criterion.name.toLowerCase()}.`);
   }
   if (!content.recommendation) errors.push('Choose an overall recommendation.');
   return errors;

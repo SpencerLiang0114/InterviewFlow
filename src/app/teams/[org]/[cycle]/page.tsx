@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowUpRight, CalendarDays, Check, Mail, Sprout } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Mail, Sprout } from 'lucide-react';
 import { publicCycle } from '@/modules/cycles/service';
 import { ownCycleApplication } from '@/modules/applications/service';
 import { PublicHeader } from '@/components/public-header';
@@ -23,14 +23,10 @@ export default async function CyclePage({
             <span className="team-symbol">
               <Sprout size={26} />
             </span>
-            <div>
-              <span className="badge subtle">Fictional pilot team</span>
-              <p className="muted small">Student-led. Built together.</p>
-            </div>
+            <span className="badge subtle">Fictional pilot team</span>
           </div>
           <h1>{c.org.name}</h1>
           <section>
-            <h2>There’s more than one way to contribute</h2>
             <div className="subteam-list">
               {c.subteams.map((s) => (
                 <div key={s.id}>
@@ -41,23 +37,6 @@ export default async function CyclePage({
                 </div>
               ))}
             </div>
-          </section>
-          <section>
-            <h2>Bring your experience, whatever it looks like</h2>
-          </section>
-          <section className="process-section">
-            <h2>What happens after you apply</h2>
-            <ol>
-              <li>
-                <strong>A copy for you</strong>
-              </li>
-              <li>
-                <strong>Two independent perspectives</strong>
-              </li>
-              <li>
-                <strong>Deliberate updates</strong>
-              </li>
-            </ol>
           </section>
         </div>
         <aside className="application-callout">
@@ -71,23 +50,8 @@ export default async function CyclePage({
             <div>
               <span className="muted small">Apply before</span>
               <strong>{formatDate(c.deadline, c.timezone)}</strong>
-              <span className="small muted">{c.timezone}</span>
             </div>
           </div>
-          <ul className="check-list">
-            <li>
-              <Check size={16} />
-              Save your progress as you go
-            </li>
-            <li>
-              <Check size={16} />
-              Review everything before submitting
-            </li>
-            <li>
-              <Check size={16} />
-              No previous team experience needed
-            </li>
-          </ul>
           {existing ? (
             <Link className="button" href={`/applications/${existing.id}`}>
               {existing.lifecycle === 'draft' ? 'Continue application' : 'View submission'}
@@ -120,7 +84,7 @@ export default async function CyclePage({
         </aside>
       </main>
       <footer className="public-footer">
-        Thoughtful applications. Independent perspectives.<span>InterviewFlow</span>
+        <span>InterviewFlow</span>
       </footer>
     </>
   );

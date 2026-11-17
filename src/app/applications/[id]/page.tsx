@@ -45,11 +45,9 @@ export default async function Application({ params }: { params: Promise<{ id: st
                     ? 'Application withdrawn'
                     : 'Your application is in'}
                 </h1>
-                <p>
-                  {app.lifecycle === 'withdrawn'
-                    ? 'The team will no longer review this application.'
-                    : 'Thanks for sharing your experience. Your submitted copy is saved below.'}
-                </p>
+                {app.lifecycle === 'withdrawn' && (
+                  <p>The team will no longer review this application.</p>
+                )}
                 <p className="small">
                   Submitted {formatDate(app.submitted_at!, app.cycle.timezone)} · Receipt {id.slice(0, 8)}
                 </p>

@@ -16,11 +16,11 @@ export function Denied({
     </main>
   );
 }
-export function Empty({ title, children }: { title: string; children: React.ReactNode }) {
+export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="empty-state">
       <h2>{title}</h2>
-      <p>{children}</p>
+      {children ? <p>{children}</p> : null}
     </div>
   );
 }

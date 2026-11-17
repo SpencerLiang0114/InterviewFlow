@@ -228,7 +228,7 @@ test('real email OTP application, independent reviews, and gated staff discussio
   await first.route('**/review/**', (route) =>
     route.request().method() === 'POST' ? route.abort() : route.continue(),
   );
-  await first.getByRole('button', { name: 'Submit review', exact: true }).click();
+  await first.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(
     first.getByText(
       'Submission was not confirmed. Your review remains open; retry to check its status.',
@@ -238,7 +238,7 @@ test('real email OTP application, independent reviews, and gated staff discussio
     first.getByRole('heading', { name: 'Independent review', exact: true }),
   ).toBeVisible();
   await first.unroute('**/review/**');
-  await first.getByRole('button', { name: 'Submit review', exact: true }).click();
+  await first.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(first.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
   const secondContext = await browser.newContext();
   const second = await secondContext.newPage();
@@ -291,7 +291,7 @@ test('real email OTP application, independent reviews, and gated staff discussio
   } finally {
     await fixtureDb.end();
   }
-  await second.getByRole('button', { name: 'Submit review', exact: true }).click();
+  await second.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(second.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
   await discussionTab.press('Enter');
   await expect(second.getByText(/FIRST_REVIEW_PRIVATE_EVIDENCE/).first()).toBeVisible();
@@ -456,7 +456,7 @@ test('recusal and revocation free slots for independent replacement reviews', as
       signIn(second, 'reviewer5@example.test', reviewPath),
     ]);
     await fillReview(first, 'FIRST_REPLACEMENT_EVIDENCE');
-    await first.getByRole('button', { name: 'Submit review', exact: true }).click();
+    await first.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(first.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
     await expect(first.getByRole('button', { name: 'Recuse from review' })).toHaveCount(0);
     await second.reload();
@@ -467,7 +467,7 @@ test('recusal and revocation free slots for independent replacement reviews', as
       .getByRole('button', { name: `Revoke assignment for ${reviewerNames[4]}` })
       .click();
     await fillReview(second, 'SECOND_REPLACEMENT_EVIDENCE');
-    await second.getByRole('button', { name: 'Submit review', exact: true }).click();
+    await second.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(second.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
     await lead.getByRole('dialog').getByRole('button', { name: 'Confirm revocation' }).click();
     await expect(management.getByRole('alert')).toContainText('the review was already submitted');
@@ -706,10 +706,8 @@ test('connected M2 journey configures, invites, assigns, replaces, reviews and d
   await page.getByText('Reviewer rubric preview', { exact: true }).click();
   await page.getByLabel('Assessment', { exact: true }).selectOption('3');
   await expect(
-    page
-      .getByText('Explains how feedback shaped the change.', { exact: true })
-      .filter({ visible: true }),
-  ).toBeVisible();
+    page.getByText('Explains how feedback shaped the change.', { exact: true }),
+  ).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
@@ -826,7 +824,7 @@ test('connected M2 journey configures, invites, assigns, replaces, reviews and d
           : 'The evidence describes a useful change, with limited detail about the result.',
       );
     await activeReviewer.getByLabel('Overall recommendation').selectOption('discuss');
-    await activeReviewer.getByRole('button', { name: 'Submit review', exact: true }).click();
+    await activeReviewer.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(activeReviewer.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
   }
   await page.reload();
@@ -889,7 +887,7 @@ test('staff directory confirms revocation and another owner can restore an owner
   await expect(reviewerRow.getByText('reviewer · Active')).toBeVisible();
   await reviewerRow.getByRole('button', { name: 'Confirm deactivation' }).click();
   await expect(reviewerRow.getByText('reviewer · Inactive')).toBeVisible();
-  await reviewer.getByRole('button', { name: /^Submit review/ }).click();
+  await reviewer.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(reviewer.getByText('Assignment unavailable', { exact: true })).toBeVisible();
   await reviewer.reload();
   await expect(reviewer.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();

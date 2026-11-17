@@ -106,7 +106,7 @@ export function DiscussionThread({
           >
             <label htmlFor={fieldId}>Add a comment</label>
             <span id={hintId} className="small muted">
-              Up to {limit} characters.
+              {limit} characters max
             </span>
             <textarea
               id={fieldId}

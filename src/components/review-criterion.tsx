@@ -38,24 +38,8 @@ export function ReviewCriterion({
         ))}
         <option value="not_enough_evidence">Not enough evidence</option>
       </select>
-      {v.level && (
-        <p className="anchor-description">
-          {v.level === 'not_enough_evidence'
-            ? 'The application does not provide enough information to assess this criterion. Describe what evidence is missing.'
-            : c.levels.find((l) => l.value === v.level)?.description}
-        </p>
-      )}
-      <details className="rubric-anchors">
-        <summary>Read all level descriptions</summary>
-        {c.levels.map((l) => (
-          <p key={l.value}>
-            <strong>{l.label}: </strong>
-            {l.description}
-          </p>
-        ))}
-      </details>
       <label htmlFor={`note-${c.id}`} className="small">
-        Supporting evidence <span className="required">Required</span>
+        Supporting evidence <span className="muted">Optional</span>
       </label>
       <textarea
         id={`note-${c.id}`}
@@ -63,9 +47,8 @@ export function ReviewCriterion({
         maxLength={2000}
         value={v.note}
         onChange={(e) => onChange({ ...v, note: e.target.value })}
-        placeholder="Point to a specific example, or explain what is missing."
       />
-      <span className="field-hint small">10–2,000 characters</span>
+      <span className="field-hint small">Up to 2,000 characters</span>
     </div>
   );
 }
