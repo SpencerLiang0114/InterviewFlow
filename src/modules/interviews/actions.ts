@@ -9,6 +9,7 @@ import { reviewSchema, rubricDefinitionSchema, type Criterion } from '@/lib/doma
 function refreshInterview(applicationId: string) {
   revalidatePath(`/review/${applicationId}`);
   revalidatePath('/workspace');
+  revalidatePath('/workspace/decisions');
 }
 
 const assignment = z.object({
@@ -87,6 +88,17 @@ export async function completeInterview(applicationId: string) {
   const { db, user } = await identity();
   if (!user) return failure({ message: 'Sign in again to mark this application decision-ready.' });
   const { error } = await db.rpc('complete_interview', { p_application_id: applicationId });
+  if (error) return failure(error);
+  refreshInterview(applicationId);
+  return { ok: true as const };
+}
+
+export async function waiveInterview(applicationId: string) {
+  if (!z.uuid().safeParse(applicationId).success)
+    return failure({ message: 'Interview unavailable' });
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to mark this application decision-ready.' });
+  const { error } = await db.rpc('waive_interview', { p_application_id: applicationId });
   if (error) return failure(error);
   refreshInterview(applicationId);
   return { ok: true as const };

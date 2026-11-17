@@ -2641,3 +2641,23 @@ tbody tr:hover {
 .interview-workspace .interview-error:empty {
   margin: 0;
 }
+
+.decision-preview-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.decision-preview-list > li {
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  padding-top: 16px;
+  overflow-wrap: anywhere;
+}
+.decision-preview-list h3 a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.decision-preview-message {
+  white-space: pre-wrap;
+  margin-top: 8px;
+}

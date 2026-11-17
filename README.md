@@ -110,3 +110,11 @@ After two screening reviews are submitted, an owner or lead can open the applica
 Interviewers open their tasks from **My reviews**. **Save interview draft** stores a private, editable draft. **Submit interview evaluation** locks it and makes it visible to owners and leads. The assigned interviewer can also read their submitted evaluation while their assignment and membership stay active.
 
 Until submission, interviewers can recuse themselves and owners or leads can revoke an assignment. Membership deactivation revokes the assignment. Open the application and assign a different active team member to fill the vacancy. Once an evaluation is submitted, an owner or lead can choose **Mark decision-ready**. The screening progress and its two original contributions remain intact.
+
+## Draft decisions
+
+After screening is complete, an owner or lead can choose **Skip interview and mark ready** if the application has never had an interview assignment. Once an interview is assigned, a submitted evaluation is required, including when the original interviewer recuses or has their assignment revoked.
+
+In **Draft decision** on the application, choose Accepted, Waitlisted, or Rejected. An accepted decision can include a cycle subteam. Save the internal rationale and applicant message in their respective fields. If someone saves a newer revision while your tab is open, copy any pending edits before reloading the application.
+
+Open **Decisions** in the team workspace to preview the current cycle. Filter by outcome or accepted subteam. **Ready to publish** lists each matching applicant, outcome, and exact saved message. **Needs attention** shows withdrawn applications with drafts and any missing prerequisites for applications with drafts or a decision-ready stage. Only active owners and leads can see drafts or access the preview. Applicant publication is tracked in issue #12.

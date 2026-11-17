@@ -118,3 +118,9 @@ Remaining boundaries: manual screen-reader testing, other browser engines, hoste
 Migration 012 stores cycle interview rubrics, interviewer assignments, and evaluations separately from screening. Assigning the first interview freezes the cycle rubric. Owners and leads assign one active interviewer per screened application, replace an unfinished assignment after recusal or revocation, and mark the application decision-ready after submission. Concurrent assignment, submission, withdrawal, and membership changes use the existing organization and application lock order.
 
 Draft evaluations are visible only to the active assigned author. Submitted evaluations are immutable and readable by the active assigned author and the application’s owners and leads. Database policies enforce these boundaries even when the caller knows the assignment ID. Membership deactivation and withdrawal revoke the task, while submitted evidence remains stored. The My reviews queue includes interview tasks and reports screening progress separately.
+
+## Milestone 3 — draft decisions (#11)
+
+Migration 013 adds owner- and lead-only drafts with optimistic revisions, separate internal rationale and applicant messages, and an optional accepted subteam from the cycle. Drafts live in a dedicated table with RLS and RPC-only writes. The interview waiver records an audit event and advances a fully screened application when no interview has ever been assigned. Existing interviewed applications use their submitted evaluation.
+
+The cycle preview reads matching drafts and decision-ready applications in one database snapshot. It flags withdrawn applications, missing required screening or interview evaluations, applications awaiting the decision-ready stage, missing drafts, and blank applicant messages. The ready set carries exact messages and draft revisions. Issue #12 covers publication.

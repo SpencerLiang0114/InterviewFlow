@@ -1,7 +1,12 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
-import { assignInterview, completeInterview, saveInterview } from '@/modules/interviews/actions';
+import {
+  assignInterview,
+  completeInterview,
+  saveInterview,
+  waiveInterview,
+} from '@/modules/interviews/actions';
 import type { readInterview } from '@/modules/interviews/service';
 import { emptyReview, recommendations, type Criterion } from '@/lib/domain';
 import { CloseAssignment } from '@/components/close-assignment';
@@ -71,7 +76,7 @@ export function InterviewWorkspace({
     });
   }
 
-  if (!assignment && stage === 'decision_ready') return null;
+  const waived = !assignment && stage === 'decision_ready';
 
   return (
     <section
@@ -79,7 +84,8 @@ export function InterviewWorkspace({
       aria-labelledby="interview-heading"
     >
       <h2 id="interview-heading">Interview</h2>
-      {canManage && !assignment && (
+      {waived && <p role="status">Waived</p>}
+      {canManage && !assignment && !waived && (
         <form
           aria-label="Assign interview"
           onSubmit={(event) => {
@@ -136,6 +142,18 @@ export function InterviewWorkspace({
             <p className="muted">No eligible interviewers are available.</p>
           )}
         </form>
+      )}
+      {canManage && !assignment && stage === 'deliberation' && (
+        <div className="cycle-actions">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={() => run(() => waiveInterview(applicationId))}
+          >
+            Skip interview and mark ready
+          </Button>
+        </div>
       )}
       {assignment && (
         <>

@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "application_workflow": {
                   Row: {
-                    "application_id": string,"contributing_assignment_ids": (string)[],"contributing_review_ids": (string)[],"discussion_unlocked_at": string | null,"organization_id": string,"stage": string
+                    "application_id": string,"contributing_assignment_ids": (string)[],"contributing_review_ids": (string)[],"discussion_unlocked_at": string | null,"interview_waived": boolean,"organization_id": string,"stage": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "application_id": string,"contributing_assignment_ids"?: (string)[],"contributing_review_ids"?: (string)[],"discussion_unlocked_at"?: string | null,"organization_id": string,"stage"?: string
+                    "application_id": string,"contributing_assignment_ids"?: (string)[],"contributing_review_ids"?: (string)[],"discussion_unlocked_at"?: string | null,"interview_waived"?: boolean,"organization_id": string,"stage"?: string
                   }
                   Update: {
-                    "application_id"?: string,"contributing_assignment_ids"?: (string)[],"contributing_review_ids"?: (string)[],"discussion_unlocked_at"?: string | null,"organization_id"?: string,"stage"?: string
+                    "application_id"?: string,"contributing_assignment_ids"?: (string)[],"contributing_review_ids"?: (string)[],"discussion_unlocked_at"?: string | null,"interview_waived"?: boolean,"organization_id"?: string,"stage"?: string
                   }
                   Relationships: [
                     {
@@ -141,6 +141,26 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "memberships"
       referencedColumns: ["organization_id","user_id"]
+    }
+                  ]
+                },"draft_decisions": {
+                  Row: {
+                    "accepted_subteam": string | null,"applicant_message": string,"application_id": string,"internal_rationale": string,"outcome": string,"revision": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_subteam"?: string | null,"applicant_message": string,"application_id": string,"internal_rationale": string,"outcome": string,"revision": number
+                  }
+                  Update: {
+                    "accepted_subteam"?: string | null,"applicant_message"?: string,"application_id"?: string,"internal_rationale"?: string,"outcome"?: string,"revision"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "draft_decisions_application_id_fkey"
+      columns: ["application_id"]
+isOneToOne: true
+      referencedRelation: "applications"
+      referencedColumns: ["id"]
     }
                   ]
                 },"interview_assignments": {
@@ -417,6 +437,9 @@ isOneToOne: false
 "post_discussion":
 { Args: { "p_application_id": string,"p_body": string,"p_request_id": string }; Returns: number
                            },
+"preview_draft_decisions":
+{ Args: { "p_accepted_subteam"?: string,"p_cycle_id": string,"p_outcome"?: string }; Returns: Json
+                           },
 "preview_screening_assignments":
 { Args: { "p_application_ids": (string)[],"p_cycle_id": string,"p_org_id": string }; Returns: Json
                            },
@@ -482,6 +505,21 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "cycles"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"save_draft_decision":
+{ Args: { "p_accepted_subteam"?: string,"p_applicant_message": string,"p_application_id": string,"p_internal_rationale": string,"p_outcome": string,"p_revision": number }; Returns: {
+              "accepted_subteam": string | null,
+"applicant_message": string,
+"application_id": string,
+"internal_rationale": string,
+"outcome": string,
+"revision": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "draft_decisions"
         isOneToOne: true
         isSetofReturn: false
       } },
@@ -561,6 +599,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"waive_interview":
+{ Args: { "p_application_id": string }; Returns: undefined
+                           },
 "withdraw_application":
 { Args: { "p_id": string }; Returns: undefined
                            }
