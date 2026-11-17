@@ -27,11 +27,16 @@ export function ScreeningAssignments({
   const [stale, setStale] = useState(false);
   const [status, setStatus] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const hadPreview = useRef(false);
   const snapshot = preview?.snapshot;
 
   useEffect(() => {
+    if (pending) return;
     if (snapshot) heading.current?.focus();
-  }, [snapshot]);
+    else if (hadPreview.current) trigger.current?.focus();
+    hadPreview.current = Boolean(snapshot);
+  }, [snapshot, pending]);
 
   function loadPreview(applicationIds: string[]) {
     setStatus('');
@@ -61,10 +66,15 @@ export function ScreeningAssignments({
   }
 
   return (
-    <section className="screening-assignments" aria-label="Screening assignments">
+    <section
+      className="screening-assignments"
+      aria-label="Screening assignments"
+      aria-busy={pending}
+    >
       {applicationId && !preview && (
         <button
           type="button"
+          ref={trigger}
           className="button secondary"
           disabled={pending}
           onClick={() => loadPreview([applicationId])}
@@ -84,13 +94,13 @@ export function ScreeningAssignments({
           <span className="small muted">
             Select applications below to fill missing screening slots.
           </span>
-          <button type="submit" className="button secondary" disabled={pending}>
+          <button ref={trigger} type="submit" className="button secondary" disabled={pending}>
             Preview screening assignments
           </button>
         </form>
       )}
-      <p className={status.startsWith('Committed') ? 'notice' : 'sr-only'} role="status">
-        {status}
+      <p className={pending || status.startsWith('Committed') ? 'notice' : 'sr-only'} role="status">
+        {pending ? 'Updating screening assignments…' : status}
       </p>
       {error && (
         <p className="error-text" role="alert">
@@ -137,6 +147,10 @@ export function ScreeningAssignments({
           <h2 id="screening-preview-heading" ref={heading} tabIndex={-1}>
             Screening assignment preview
           </h2>
+          <p className="muted">
+            Review the proposed slots and workloads, then commit to assign the tasks. Previous
+            assignees are excluded from replacement choices.
+          </p>
           {preview.applicationIds.length > preview.snapshot.applications.length && (
             <p className="small muted">
               {preview.applicationIds.length - preview.snapshot.applications.length} selected with

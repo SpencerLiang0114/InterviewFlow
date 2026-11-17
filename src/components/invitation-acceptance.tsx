@@ -81,9 +81,16 @@ export function InvitationAcceptance({ id, email }: { id: string; email: string 
         {email ? 'Use a different email' : 'Sign in to continue'}
       </Button>
       {error && (
-        <p className="error-text" role="alert">
-          {error}
-        </p>
+        <div role="alert">
+          <p className="error-text">{error}</p>
+          <p className="small muted">
+            {error.includes('different email')
+              ? 'Choose “Use a different email” and verify the address your team invited.'
+              : error.includes('invalid')
+                ? 'Reopen the complete link shared by your team, or ask them for a new invitation.'
+                : ''}
+          </p>
+        </div>
       )}
     </div>
   );

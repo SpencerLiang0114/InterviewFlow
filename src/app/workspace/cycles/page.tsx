@@ -49,9 +49,20 @@ export default async function CyclesPage({
       tab="cycles"
     >
       <div className="cycle-management">
-        <h1>Cycles &amp; public profile</h1>
+        <header className="management-heading">
+          <h1>Cycles &amp; public profile</h1>
+          <p className="muted">
+            Prepare a recruitment cycle, preview the application, and open it to applicants.
+          </p>
+        </header>
         <nav className="org-switcher" aria-label="Recruitment cycles">
-          <Link href={`/workspace/cycles?org=${ctx.org.id}&cycle=new`}>Create draft</Link>
+          <Link
+            className="button secondary"
+            aria-current={p.cycle === 'new' ? 'page' : undefined}
+            href={`/workspace/cycles?org=${ctx.org.id}&cycle=new`}
+          >
+            Create draft
+          </Link>
           {cycles.data.map((c) => (
             <Link
               key={c.id}

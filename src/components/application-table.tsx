@@ -323,7 +323,7 @@ export function ApplicationTable({
         />
       )}
       {data.length ? (
-        <div className="table-scroll">
+        <div className="table-scroll" role="region" aria-label="Application queue" tabIndex={0}>
           <table>
             {table.getHeaderGroups().map((group) => (
               <thead key={group.id}>
@@ -370,7 +370,24 @@ export function ApplicationTable({
         <Empty
           title={total ? 'No applications match these filters' : 'No applications to review yet'}
         >
-          {total ? 'Try another name or clear your filters.' : emptyMessage}
+          {total ? (
+            <>
+              Try another name or{' '}
+              <Link
+                className="text-button"
+                onClick={() => {
+                  if (timer.current) clearTimeout(timer.current);
+                  if (search.current) search.current.value = '';
+                }}
+                href={`${pathname}?${new URLSearchParams({ org: orgId, cycle: cycleId, ...(myReviews ? { tab: 'reviews' } : {}) })}`}
+              >
+                Clear filters
+              </Link>
+              .
+            </>
+          ) : (
+            emptyMessage
+          )}
         </Empty>
       )}
       <div className="table-footer">

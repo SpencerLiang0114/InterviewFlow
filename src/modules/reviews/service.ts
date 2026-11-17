@@ -24,7 +24,7 @@ export async function staffContext(orgId?: string | string[], returnTo = '/works
     user,
     membership,
     org: membership.organizations,
-    organizations: memberships.map((m) => m.organizations),
+    organizations: memberships.map((m) => ({ ...m.organizations, role: m.role })),
   };
 }
 

@@ -1079,13 +1079,27 @@ fieldset {
 .workspace-main {
   min-width: 0;
 }
+.workspace-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workspace-context strong {
+  color: var(--foreground);
+}
+.mobile-account {
+  display: none;
+}
 .workspace-topbar {
-  height: 65px;
+  min-height: 65px;
   border-bottom: 1px solid var(--border);
   padding: 0 36px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
   background: #fff;
   font-size: 12px;
   color: var(--muted-foreground);
@@ -1228,13 +1242,21 @@ fieldset {
   display: grid;
   gap: 16px;
   margin-top: 12px;
-  padding: 16px;
+  padding: 24px;
   border: 1px solid var(--border);
   border-radius: 7px;
   background: white;
 }
 .screening-preview h2 {
   font-size: 18px;
+}
+.screening-preview > p {
+  max-width: 70ch;
+}
+.screening-preview .screening-toolbar {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  justify-content: flex-end;
 }
 .screening-slots {
   min-width: 0;
@@ -1261,6 +1283,7 @@ fieldset {
   max-width: 100%;
 }
 .screening-slots > div > div {
+  flex: 1 1 200px;
   min-width: 0;
   max-width: 100%;
 }
@@ -1935,8 +1958,23 @@ tbody tr:hover {
     padding: 8px 10px;
   }
   .workspace-topbar {
-    height: 48px;
-    padding: 0 24px;
+    padding: 12px 24px;
+  }
+  .workspace-context {
+    display: grid;
+    font-size: 12px;
+  }
+  .mobile-account {
+    display: block;
+    grid-column: 1 / -1;
+    font-size: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .mobile-account > div {
+    display: flex;
+    gap: 24px;
+    padding-top: 12px;
   }
   .page-heading {
     margin: 28px 0 24px;
@@ -2144,11 +2182,14 @@ tbody tr:hover {
     margin-top: 16px;
   }
   .workspace-topbar {
-    padding: 0 16px;
+    padding: 12px 16px;
     font-size: 10px;
   }
   .workspace-topbar .badge {
-    font-size: 9px;
+    display: none;
+  }
+  .mobile-account {
+    margin-top: 16px;
   }
   .workspace-main main {
     padding: 0 16px 24px;
@@ -2350,14 +2391,52 @@ tbody tr:hover {
 .cycle-management {
   max-width: 850px;
   margin: 32px auto;
-  padding: 0 24px;
+}
+.management-heading {
+  margin-bottom: 24px;
+}
+.management-heading > p {
+  margin-top: 12px;
+  max-width: 65ch;
+}
+.management-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.management-section-heading :is(h2, h3) {
+  overflow-wrap: anywhere;
+}
+.management-status {
+  margin-block: 16px;
+  color: var(--primary);
+  font-size: 14px;
+}
+.management-status:empty {
+  display: none;
+}
+.management-status.error-summary {
+  color: var(--destructive);
 }
 .cycle-section {
   margin-top: 32px;
   padding: 24px;
   background: white;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
+}
+.cycle-metadata {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+}
+.cycle-metadata .full-width {
+  grid-column: 1 / -1;
+}
+.cycle-metadata .field {
+  margin: 0 0 24px;
 }
 .cycle-subteam {
   margin: 16px 0;
@@ -2366,8 +2445,17 @@ tbody tr:hover {
   border-radius: 7px;
 }
 .cycle-section > form h3,
+.cycle-section .plain-fieldset > h3,
 .cycle-section > section > h3 {
+  margin-block: 32px 16px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  font-size: 16px;
+}
+.cycle-section .plain-fieldset > h3:first-child {
   margin-top: 24px;
+  padding-top: 0;
+  border-top: 0;
 }
 .cycle-subteam label.field {
   display: block;
@@ -2418,6 +2506,31 @@ tbody tr:hover {
   max-width: 850px;
   margin: 32px auto;
 }
+.staff-invitations > .section-description {
+  margin-block: 8px 24px;
+  max-width: 65ch;
+}
+.staff-invitations > .staff-list {
+  margin-top: 16px;
+}
+.staff-roster {
+  margin-top: 32px;
+}
+.staff-roster > .staff-list {
+  margin-top: 16px;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: white;
+}
+.staff-roster .staff-member {
+  border: 0;
+  border-radius: 0;
+}
+.staff-roster .staff-member + .staff-member {
+  border-top: 1px solid var(--border);
+}
 .staff-list {
   display: grid;
   gap: 12px;
@@ -2431,14 +2544,15 @@ tbody tr:hover {
   background: white;
   overflow-wrap: anywhere;
 }
-.staff-member h2 {
+.staff-member h3 {
   margin: 0;
-  font-size: 17px;
+  font-size: 16px;
 }
 .staff-member-status {
   color: var(--muted-foreground);
   font-size: 14px;
   text-transform: capitalize;
+  margin-block: 4px 12px;
 }
 .staff-actions {
   display: flex;
@@ -2489,6 +2603,10 @@ tbody tr:hover {
   border-radius: 10px;
   background: var(--card);
   color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.assignment-confirmation > p {
+  margin-block: 12px 24px;
 }
 .assignment-confirmation:modal {
   overscroll-behavior: contain;
@@ -2497,4 +2615,21 @@ tbody tr:hover {
   background: rgb(0 0 0 / 45%);
   overflow: hidden;
   overscroll-behavior: contain;
+}
+@media (max-width: 540px) {
+  .cycle-metadata {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cycle-section,
+  .screening-preview {
+    padding: 16px;
+  }
+  .cycle-subteam {
+    padding-inline: 12px;
+  }
+  .cycle-actions > [data-slot='button'],
+  .screening-toolbar > .button {
+    white-space: normal;
+    min-height: 44px;
+  }
 }

@@ -21,7 +21,7 @@ export function WorkspaceShell({
   role: string;
   tab: string;
   orgId: string;
-  organizations: { id: string; name: string }[];
+  organizations: { id: string; name: string; role: string }[];
   cycleId?: string;
 }) {
   const scope = { org: orgId, cycle: cycleId };
@@ -76,6 +76,17 @@ export function WorkspaceShell({
             Staff
           </Link>
         </nav>
+        <details className="mobile-account">
+          <summary>
+            {name} <span className="muted">({role})</span>
+          </summary>
+          <div>
+            <Link href="/dashboard">Applicant portal</Link>
+            <form action={signOut}>
+              <button className="text-button">Sign out</button>
+            </form>
+          </div>
+        </details>
         <div className="sidebar-bottom">
           <Link href="/dashboard">
             Applicant portal
@@ -104,7 +115,10 @@ export function WorkspaceShell({
       </aside>
       <div className="workspace-main">
         <header className="workspace-topbar">
-          <span>{cycle}</span>
+          <div className="workspace-context">
+            <strong>{org}</strong>
+            <span>{cycle}</span>
+          </div>
           <span className="badge subtle">Private team workspace</span>
         </header>
         <main id="main">
@@ -113,11 +127,18 @@ export function WorkspaceShell({
               {organizations.map((organization) => (
                 <Link
                   key={organization.id}
-                  href={staffHref('/workspace', {
-                    org: organization.id,
-                    cycle: organization.id === orgId ? cycleId : undefined,
-                    tab: tab === 'reviews' ? 'reviews' : undefined,
-                  })}
+                  href={staffHref(
+                    tab === 'cycles' && organization.role !== 'reviewer'
+                      ? '/workspace/cycles'
+                      : tab === 'staff'
+                        ? '/workspace/staff'
+                        : '/workspace',
+                    {
+                      org: organization.id,
+                      cycle: organization.id === orgId ? cycleId : undefined,
+                      tab: tab === 'reviews' ? 'reviews' : undefined,
+                    },
+                  )}
                   aria-current={organization.id === orgId ? 'page' : undefined}
                 >
                   {organization.name}
