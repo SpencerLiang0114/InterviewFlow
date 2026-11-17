@@ -265,14 +265,14 @@ isOneToOne: false
                   ]
                 },"outbox_events": {
                   Row: {
-                    "application_id": string | null,"attempt_count": number,"created_at": string,"decision_version": number | null,"deduplication_key": string,"delivered_at": string | null,"dispatch_started_at": string | null,"failure_summary": string | null,"id": string,"invitation_id": string | null,"kind": string,"lease_expires_at": string | null,"lease_token": string | null,"next_attempt_at": string | null,"recipient": string,"status": string,"uncertain_since": string | null
+                    "accepted_at": string | null,"application_id": string | null,"attempt_count": number,"created_at": string,"decision_version": number | null,"deduplication_key": string,"dispatch_started_at": string | null,"failure_summary": string | null,"id": string,"invitation_id": string | null,"kind": string,"lease_expires_at": string | null,"lease_token": string | null,"next_attempt_at": string | null,"provider_email_id": string | null,"recipient": string,"status": string,"uncertain_since": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "application_id"?: string | null,"attempt_count"?: number,"created_at"?: string,"decision_version"?: number | null,"deduplication_key": string,"delivered_at"?: string | null,"dispatch_started_at"?: string | null,"failure_summary"?: string | null,"id"?: string,"invitation_id"?: string | null,"kind": string,"lease_expires_at"?: string | null,"lease_token"?: string | null,"next_attempt_at"?: string | null,"recipient": string,"status"?: string,"uncertain_since"?: string | null
+                    "accepted_at"?: string | null,"application_id"?: string | null,"attempt_count"?: number,"created_at"?: string,"decision_version"?: number | null,"deduplication_key": string,"dispatch_started_at"?: string | null,"failure_summary"?: string | null,"id"?: string,"invitation_id"?: string | null,"kind": string,"lease_expires_at"?: string | null,"lease_token"?: string | null,"next_attempt_at"?: string | null,"provider_email_id"?: string | null,"recipient": string,"status"?: string,"uncertain_since"?: string | null
                   }
                   Update: {
-                    "application_id"?: string | null,"attempt_count"?: number,"created_at"?: string,"decision_version"?: number | null,"deduplication_key"?: string,"delivered_at"?: string | null,"dispatch_started_at"?: string | null,"failure_summary"?: string | null,"id"?: string,"invitation_id"?: string | null,"kind"?: string,"lease_expires_at"?: string | null,"lease_token"?: string | null,"next_attempt_at"?: string | null,"recipient"?: string,"status"?: string,"uncertain_since"?: string | null
+                    "accepted_at"?: string | null,"application_id"?: string | null,"attempt_count"?: number,"created_at"?: string,"decision_version"?: number | null,"deduplication_key"?: string,"dispatch_started_at"?: string | null,"failure_summary"?: string | null,"id"?: string,"invitation_id"?: string | null,"kind"?: string,"lease_expires_at"?: string | null,"lease_token"?: string | null,"next_attempt_at"?: string | null,"provider_email_id"?: string | null,"recipient"?: string,"status"?: string,"uncertain_since"?: string | null
                   }
                   Relationships: [
                     {
@@ -430,7 +430,12 @@ isOneToOne: false
             }[]
                            },
 "finish_outbox_delivery":
-{ Args: { "p_id": string,"p_lease_token": string,"p_result": string }; Returns: string
+{ Args: { "p_id": string,"p_lease_token": string,"p_provider_email_id"?: string,"p_result": string }; Returns: string
+                           },
+"list_notification_status":
+{ Args: { "p_cycle_id"?: string,"p_org_id": string,"p_page"?: number }; Returns: {
+              "can_retry": boolean,"decision_version": number,"failure_summary": string,"id": string,"kind": string,"recipient": string,"status": string
+            }[]
                            },
 "manage_cycle":
 { Args: { "p_deadline": string,"p_id": string,"p_revision": number,"p_state": string }; Returns: {
@@ -510,6 +515,12 @@ isOneToOne: false
       } },
 "publish_decisions":
 { Args: { "p_cycle_id": string,"p_selection": Json }; Returns: number
+                           },
+"record_resend_delivery":
+{ Args: { "p_event_id": string,"p_occurred_at": string,"p_outcome": string,"p_provider_email_id": string }; Returns: undefined
+                           },
+"retry_cycle_notification":
+{ Args: { "p_cycle_id"?: string,"p_event_id": string,"p_org_id": string }; Returns: boolean
                            },
 "retry_outbox_event":
 { Args: { "p_id": string }; Returns: boolean

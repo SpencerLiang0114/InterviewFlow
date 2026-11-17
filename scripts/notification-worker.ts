@@ -2,16 +2,15 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { link, mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { z } from 'zod';
 import type { Database } from '../src/lib/database.types';
 
 type WorkerClient = SupabaseClient<Database>;
 type Delivery = Database['public']['Functions']['prepare_outbox_delivery']['Returns'][number];
 type Message = { to: string; subject: string; text: string };
 type DeliveryResult =
-  | 'accepted'
-  | 'provider_rejected'
-  | 'provider_rate_limited'
-  | 'provider_result_unknown';
+  | { status: 'accepted'; providerEmailId?: string }
+  | { status: 'provider_rejected' | 'provider_rate_limited' | 'provider_result_unknown' };
 export type Transport = (eventId: string, message: Message) => Promise<DeliveryResult>;
 
 const batchSize = 10;
@@ -41,7 +40,7 @@ function messageFor(event: Delivery, origin: string): Message {
 }
 
 export async function runNotificationBatch(db: WorkerClient, origin: string, send: Transport) {
-  const counts = { claimed: 0, delivered: 0, deferred: 0, failed: 0, skipped: 0 };
+  const counts = { claimed: 0, accepted: 0, deferred: 0, failed: 0, skipped: 0 };
   for (let i = 0; i < batchSize; i++) {
     const claim = await db
       .rpc('claim_outbox_event')
@@ -70,15 +69,20 @@ export async function runNotificationBatch(db: WorkerClient, origin: string, sen
     try {
       result = await send(id, messageFor(delivery.data, origin));
     } catch {
-      result = 'provider_result_unknown';
+      result = { status: 'provider_result_unknown' };
     }
     const finish = await db
-      .rpc('finish_outbox_delivery', { p_id: id, p_lease_token: lease_token, p_result: result })
+      .rpc('finish_outbox_delivery', {
+        p_id: id,
+        p_lease_token: lease_token,
+        p_result: result.status,
+        p_provider_email_id: result.status === 'accepted' ? result.providerEmailId : undefined,
+      })
       .abortSignal(AbortSignal.timeout(requestTimeout));
     if (finish.error) throw new Error('Notification outcome could not be recorded.');
     switch (finish.data) {
-      case 'delivered':
-        counts.delivered++;
+      case 'accepted':
+        counts.accepted++;
         break;
       case 'pending':
         counts.deferred++;
@@ -107,13 +111,17 @@ export function resendTransport(apiKey: string, from: string): Transport {
       signal: AbortSignal.timeout(requestTimeout),
     });
     if (response.ok) {
-      const body = await response.json();
-      return typeof body?.id === 'string' && body.id ? 'accepted' : 'provider_result_unknown';
+      const body = z.object({ id: z.uuid() }).safeParse(await response.json());
+      return body.success
+        ? { status: 'accepted', providerEmailId: body.data.id }
+        : { status: 'provider_result_unknown' };
     }
     await response.body?.cancel();
-    if (response.status === 429) return 'provider_rate_limited';
-    if ([400, 401, 403, 404, 422].includes(response.status)) return 'provider_rejected';
-    return 'provider_result_unknown';
+    if (response.status === 429) return { status: 'provider_rate_limited' };
+    if ([400, 401, 403, 404, 422].includes(response.status)) {
+      return { status: 'provider_rejected' };
+    }
+    return { status: 'provider_result_unknown' };
   };
 }
 
@@ -130,6 +138,6 @@ export function captureTransport(directory: string): Transport {
     } finally {
       await unlink(temporary);
     }
-    return 'accepted';
+    return { status: 'accepted' };
   };
 }
