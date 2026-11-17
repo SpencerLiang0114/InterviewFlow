@@ -14,11 +14,13 @@ import { saveApplication, submitApplication, loadApplicationDraft } from '@/app/
 import { useAutosave } from '@/hooks/use-autosave';
 import { SaveStatus, Conflict } from '@/components/save-status';
 import { ApplicationDocument } from '@/components/application-document';
+import { ApplicationResume } from '@/components/application-resume';
 import { Button } from '@/components/ui/button';
 const steps = ['About you', 'Interests', 'Application answers', 'Review and submit'];
 export function ApplicationForm({
   id,
   initial,
+  initialResumeId = null,
   revision,
   updatedAt,
   questions,
@@ -27,6 +29,7 @@ export function ApplicationForm({
 }: {
   id: string | null;
   initial: ApplicationDraft;
+  initialResumeId?: string | null;
   revision: number;
   updatedAt: string;
   questions: Question[];
@@ -35,6 +38,8 @@ export function ApplicationForm({
 }) {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [resumePending, setResumePending] = useState(false);
+  const [resumeId, setResumeId] = useState(initialResumeId);
   const [error, setError] = useState('');
   const [copy, setCopy] = useState('');
   const errorSummary = useRef<HTMLDivElement>(null);
@@ -72,6 +77,7 @@ export function ApplicationForm({
           <button
             key={label}
             type="button"
+            disabled={resumePending}
             onClick={() => setStep(i)}
             aria-current={step === i ? 'step' : undefined}
           >
@@ -99,6 +105,7 @@ export function ApplicationForm({
                 const d = result.data.draft as unknown as ApplicationDraft;
                 saver.reset(d, result.data.revision, result.data.updated_at);
                 reset(d);
+                setResumeId(result.data.resume_id);
               } else setError(result.error);
             }}
           />
@@ -117,7 +124,7 @@ export function ApplicationForm({
                 setStep(3);
                 return;
               }
-              if (!id) return;
+              if (!id || resumePending) return;
               setBusy(true);
               setError('');
               if (!(await saver.flush())) {
@@ -125,9 +132,12 @@ export function ApplicationForm({
                 return;
               }
               try {
-                const result = await submitApplication(id, saver.revision());
+                const result = await submitApplication(id, saver.revision(), resumeId);
                 if (result.ok) router.refresh();
-                else setError(result.error);
+                else {
+                  if ('resumeId' in result) setResumeId(result.resumeId);
+                  setError(result.error);
+                }
               } catch {
                 setError('Submission was not confirmed. Try again to check and complete it.');
               } finally {
@@ -371,11 +381,15 @@ export function ApplicationForm({
                   }}
                 />
                 {id && (
-                  <p className="small muted">
-                    Retained for 12 months after cycle closure. Fictional pilot — do not submit real
-                    personal materials.
-                  </p>
+                  <ApplicationResume
+                    applicationId={id}
+                    resumeId={resumeId}
+                    pending={resumePending}
+                    setPending={setResumePending}
+                    onChange={setResumeId}
+                  />
                 )}
+                {id && <p className="small muted">Fictional pilot. Use sample materials.</p>}
               </>
             )}
           </fieldset>
@@ -389,7 +403,7 @@ export function ApplicationForm({
             <Button
               type="button"
               variant="outline"
-              disabled={step === 0 || busy}
+              disabled={step === 0 || busy || resumePending}
               onClick={() => setStep(step - 1)}
             >
               <ArrowLeft size={16} />
@@ -402,7 +416,10 @@ export function ApplicationForm({
               </Button>
             ) : (
               (id || step === 2) && (
-                <Button type="submit" disabled={busy || saver.state.kind === 'conflict'}>
+                <Button
+                  type="submit"
+                  disabled={busy || resumePending || saver.state.kind === 'conflict'}
+                >
                   {busy ? 'Submitting…' : step === 2 ? 'Review application' : 'Submit application'}
                   {step === 2 && <ArrowRight size={16} />}
                 </Button>

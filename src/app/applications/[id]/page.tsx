@@ -33,6 +33,7 @@ export default async function Application({ params }: { params: Promise<{ id: st
           <ApplicationForm
             id={id}
             initial={app.draft}
+            initialResumeId={app.resume_id}
             revision={app.revision}
             updatedAt={app.updated_at}
             questions={app.cycle.form_definition as unknown as Question[]}
@@ -68,7 +69,7 @@ export default async function Application({ params }: { params: Promise<{ id: st
                 <p className="decision-preview-message">{app.decision.applicant_message}</p>
               </section>
             )}
-            <ApplicationDocument snapshot={app.snapshot!} />
+            <ApplicationDocument snapshot={app.snapshot!} applicationId={id} />
             {app.lifecycle === 'submitted' && <Withdraw id={id} />}
           </>
         )}

@@ -423,7 +423,10 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
             </span>
             <span>Submitted {formatDate(data.application.submittedAt, timezone)}</span>
           </div>
-          <ApplicationDocument snapshot={data.application.snapshot} />
+          <ApplicationDocument
+            snapshot={data.application.snapshot}
+            applicationId={data.application.id}
+          />
           {data.screening && !data.unlockedAt && (
             <section className="screening-management" aria-labelledby="manage-screening">
               <h2 id="manage-screening">Manage screening assignments</h2>

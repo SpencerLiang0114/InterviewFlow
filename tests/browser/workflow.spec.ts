@@ -1,10 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import postgres from 'postgres';
 import { inboxCode, localOnly } from '../auth';
 import { createQueueCycles } from '../queue-fixtures';
+import { resumePdf } from '../resume-fixture';
 import {
   ORG,
   CYCLE,
@@ -190,10 +192,62 @@ test('real email OTP application through screening, staff discussion, and interv
   await expect(applicant.getByText(/Saved at/)).toBeVisible();
   await applicant.getByRole('button', { name: 'Review application', exact: true }).click();
   await expect(applicant.getByRole('heading', { name: applicantName })).toBeVisible();
+  await applicant.setViewportSize({ width: 390, height: 844 });
+  const resume = applicant.locator('.resume-field');
+  const resumeInput = resume.getByLabel(/Résumé/);
+  const upload = resume.getByRole('button', { name: 'Upload résumé' });
+  await resumeInput.setInputFiles({
+    name: 'resume.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('This is not a PDF'),
+  });
+  await resumeInput.press('Tab');
+  await expect(upload).toBeFocused();
+  await applicant.route('**/resume', (route) => route.abort());
+  await upload.press('Enter');
+  await expect(resume.getByRole('alert')).toHaveText(/could not be confirmed/);
+  await applicant.unroute('**/resume');
+  await upload.press('Enter');
+  await expect(resume.getByRole('alert')).toHaveText('Choose a valid PDF file.');
+  await expect(resumeInput).toHaveAttribute('aria-invalid', 'true');
+  const pdf = resumePdf('browser résumé');
+  await resumeInput.setInputFiles({ name: 'resume.pdf', mimeType: 'application/pdf', buffer: pdf });
+  let releaseUpload!: () => void;
+  const waitForUpload = new Promise<void>((resolve) => {
+    releaseUpload = resolve;
+  });
+  await applicant.route('**/resume', async (route) => {
+    await waitForUpload;
+    await route.continue();
+  });
+  await upload.press('Enter');
+  try {
+    await expect(resume.getByRole('status')).toHaveText('Uploading résumé…');
+    await expect(applicant.getByRole('button', { name: 'Submit application' })).toBeDisabled();
+  } finally {
+    releaseUpload();
+  }
+  await expect(resume.getByRole('status')).toHaveText('Résumé attached.');
+  await applicant.unroute('**/resume');
+  expect(
+    await applicant.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  expect(
+    (await new AxeBuilder({ page: applicant }).include('.resume-field').analyze()).violations,
+  ).toEqual([]);
+  await expect(applicant.getByRole('heading', { name: applicantName })).toBeVisible();
+  await applicant.setViewportSize({ width: 1440, height: 1000 });
   await applicant.getByRole('button', { name: 'Submit application', exact: true }).click();
   await expect(applicant.getByRole('heading', { name: 'Your application is in' })).toBeVisible();
   await applicant.reload();
   await expect(applicant.getByRole('heading', { name: applicantName })).toBeVisible();
+  const resumePath = `/applications/${app}/resume`;
+  const ownerDownload = applicant.waitForEvent('download');
+  await applicant.getByRole('link', { name: 'Download résumé (PDF)' }).press('Enter');
+  const receiptResume = await ownerDownload;
+  expect(receiptResume.suggestedFilename()).toBe('resume.pdf');
+  expect(await readFile(await receiptResume.path())).toEqual(pdf);
+  expect((await applicant.request.delete(resumePath)).status()).toBe(409);
   await applicant.screenshot({ path: 'docs/screenshots/submission-receipt.png', fullPage: true });
   const queue = `/workspace?org=${ORG}&cycle=${CYCLE}&q=${encodeURIComponent(applicantName)}`;
   const firstContext = await browser.newContext();
@@ -201,6 +255,7 @@ test('real email OTP application through screening, staff discussion, and interv
   await signIn(first, 'reviewer1@example.test', queue);
   await expect(first.getByRole('heading', { name: 'My reviews' })).toBeVisible();
   await expect(first.getByRole('link', { name: applicantName })).toHaveCount(0);
+  expect((await first.request.get(resumePath)).status()).toBe(404);
   await expect(first.getByRole('button', { name: 'Preview screening assignments' })).toHaveCount(0);
 
   const assignmentContext = await browser.newContext();
@@ -251,6 +306,12 @@ test('real email OTP application through screening, staff discussion, and interv
     first.getByRole('heading', { name: 'Independent review', exact: true }),
   ).toBeVisible();
   expect((await new AxeBuilder({ page: first }).analyze()).violations).toEqual([]);
+  const staffDownload = first.waitForEvent('download');
+  await first.getByRole('link', { name: 'Download résumé (PDF)' }).press('Enter');
+  expect(await readFile(await (await staffDownload).path())).toEqual(pdf);
+  const staffResponse = await first.request.get(resumePath);
+  expect(staffResponse.headers()['cache-control']).toBe('private, no-store');
+  expect((await first.request.delete(resumePath)).status()).toBe(404);
   await fillReview(first, 'FIRST_REVIEW_PRIVATE_EVIDENCE');
   await first.evaluate(() => window.scrollTo(0, 0));
   await first.screenshot({ path: 'docs/screenshots/review-desktop.png' });

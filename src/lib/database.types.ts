@@ -27,14 +27,14 @@ isOneToOne: false
                   ]
                 },"applications": {
                   Row: {
-                    "applicant_id": string,"created_at": string,"cycle_id": string,"draft": NonNullable<Json>,"id": string,"lifecycle": string,"organization_id": string,"revision": number,"snapshot": Json | null,"submitted_at": string | null,"updated_at": string
+                    "applicant_id": string,"created_at": string,"cycle_id": string,"draft": NonNullable<Json>,"id": string,"lifecycle": string,"organization_id": string,"resume_id": string | null,"revision": number,"snapshot": Json | null,"submitted_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "applicant_id": string,"created_at"?: string,"cycle_id": string,"draft"?: NonNullable<Json>,"id"?: string,"lifecycle"?: string,"organization_id": string,"revision"?: number,"snapshot"?: Json | null,"submitted_at"?: string | null,"updated_at"?: string
+                    "applicant_id": string,"created_at"?: string,"cycle_id": string,"draft"?: NonNullable<Json>,"id"?: string,"lifecycle"?: string,"organization_id": string,"resume_id"?: string | null,"revision"?: number,"snapshot"?: Json | null,"submitted_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "applicant_id"?: string,"created_at"?: string,"cycle_id"?: string,"draft"?: NonNullable<Json>,"id"?: string,"lifecycle"?: string,"organization_id"?: string,"revision"?: number,"snapshot"?: Json | null,"submitted_at"?: string | null,"updated_at"?: string
+                    "applicant_id"?: string,"created_at"?: string,"cycle_id"?: string,"draft"?: NonNullable<Json>,"id"?: string,"lifecycle"?: string,"organization_id"?: string,"resume_id"?: string | null,"revision"?: number,"snapshot"?: Json | null,"submitted_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -473,6 +473,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"orphaned_application_resumes":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "own_published_decisions":
 { Args: { "p_application_id"?: string }; Returns: {
               "accepted_subteam": string,"applicant_message": string,"application_id": string,"outcome": string
@@ -537,6 +540,7 @@ isOneToOne: false
 "id": string,
 "lifecycle": string,
 "organization_id": string,
+"resume_id": string | null,
 "revision": number,
 "snapshot": Json | null,
 "submitted_at": string | null,
@@ -634,6 +638,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"set_application_resume":
+{ Args: { "p_applicant_id": string,"p_id": string,"p_resume_id"?: string }; Returns: undefined
+                           },
 "staff_queue":
 { Args: { "p_application_id"?: string,"p_cycle_id": string,"p_filters"?: Json,"p_my_reviews"?: boolean,"p_org_id": string,"p_page"?: number }; Returns: Json
                            },
@@ -641,7 +648,7 @@ isOneToOne: false
 { Args: { "p_cycle_id": string }; Returns: string
                            },
 "submit_application":
-{ Args: { "p_id": string,"p_revision": number }; Returns: {
+{ Args: { "p_id": string,"p_resume_id"?: string,"p_revision": number }; Returns: {
               "applicant_id": string,
 "created_at": string,
 "cycle_id": string,
@@ -649,6 +656,7 @@ isOneToOne: false
 "id": string,
 "lifecycle": string,
 "organization_id": string,
+"resume_id": string | null,
 "revision": number,
 "snapshot": Json | null,
 "submitted_at": string | null,

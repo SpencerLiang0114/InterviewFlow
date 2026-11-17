@@ -6,6 +6,7 @@ import { testInterviews } from './interviews.integration';
 import { testDecisions } from './decisions.integration';
 import { testNotificationOutbox } from './outbox.integration';
 import { testStaffQueue } from './queue.integration';
+import { testApplicationResumes } from './resumes.integration';
 import { testScreeningAssignments } from './screening-assignments.integration';
 import postgres from 'postgres';
 import { createClient } from '@supabase/supabase-js';
@@ -553,6 +554,14 @@ try {
       /deadline/,
     );
   });
+  await testApplicationResumes(
+    sql,
+    lead.client,
+    r1,
+    foreign.client,
+    unassigned.client,
+    await login(`resume-other-${randomUUID()}@example.test`),
+  );
   await testCycleManagement(lead, foreign, unassigned, applicant);
   await testInterviews(sql, lead, r1, r2, unassigned, foreign, applicant);
   await testStaffManagement(sql, lead, r2, foreign);

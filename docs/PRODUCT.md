@@ -18,4 +18,6 @@ After screening, owners and leads can require an interview or waive it before an
 
 Owners and leads can save revisioned drafts for accepted, waitlisted, and rejected outcomes. A draft has a separate internal rationale and applicant message. Owners and leads preview recipients, outcomes, and exact messages before selecting and confirming a publication. Applicants see their own latest published result and message in the portal. Corrections and waitlist promotions require a new publication. Each publication records an audit event and queues a notification intent.
 
-Data is fictional; seed addresses use example.test. Proposed pilot retention is deletion 12 months after closure; the deletion implementation is a Milestone 4 prerequisite, not a present guarantee.
+Applicants can attach one private PDF résumé up to 3 MiB. The selected file becomes part of the immutable submitted copy. The applicant and currently authorized staff can download it from the application.
+
+Data is fictional. Seed addresses use example.test. Proposed pilot retention is deletion 12 months after closure; the deletion implementation is a Milestone 4 prerequisite, not a present guarantee.
