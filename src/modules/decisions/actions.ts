@@ -15,6 +15,18 @@ const draftInput = z.object({
   acceptedSubteam: z.string().optional(),
 });
 
+const selectionInput = z
+  .array(
+    z.object({
+      application_id: z.uuid(),
+      revision: z.int().positive(),
+      published_version: z.int().nonnegative(),
+    }),
+  )
+  .nonempty();
+
+type PublicationResult = ReturnType<typeof failure> | { ok: true; count: number };
+
 export async function saveDraftDecision(input: unknown) {
   const parsed = draftInput.safeParse(input);
   if (!parsed.success) return failure({ message: 'Invalid decision draft.' });
@@ -35,4 +47,37 @@ export async function saveDraftDecision(input: unknown) {
   revalidatePath(`/review/${applicationId}`);
   revalidatePath('/workspace/decisions');
   return { ok: true as const, revision: data.revision };
+}
+
+export async function publishDecisionSelection(
+  cycleId: string,
+  _previous: PublicationResult | null,
+  formData: FormData,
+): Promise<PublicationResult> {
+  const selection = selectionInput.safeParse(
+    formData.getAll('decision').map((value) => {
+      if (typeof value !== 'string') return null;
+      const [application_id, revision, published_version] = value.split(':');
+      return {
+        application_id,
+        revision: Number(revision),
+        published_version: Number(published_version),
+      };
+    }),
+  );
+  if (!selection.success) return failure({ message: 'Choose at least one ready decision.' });
+  if (!z.uuid().safeParse(cycleId).success)
+    return failure({ message: 'Invalid recruitment cycle.' });
+
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to publish decisions.' });
+  const { data, error } = await db.rpc('publish_decisions', {
+    p_cycle_id: cycleId,
+    p_selection: selection.data,
+  });
+  if (error) return failure(error);
+  revalidatePath('/workspace/decisions');
+  revalidatePath('/dashboard');
+  revalidatePath('/applications/[id]', 'page');
+  return { ok: true, count: data };
 }

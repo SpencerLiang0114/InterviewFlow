@@ -442,7 +442,10 @@ test('real email OTP application through screening, staff discussion, and interv
   ]);
 });
 
-test('owner drafts and previews accepted, waitlisted and rejected decisions', async ({ page }) => {
+test('owner previews and publishes a selected decision to the applicant portal', async ({
+  page,
+  browser,
+}) => {
   const queue = `/workspace?org=${ORG}&cycle=${CYCLE}`;
   const review = (n: number) =>
     `/review/${id(`application:${n}`)}?org=${ORG}&cycle=${CYCLE}&from=${encodeURIComponent(queue)}`;
@@ -520,6 +523,47 @@ test('owner drafts and previews accepted, waitlisted and rejected decisions', as
   await expect(draft.getByRole('status')).toHaveText('Decision draft saved.');
   await draft.getByRole('link', { name: 'Decision preview' }).click();
   await expect(ready.getByText('Updated kickoff details.')).toBeVisible();
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const applicant = await context.newPage();
+    await signIn(applicant, 'applicant24@example.test', '/dashboard');
+    const application = applicant.getByRole('link', { name: new RegExp(applicantName(24)) });
+    await expect(application).toContainText('Received');
+    await application.click();
+    const decision = applicant.getByRole('region', { name: 'Decision', exact: true });
+    await expect(decision).toHaveCount(0);
+    expect(await applicant.content()).not.toContain('Updated kickoff details.');
+
+    const recipient = ready.getByRole('listitem').filter({ hasText: 'applicant24@example.test' });
+    await expect(recipient.getByText('Accepted · Build')).toBeVisible();
+    await recipient.getByRole('checkbox').check();
+    await applicant.reload();
+    await expect(decision).toHaveCount(0);
+    await ready.getByRole('button', { name: 'Confirm publication' }).click();
+    await expect(ready.getByRole('status')).toHaveText('1 decision published.');
+    await expect(ready.getByText('applicant24@example.test')).toHaveCount(0);
+    await expect(ready.getByText('applicant25@example.test')).toBeVisible();
+    await expect(ready.getByText('applicant26@example.test')).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'Published', exact: true })
+        .getByText('applicant24@example.test'),
+    ).toBeVisible();
+
+    await applicant.reload();
+    await expect(decision).toContainText('Accepted · Build');
+    await expect(decision).toContainText('Updated kickoff details.');
+    expect(await applicant.content()).not.toContain('PRIVATE_DRAFT_DECISION_BROWSER');
+    expect(await applicant.content()).not.toContain(decisions[1].message);
+    expect(
+      (await new AxeBuilder({ page: applicant }).include('#main').analyze()).violations,
+    ).toEqual([]);
+    await applicant.getByRole('main').getByRole('link', { name: 'My applications' }).click();
+    await expect(application).toContainText('Accepted');
+  } finally {
+    await context.close();
+  }
 });
 
 test('recusal and revocation free slots for independent replacement reviews', async ({

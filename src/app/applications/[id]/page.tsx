@@ -7,12 +7,16 @@ import { ApplicationDocument } from '@/components/application-document';
 import { Denied } from '@/components/states';
 import { Withdraw } from '@/components/withdraw';
 import { formatDate, type Question, type Subteam } from '@/lib/domain';
+import { decisionLabel } from '@/modules/decisions/model';
 import { z } from 'zod';
 export default async function Application({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return <Denied />;
   const app = await ownApplication(id);
   if (!app) return <Denied />;
+  const acceptedSubteam = (app.cycle.subteams as unknown as Subteam[]).find(
+    (team) => team.id === app.decision?.accepted_subteam,
+  );
   return (
     <>
       <PublicHeader />
@@ -49,10 +53,21 @@ export default async function Application({ params }: { params: Promise<{ id: st
                   <p>The team will no longer review this application.</p>
                 )}
                 <p className="small">
-                  Submitted {formatDate(app.submitted_at!, app.cycle.timezone)} · Receipt {id.slice(0, 8)}
+                  Submitted {formatDate(app.submitted_at!, app.cycle.timezone)} · Receipt{' '}
+                  {id.slice(0, 8)}
                 </p>
               </div>
             </div>
+            {app.decision && (
+              <section className="cycle-section published-result" aria-labelledby="decision-result">
+                <h2 id="decision-result">Decision</h2>
+                <p>
+                  <strong>{decisionLabel(app.decision.outcome)}</strong>
+                  {acceptedSubteam && ` · ${acceptedSubteam.name}`}
+                </p>
+                <p className="decision-preview-message">{app.decision.applicant_message}</p>
+              </section>
+            )}
             <ApplicationDocument snapshot={app.snapshot!} />
             {app.lifecycle === 'submitted' && <Withdraw id={id} />}
           </>

@@ -16,6 +16,6 @@ After screening unlocks discussion, active owners, leads, and assigned reviewers
 
 After screening, owners and leads can require an interview or waive it before an assignment is made. An assigned interview requires a submitted evaluation before the application can advance to decision-ready.
 
-Owners and leads can save revisioned drafts for accepted, waitlisted, and rejected outcomes. A draft has a separate internal rationale and applicant message. The cycle preview shows the exact messages for ready applicants and flags missing prerequisites and withdrawals. Drafts remain private to active owners and leads. Applicant publication, email delivery, and résumés are tracked in later work.
+Owners and leads can save revisioned drafts for accepted, waitlisted, and rejected outcomes. A draft has a separate internal rationale and applicant message. Owners and leads preview recipients, outcomes, and exact messages before selecting and confirming a publication. Applicants see their own latest published result and message in the portal. Corrections and waitlist promotions require a new publication. Each publication records an audit event and queues a notification intent.
 
 Data is fictional; seed addresses use example.test. Proposed pilot retention is deletion 12 months after closure; the deletion implementation is a Milestone 4 prerequisite, not a present guarantee.

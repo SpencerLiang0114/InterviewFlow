@@ -16,15 +16,20 @@ export async function ownCycleApplication(cycleId: string) {
 }
 export async function ownDashboard() {
   const { db, user } = await requireIdentity();
-  const [apps, memberships] = await Promise.all([
+  const [apps, memberships, decisions] = await Promise.all([
     db
       .from('applications')
       .select('id,cycle_id,lifecycle,snapshot')
       .eq('applicant_id', user.id)
       .order('created_at', { ascending: false }),
     db.from('memberships').select('organization_id').eq('user_id', user.id).eq('active', true),
+    db.rpc('own_published_decisions').select('application_id,outcome'),
   ]);
-  if (apps.error || memberships.error) throw new Error('Unable to load your dashboard.');
+  if (apps.error || memberships.error || decisions.error)
+    throw new Error('Unable to load your dashboard.');
+  const outcomes = new Map(
+    decisions.data.map((decision) => [decision.application_id, decision.outcome]),
+  );
   const ids = [...new Set(apps.data.map((a) => a.cycle_id))];
   const cycles = ids.length
     ? await db.from('cycles').select('id,title').in('id', ids)
@@ -36,6 +41,7 @@ export async function ownDashboard() {
     applications: apps.data.map((a) => ({
       id: a.id,
       lifecycle: a.lifecycle,
+      outcome: outcomes.get(a.id),
       name: (a.snapshot as unknown as Submission)?.preferred_name ?? 'Your application',
       title: cycles.data?.find((c) => c.id === a.cycle_id)?.title ?? 'Recruitment cycle',
     })),
@@ -57,17 +63,22 @@ export async function ownApplication(id: string) {
     .eq('id', data.cycle_id)
     .single();
   if (!cycle) return null;
-  const { data: org } = await db
-    .from('organizations')
-    .select('name,slug,contact_email')
-    .eq('id', cycle.organization_id)
-    .single();
+  const [{ data: org }, decision] = await Promise.all([
+    db
+      .from('organizations')
+      .select('name,slug,contact_email')
+      .eq('id', cycle.organization_id)
+      .single(),
+    db.rpc('own_published_decisions', { p_application_id: id }).maybeSingle(),
+  ]);
+  if (decision.error) throw new Error('Unable to load your published decision. Please try again.');
   return {
     ...data,
     draft: data.draft as unknown as ApplicationDraft,
     snapshot: data.snapshot as unknown as Submission | null,
     cycle,
     org,
+    decision: decision.data,
     email: user.email!,
   };
 }

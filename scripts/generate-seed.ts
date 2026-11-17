@@ -103,5 +103,21 @@ sql.push(
 sql.push(
   `insert into public.application_workflow(application_id,organization_id) values(${q(id('other-application'))},${q(OTHER_ORG)});`,
 );
+const waitlisted = id('application:58');
+sql.push(
+  `do $$
+begin
+  perform set_config('request.jwt.claim.sub', ${q(owner)}, true);
+  perform public.waive_interview(${q(waitlisted)});
+  perform public.save_draft_decision(${q(waitlisted)}, 0, 'waitlisted',
+    'Revisit when a Build spot opens.', 'We have added you to the waitlist.');
+  perform public.publish_decisions(${q(CYCLE)}, ${q([
+    { application_id: waitlisted, revision: 1, published_version: 0 },
+  ])}::jsonb);
+  perform set_config('request.jwt.claim.sub', '', true);
+end $$;`,
+  `insert into public.draft_decisions(application_id,revision,outcome,internal_rationale,applicant_message)
+    values(${q(id('application:186'))},1,'waitlisted','Draft saved before withdrawal','We have added you to the waitlist.');`,
+);
 writeFileSync('supabase/seed.sql', sql.join('\n') + '\n');
 console.log('Generated 200 fictional primary applications and a separate organization.');

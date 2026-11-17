@@ -123,4 +123,10 @@ Draft evaluations are visible only to the active assigned author. Submitted eval
 
 Migration 013 adds owner- and lead-only drafts with optimistic revisions, separate internal rationale and applicant messages, and an optional accepted subteam from the cycle. Drafts live in a dedicated table with RLS and RPC-only writes. The interview waiver records an audit event and advances a fully screened application when no interview has ever been assigned. Existing interviewed applications use their submitted evaluation.
 
-The cycle preview reads matching drafts and decision-ready applications in one database snapshot. It flags withdrawn applications, missing required screening or interview evaluations, applications awaiting the decision-ready stage, missing drafts, and blank applicant messages. The ready set carries exact messages and draft revisions. Issue #12 covers publication.
+The cycle preview reads matching drafts and decision-ready applications in one database snapshot. It flags withdrawn applications, missing required screening or interview evaluations, applications awaiting the decision-ready stage, missing drafts, and blank applicant messages. The ready set carries exact messages and draft revisions.
+
+## Milestone 3 — decision publication (#12)
+
+Migration 014 commits a confirmed selection against its previewed draft revisions and publication versions. It locks the organization against membership changes, then locks the selected applications in ID order against draft edits and withdrawals. A selection with stale versions or unavailable decisions rolls back. Repeating a committed selection returns the same count, including after a later correction.
+
+Each publication appends a result version, an audit event, and a private `decision_published` outbox event in one transaction. The outbox event references the result by application ID and version. A delivery worker can resolve the recipient from the immutable submission email. The applicant RPC returns only the newest published outcome, optional accepted subteam, and message for applications owned by the authenticated user. Earlier versions remain in the database for audit.

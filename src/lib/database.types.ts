@@ -265,17 +265,23 @@ isOneToOne: false
                   ]
                 },"outbox_events": {
                   Row: {
-                    "application_id": string | null,"created_at": string,"deduplication_key": string,"id": string,"invitation_id": string | null,"kind": string
+                    "application_id": string | null,"created_at": string,"decision_version": number | null,"deduplication_key": string,"id": string,"invitation_id": string | null,"kind": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "application_id"?: string | null,"created_at"?: string,"deduplication_key": string,"id"?: string,"invitation_id"?: string | null,"kind": string
+                    "application_id"?: string | null,"created_at"?: string,"decision_version"?: number | null,"deduplication_key": string,"id"?: string,"invitation_id"?: string | null,"kind": string
                   }
                   Update: {
-                    "application_id"?: string | null,"created_at"?: string,"deduplication_key"?: string,"id"?: string,"invitation_id"?: string | null,"kind"?: string
+                    "application_id"?: string | null,"created_at"?: string,"decision_version"?: number | null,"deduplication_key"?: string,"id"?: string,"invitation_id"?: string | null,"kind"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "outbox_events_application_id_decision_version_fkey"
+      columns: ["application_id","decision_version"]
+isOneToOne: true
+      referencedRelation: "published_decisions"
+      referencedColumns: ["application_id","version"]
+    },{
       foreignKeyName: "outbox_events_application_id_fkey"
       columns: ["application_id"]
 isOneToOne: false
@@ -302,6 +308,26 @@ isOneToOne: false
                   }
                   Relationships: [
 
+                  ]
+                },"published_decisions": {
+                  Row: {
+                    "accepted_subteam": string | null,"applicant_message": string,"application_id": string,"draft_revision": number,"outcome": string,"published_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_subteam"?: string | null,"applicant_message": string,"application_id": string,"draft_revision": number,"outcome": string,"published_at"?: string,"version": number
+                  }
+                  Update: {
+                    "accepted_subteam"?: string | null,"applicant_message"?: string,"application_id"?: string,"draft_revision"?: number,"outcome"?: string,"published_at"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "published_decisions_application_id_fkey"
+      columns: ["application_id"]
+isOneToOne: false
+      referencedRelation: "applications"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"review_assignments": {
                   Row: {
@@ -434,11 +460,16 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"own_published_decisions":
+{ Args: { "p_application_id"?: string }; Returns: {
+              "accepted_subteam": string,"applicant_message": string,"application_id": string,"outcome": string
+            }[]
+                           },
 "post_discussion":
 { Args: { "p_application_id": string,"p_body": string,"p_request_id": string }; Returns: number
                            },
 "preview_draft_decisions":
-{ Args: { "p_accepted_subteam"?: string,"p_cycle_id": string,"p_outcome"?: string }; Returns: Json
+{ Args: { "p_accepted_subteam"?: string,"p_application_ids"?: (string)[],"p_cycle_id": string,"p_outcome"?: string }; Returns: Json
                            },
 "preview_screening_assignments":
 { Args: { "p_application_ids": (string)[],"p_cycle_id": string,"p_org_id": string }; Returns: Json
@@ -464,6 +495,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"publish_decisions":
+{ Args: { "p_cycle_id": string,"p_selection": Json }; Returns: number
+                           },
 "revoke_staff_invitation":
 { Args: { "p_invitation_id": string,"p_organization_id": string }; Returns: undefined
                            },

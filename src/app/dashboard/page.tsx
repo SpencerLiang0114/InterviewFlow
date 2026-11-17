@@ -4,6 +4,7 @@ import { ownDashboard } from '@/modules/applications/service';
 import { PublicHeader } from '@/components/public-header';
 import { Empty } from '@/components/states';
 import { signOut } from '@/app/actions';
+import { decisionLabel } from '@/modules/decisions/model';
 export default async function Dashboard() {
   const data = await ownDashboard();
   return (
@@ -33,9 +34,13 @@ export default async function Dashboard() {
                   <h2>{a.title}</h2>
                   <p className="muted">{a.name}</p>
                 </div>
-                <span className={`badge ${a.lifecycle === 'submitted' ? 'green' : ''}`}>
+                <span
+                  className={`badge ${a.lifecycle === 'submitted' && (!a.outcome || a.outcome === 'accepted') ? 'green' : ''}`}
+                >
                   {a.lifecycle === 'submitted'
-                    ? 'Received'
+                    ? a.outcome
+                      ? decisionLabel(a.outcome)
+                      : 'Received'
                     : a.lifecycle === 'withdrawn'
                       ? 'Withdrawn'
                       : 'Draft'}
