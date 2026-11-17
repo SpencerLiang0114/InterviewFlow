@@ -162,6 +162,11 @@ test('assignment preview restores focus and recovers from competing commits; emp
 
 test('review reading desk and unlocked discussion fit both layout boundaries', async ({ page }) => {
   await signIn(page, 'lead@example.test', `/review/${id('application:1')}`);
+  await expect(page.getByRole('heading', { name: 'Staff discussion' })).toBeVisible();
+  const skipLink = page.getByRole('link', { name: 'Skip to content' });
+  await skipLink.focus();
+  await skipLink.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const width of [1440, 1200, 1199, 900, 899, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });

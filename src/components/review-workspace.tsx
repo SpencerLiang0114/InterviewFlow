@@ -374,7 +374,7 @@ export function ReviewWorkspace({
           </button>
         ))}
       </nav>
-      <main id="main" className={`focus-grid tab-${tab}`}>
+      <main id="main" tabIndex={-1} className={`focus-grid tab-${tab}`}>
         {tab !== 'application' && (
           <h1 className="mobile-section-title sr-only">
             {tab === 'review' ? 'Review' : 'Discussion'} for{' '}
