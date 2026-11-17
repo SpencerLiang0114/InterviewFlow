@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { Database } from '../src/lib/database.types';
+import { retryDelay, retryMessage } from '../src/lib/rate-limit';
 import { captureTransport, resendTransport, runNotificationBatch } from './notification-worker';
 
 function required(name: string) {
@@ -36,6 +37,8 @@ async function main() {
     const { data, error } = await db
       .rpc('retry_outbox_event', { p_id: id })
       .abortSignal(AbortSignal.timeout(10_000));
+    const delay = retryDelay(error);
+    if (delay) throw new Error(retryMessage(delay));
     if (error) throw new Error('Notification retry failed.');
     if (!data) throw new Error('This notification is no longer eligible for retry.');
     console.log('Notification queued for retry.');

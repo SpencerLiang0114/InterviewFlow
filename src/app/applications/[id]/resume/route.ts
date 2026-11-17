@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { identity } from '@/modules/identity/service';
-import { resumeAdmin } from '@/lib/supabase/resume-admin';
+import { serverAdmin } from '@/lib/supabase/admin';
+import { retryDelay, retryMessage } from '@/lib/rate-limit';
 import { RESUME_TYPE } from '@/lib/resume';
 import { readResumeUpload, resumeBucket, resumeObjectName } from '@/modules/applications/resumes';
 
@@ -31,7 +32,7 @@ export async function GET(_request: Request, { params }: Context) {
   if (error) return fail(retry, 503);
   if (!app?.resume_id) return fail(unavailable, 404);
 
-  const admin = resumeAdmin();
+  const admin = serverAdmin();
   if (!admin) return fail(retry, 503);
   const { data: file, error: downloadError } = await admin.storage
     .from(resumeBucket)
@@ -64,7 +65,7 @@ async function changeResume(request: Request, { params }: Context) {
   if (!app) return fail(unavailable, 404);
   if (app.lifecycle !== 'draft') return fail('This application is locked.', 409);
 
-  const admin = resumeAdmin();
+  const admin = serverAdmin();
   if (!admin) return fail(retry, 503);
   let resumeId: string | null = null;
   if (request.method === 'POST') {
@@ -74,6 +75,13 @@ async function changeResume(request: Request, { params }: Context) {
       p_id: app.id,
       p_applicant_id: user.id,
     });
+    const delay = retryDelay(reservation.error);
+    if (delay) {
+      return Response.json(
+        { error: retryMessage(delay) },
+        { status: 429, headers: { ...headers, 'Retry-After': String(delay) } },
+      );
+    }
     if (reservation.error) return fail(retry, 503);
     if (!reservation.data) return fail('This application is locked.', 409);
     resumeId = randomUUID();

@@ -1,9 +1,10 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { retryWait } from '@/lib/rate-limit';
 import type { Result } from '@/lib/result';
 type Ack = { revision: number; updatedAt: string };
 type SaveState = {
-  kind: 'saved' | 'saving' | 'unsaved' | 'error' | 'conflict';
+  kind: 'saved' | 'saving' | 'unsaved' | 'error' | 'conflict' | 'throttled';
   at?: string;
   message?: string;
 };
@@ -15,10 +16,12 @@ export function useAutosave<T>(
 ) {
   const latest = useRef(initial);
   const acknowledged = useRef(JSON.stringify(initial));
+  const savedAt = useRef(initialTime);
   const version = useRef(initialRevision);
   const flight = useRef<Promise<boolean> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const blocked = useRef(false);
+  const retryAt = useRef(0);
   const saveFn = useRef(save);
   useEffect(() => {
     saveFn.current = save;
@@ -26,8 +29,15 @@ export function useAutosave<T>(
   const [state, setState] = useState<SaveState>({ kind: 'saved', at: initialTime });
   const flush = useCallback(async (): Promise<boolean> => {
     if (timer.current) clearTimeout(timer.current);
-    if (blocked.current) return false;
+    if (blocked.current || retryAt.current > performance.now()) return false;
     if (flight.current) return flight.current;
+    if (retryAt.current) {
+      retryAt.current = 0;
+      if (JSON.stringify(latest.current) === acknowledged.current) {
+        setState({ kind: 'saved', at: savedAt.current });
+        return true;
+      }
+    }
     const run = async () => {
       while (JSON.stringify(latest.current) !== acknowledged.current) {
         const value = structuredClone(latest.current);
@@ -36,13 +46,25 @@ export function useAutosave<T>(
         try {
           const result = await saveFn.current(version.current, value);
           if (!result.ok) {
+            if (result.retryAfterSeconds) {
+              const delay = result.retryAfterSeconds;
+              retryAt.current = performance.now() + delay * 1000;
+              setState({
+                kind: 'throttled',
+                message: `Changes waiting to save. Retrying in ${retryWait(delay)}.`,
+              });
+              return false;
+            }
             blocked.current = !!result.conflict;
             setState({ kind: result.conflict ? 'conflict' : 'error', message: result.error });
             return false;
           }
           version.current = result.data.revision;
           acknowledged.current = serialized;
-          setState({ kind: 'saved', at: result.data.updatedAt });
+          savedAt.current = result.data.updatedAt;
+          if (JSON.stringify(latest.current) === serialized) {
+            setState({ kind: 'saved', at: savedAt.current });
+          }
         } catch {
           setState({
             kind: 'error',
@@ -60,10 +82,15 @@ export function useAutosave<T>(
       flight.current = null;
     }
   }, []);
+  useEffect(() => {
+    if (state.kind !== 'throttled') return;
+    const retry = setTimeout(() => void flush(), Math.ceil(retryAt.current - performance.now()));
+    return () => clearTimeout(retry);
+  }, [state, flush]);
   const change = useCallback(
     (value: T) => {
       latest.current = structuredClone(value);
-      if (blocked.current) return;
+      if (blocked.current || retryAt.current) return;
       if (timer.current) clearTimeout(timer.current);
       if (JSON.stringify(value) !== acknowledged.current) {
         setState({ kind: 'unsaved' });
@@ -78,7 +105,9 @@ export function useAutosave<T>(
     latest.current = value;
     version.current = revision;
     acknowledged.current = JSON.stringify(value);
+    savedAt.current = at;
     blocked.current = false;
+    retryAt.current = 0;
     setState({ kind: 'saved', at });
   }, []);
   useEffect(() => {

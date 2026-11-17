@@ -48,7 +48,7 @@ export function SignInForm({ next }: { next: string }) {
       {sent && (
         <>
           <p className="notice" role="status">
-            Code sent to {email}.
+            Check {email} for a sign-in code.
           </p>
           <label htmlFor="code">Six-digit code</label>
           <input

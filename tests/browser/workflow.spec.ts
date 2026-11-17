@@ -20,9 +20,18 @@ import {
   reviewerNames,
 } from '../../scripts/fixtures';
 import AxeBuilder from '@axe-core/playwright';
-test.beforeAll(() => {
+test.beforeAll(async () => {
   localOnly();
   mkdirSync('docs/screenshots', { recursive: true });
+  // The preceding browser suite signs in repeatedly as the same seeded owner.
+  const sql = postgres(process.env.DATABASE_URL!);
+  try {
+    await sql`delete from private.rate_limit_buckets where operation in ('otp_send', 'otp_verify')
+      and subject = (select extensions.hmac(convert_to('lead@example.test', 'UTF8'), secret, 'sha256')
+        from private.otp_rate_key)`;
+  } finally {
+    await sql.end();
+  }
 });
 async function signIn(page: Page, email: string, next = '/dashboard') {
   await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
@@ -1424,4 +1433,111 @@ test('deep queue pages retain filters and navigate across page boundaries', asyn
   await expect(page.getByRole('button', { name: 'Previous applicant' })).toBeEnabled();
   await page.getByRole('button', { name: 'Back to applications' }).click();
   await expect(page).toHaveURL(`${workspace}&page=2`);
+});
+
+test('OTP verification shares a budget across browser sessions and recovers after it expires', async ({
+  page,
+  browser,
+}) => {
+  const email = `otp-limit-${randomUUID()}@example.test`;
+  const sql = postgres(process.env.DATABASE_URL!);
+  const second = await browser.newContext({
+    extraHTTPHeaders: { 'X-Forwarded-For': '192.0.2.60', 'Sb-Forwarded-For': '192.0.2.61' },
+  });
+  try {
+    await page.goto('/sign-in');
+    await page.getByLabel('Email address').fill(email);
+    await page.getByRole('button', { name: 'Email me a code' }).click();
+    const code = await inboxCode(email);
+    const verify = page.getByRole('button', { name: 'Verify and continue' });
+    await page.getByLabel('Six-digit code').fill(code === '000000' ? '000001' : '000000');
+    await verify.click();
+    const invalid = page.getByRole('alert').filter({ hasText: 'invalid or expired' });
+    await expect(invalid).toBeVisible();
+
+    const other = await second.newPage();
+    await other.goto('/sign-in');
+    await other.getByLabel('Email address').fill(email.toUpperCase());
+    // Let the provider's local resend cooldown expire before opening the second form.
+    const [{ cooldown }] = await sql`select greatest(
+        0, ceil(1000 * extract(epoch from confirmation_sent_at + interval '1 second' - now()))
+      )::int as cooldown from auth.users where email = ${email}`;
+    if (cooldown) await new Promise((resolve) => setTimeout(resolve, cooldown + 100));
+    const since = Date.now();
+    await other.getByRole('button', { name: 'Email me a code' }).click();
+    await expect(other.getByLabel('Six-digit code')).toBeVisible();
+    const nextCode = await inboxCode(email, since);
+    await other.getByLabel('Six-digit code').fill(nextCode);
+
+    // Advance the fixture to the last attempt and shorten the remaining window.
+    const updated = await sql`update private.rate_limit_buckets set used = 9,
+      expires_at = clock_timestamp() + interval '5 seconds'
+      where operation = 'otp_verify' and subject = (
+        select extensions.hmac(convert_to(${email}, 'UTF8'), secret, 'sha256')
+        from private.otp_rate_key
+      )`;
+    expect(updated.count).toBe(1);
+    await page.getByLabel('Six-digit code').fill(nextCode === '000000' ? '000001' : '000000');
+    await verify.click();
+    await expect(invalid).toBeVisible();
+    await other.getByRole('button', { name: 'Verify and continue' }).click();
+    await expect(
+      other.getByRole('alert').filter({ hasText: /Try again in \d+ seconds?\./ }),
+    ).toBeVisible();
+    await expect(other.getByLabel('Six-digit code')).toHaveValue(nextCode);
+    await expect
+      .poll(async () => {
+        const [bucket] = await sql`select expires_at <= now() as expired
+        from private.rate_limit_buckets where operation = 'otp_verify' and subject = (
+          select extensions.hmac(convert_to(${email}, 'UTF8'), secret, 'sha256')
+          from private.otp_rate_key
+        )`;
+        return bucket?.expired ?? true;
+      })
+      .toBe(true);
+    await other.getByRole('button', { name: 'Verify and continue' }).click();
+    await expect(other).toHaveURL('/dashboard');
+  } finally {
+    await second.close();
+    await sql.end();
+  }
+});
+
+test('throttled autosave keeps typing and saves the latest text after the cooldown', async ({
+  page,
+}) => {
+  const sql = postgres(process.env.DATABASE_URL!);
+  try {
+    await signIn(
+      page,
+      `save-limit-${randomUUID()}@example.test`,
+      '/teams/fieldwork/fall-2026/apply',
+    );
+    await page.getByRole('button', { name: 'Start application' }).click();
+    await expect(page).toHaveURL(/\/applications\//);
+    const application = new URL(page.url()).pathname.split('/').at(-1)!;
+    const name = page.getByLabel('Preferred name');
+    const status = page.locator('.save-status');
+    await name.fill('Saved first');
+    await expect(status).toContainText('Saved at');
+
+    const updated = await sql`update private.rate_limit_buckets b set used = 40,
+      expires_at = clock_timestamp() + interval '5 seconds'
+      from public.applications a where a.id = ${application} and b.operation = 'application_autosave'
+        and b.subject = sha256(convert_to(a.applicant_id::text, 'UTF8'))`;
+    expect(updated.count).toBe(1);
+    await name.fill('Typed during cooldown');
+    await expect(status).toContainText(/Changes waiting to save\. Retrying in \d+ seconds?\./);
+    await name.pressSequentially(' with more text', { delay: 30 });
+    await expect(status).toContainText('Changes waiting to save');
+    const [{ preferred_name }] = await sql`select draft->>'preferred_name' as preferred_name
+      from public.applications where id = ${application}`;
+    expect(preferred_name).toBe('Saved first');
+
+    await expect(status).toContainText('Saved at');
+    await page.reload();
+    await expect(name).toHaveValue('Typed during cooldown with more text');
+  } finally {
+    await sql.end();
+  }
 });
