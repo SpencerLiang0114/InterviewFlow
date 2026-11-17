@@ -2,13 +2,13 @@
 
 InterviewFlow is a recruitment workspace for student teams. Applicants sign in with an email code, submit an application, and read their published decision. Team staff run recruitment cycles, assign screening and interview evaluations, and publish decisions from the same workspace.
 
-The app uses Next.js App Router, React, and TypeScript. Supabase provides PostgreSQL, row-level access policies, and email one-time passwords (OTP).
+The app uses Next.js App Router, React, and TypeScript. Supabase provides PostgreSQL, row-level access policies, private file storage, and email one-time passwords (OTP).
 
 ## Current stage
 
 - **M2 — Operate a recruitment cycle.** Teams can configure and publish cycles, manage staff, assign screening reviews, and discuss applications. [M2 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/1)
 - **M3 — Interviews, decisions, and notifications.** Interview evaluations, versioned decision publication, and the Resend notification integration are merged into `main`. Verification with live staging mailboxes is still pending for sign-in codes, receipts, invitations, and decision notices. [M3 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/2) · [Staging email verification](https://github.com/SpencerLiang0114/InterviewFlow/issues/14)
-- **M4 — Pilot-ready release.** Private PDF résumés, retention and deletion, persistent rate limits, activity and operational diagnostics, hosted deployment, backup restoration, and pilot acceptance are open. [M4 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3)
+- **M4 — Pilot-ready release.** Private PDF résumés are implemented. Retention and deletion, persistent rate limits, activity and operational diagnostics, hosted deployment, backup restoration, and pilot acceptance remain open. [M4 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3)
 
 ## Run locally
 
@@ -23,13 +23,13 @@ pnpm dev
 
 Open the [Fieldwork Collective recruitment page](http://127.0.0.1:3000/teams/fieldwork/fall-2026). Sign in with a fictional `example.test` address and retrieve the one-time code from [Mailpit](http://127.0.0.1:54324). Supabase Auth sends local sign-in codes to Mailpit. The application notification worker captures its emails separately.
 
-`pnpm local:env` generates the ignored `.env.local` and `.env.worker.local` files from the local Supabase stack. Next.js uses the Supabase publishable key and the caller’s session. The worker uses a separate server key, and `DATABASE_URL` is used by fixture tests and explicit administrator commands.
+`pnpm local:env` generates the ignored `.env.local` and `.env.worker.local` files from the local Supabase stack. Next.js uses the Supabase publishable key and the caller’s session for application data. Server-only credentials are used for résumé storage and the notification worker. Fixture tests and explicit administrator commands use `DATABASE_URL`.
 
 ## Try the recruitment workflow
 
 Use separate browser profiles for the applicant, owner, and each evaluator, or sign out when changing roles.
 
-1. **Apply.** Sign in as a new address such as `new-applicant@example.test`, complete the Fieldwork form, and choose **Submit application**. The submitted copy and receipt appear in [My applications](http://127.0.0.1:3000/dashboard).
+1. **Apply.** Sign in as a new address such as `new-applicant@example.test`, complete the Fieldwork form, optionally upload one PDF résumé under **Review and submit**, and choose **Submit application**. The submitted copy and receipt appear in [My applications](http://127.0.0.1:3000/dashboard).
 2. **Assign screening.** Sign in as `lead@example.test`, the seeded Fieldwork owner. In [Applications](http://127.0.0.1:3000/workspace), find the new submission and choose **Preview screening assignments**. Select Nora Ellis and Eli Park, then choose **Commit 2 assignments**.
 3. **Submit two reviews.** Sign in as `reviewer1@example.test` (Nora) and `reviewer2@example.test` (Eli). Each opens the task in [My reviews](http://127.0.0.1:3000/workspace?tab=reviews), completes the rubric, and submits their review. Two distinct submitted evaluations complete screening.
 4. **Evaluate an interview.** As the owner, reopen the application and assign `reviewer3@example.test` (Leah Ortiz) in **Interview**. As Leah, open the interview in **My reviews** and choose **Submit interview evaluation** after completing the form. As the owner, choose **Mark decision-ready**. For an application that has never had an interview assignment, the owner can instead choose **Skip interview and mark ready** after screening.
@@ -67,6 +67,12 @@ The first interview assignment freezes the cycle’s interview rubric. An interv
 Owners and leads can draft Accepted, Waitlisted, or Rejected outcomes, with an optional subteam for Accepted. The internal rationale stays private. In **Decisions**, **Needs attention** shows drafts or applications with missing publication prerequisites. Reload the preview if a draft changes or an applicant withdraws before confirmation.
 
 To correct a published decision or promote a waitlisted applicant, update the draft and publish a new version. The existing outcome remains visible until the correction is published. Each publication records an audit event and queues a notification. Withdrawal preserves the submitted copy and any published result.
+
+## Private résumés
+
+Applicants can upload, replace, or remove one PDF up to 3 MiB on a draft. Submission freezes the attached file with the answers. Applicants can download it from the receipt. Staff can download it from a submitted application while their membership and application access are active.
+
+The [résumé storage runbook](docs/resume-storage.md) covers hosted configuration, cleanup, and retention integration.
 
 ## Notification worker
 

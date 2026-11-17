@@ -1,11 +1,14 @@
 import { ExternalLink } from 'lucide-react';
+import { resumeHref } from '@/lib/resume';
 import type { Submission } from '@/lib/domain';
 export function ApplicationDocument({
   snapshot,
+  applicationId,
   showEmail = true,
   preview = false,
 }: {
   snapshot: Submission;
+  applicationId?: string;
   showEmail?: boolean;
   preview?: boolean;
 }) {
@@ -48,6 +51,11 @@ export function ApplicationDocument({
           );
         })}
       </div>
+      {applicationId && snapshot.attachments?.length > 0 && (
+        <a href={resumeHref(applicationId)} className="document-link resume-link">
+          Download résumé (PDF)
+        </a>
+      )}
     </article>
   );
 }

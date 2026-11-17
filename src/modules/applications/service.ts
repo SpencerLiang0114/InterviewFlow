@@ -51,7 +51,7 @@ export async function ownApplication(id: string) {
   const { db, user } = await requireIdentity(`/applications/${id}`);
   const { data, error } = await db
     .from('applications')
-    .select('id,cycle_id,lifecycle,draft,revision,snapshot,submitted_at,updated_at')
+    .select('id,cycle_id,lifecycle,draft,revision,resume_id,snapshot,submitted_at,updated_at')
     .eq('id', id)
     .eq('applicant_id', user.id)
     .maybeSingle();

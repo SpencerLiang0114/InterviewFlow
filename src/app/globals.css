@@ -852,6 +852,23 @@ fieldset {
   color: var(--muted-foreground);
   margin-top: 6px;
 }
+.resume-field input[type='file'] {
+  min-height: 48px;
+  margin-top: 8px;
+}
+.resume-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px;
+}
+.resume-actions button,
+.resume-link {
+  min-height: 48px;
+}
+.resume-link {
+  align-items: center;
+}
 .field-grid {
   display: grid;
   grid-template-columns: 1fr 1.5fr;

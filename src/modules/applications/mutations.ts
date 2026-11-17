@@ -34,12 +34,29 @@ export async function saveApplication(id: string, version: number, input: unknow
   return { ok: true as const, data: { revision: data.revision, updatedAt: data.updated_at } };
 }
 
-export async function submitApplication(id: string, version: number) {
-  if (!uuid.safeParse(id).success || !revision.safeParse(version).success)
+export async function submitApplication(id: string, version: number, resumeId: string | null) {
+  if (
+    !uuid.safeParse(id).success ||
+    !revision.safeParse(version).success ||
+    (resumeId !== null && !uuid.safeParse(resumeId).success)
+  )
     return failure({ message: 'Invalid application' });
   const { db, user } = await identity();
   if (!user) return failure({ message: 'Sign in again to submit.' });
-  const { data, error } = await db.rpc('submit_application', { p_id: id, p_revision: version });
+  const { data, error } = await db.rpc('submit_application', {
+    p_id: id,
+    p_revision: version,
+    ...(resumeId ? { p_resume_id: resumeId } : {}),
+  });
+  if (error?.code === 'IF001') {
+    const draft = await loadApplicationDraft(id);
+    if (!draft.ok) return draft;
+    return {
+      ok: false as const,
+      error: 'The résumé selection changed. Review it before submitting.',
+      resumeId: draft.data.resume_id,
+    };
+  }
   if (error) return failure(error);
   revalidatePath(`/applications/${id}`);
   revalidatePath('/dashboard');
@@ -63,7 +80,7 @@ export async function loadApplicationDraft(id: string) {
   if (!user) return failure({ message: 'Application unavailable' });
   const { data, error } = await db
     .from('applications')
-    .select('draft,revision,updated_at,lifecycle')
+    .select('draft,revision,updated_at,lifecycle,resume_id')
     .eq('id', id)
     .eq('applicant_id', user.id)
     .single();

@@ -36,8 +36,8 @@ export async function startApplication(cycleId: string) {
 export async function saveApplication(id: string, version: number, input: unknown) {
   return applications.saveApplication(id, version, input);
 }
-export async function submitApplication(id: string, version: number) {
-  return applications.submitApplication(id, version);
+export async function submitApplication(id: string, version: number, resumeId: string | null) {
+  return applications.submitApplication(id, version, resumeId);
 }
 export async function withdrawApplication(id: string) {
   return applications.withdrawApplication(id);
