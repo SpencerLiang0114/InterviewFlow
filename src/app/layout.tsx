@@ -4,6 +4,7 @@ export const metadata: Metadata = {
   title: { default: 'InterviewFlow', template: '%s · InterviewFlow' },
   description: 'Application and review workspace for student teams.',
   robots: { index: false, follow: false },
+  other: { 'text-scale': 'scale' },
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
