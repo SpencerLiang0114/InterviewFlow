@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ClipboardCheck, Files, ArrowUpRight, LogOut, Users } from 'lucide-react';
+import { ClipboardCheck, Files, ArrowUpRight, LogOut, ListChecks, Users } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { signOut } from '@/app/actions';
 import { staffHref } from '@/lib/queue';
@@ -47,6 +47,15 @@ export function WorkspaceShell({
             >
               <Files size={18} />
               Applications
+            </Link>
+          )}
+          {role !== 'reviewer' && (
+            <Link
+              aria-current={tab === 'decisions' ? 'page' : undefined}
+              href={staffHref('/workspace/decisions', scope)}
+            >
+              <ListChecks size={18} />
+              Decisions
             </Link>
           )}
           {role !== 'reviewer' && (
@@ -124,8 +133,8 @@ export function WorkspaceShell({
                 <Link
                   key={organization.id}
                   href={staffHref(
-                    tab === 'cycles' && organization.role !== 'reviewer'
-                      ? '/workspace/cycles'
+                    (tab === 'cycles' || tab === 'decisions') && organization.role !== 'reviewer'
+                      ? `/workspace/${tab}`
                       : tab === 'staff'
                         ? '/workspace/staff'
                         : '/workspace',

@@ -1,0 +1,178 @@
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Denied, Empty } from '@/components/states';
+import { WorkspaceShell } from '@/components/workspace-shell';
+import type { Subteam } from '@/lib/domain';
+import { reviewHref, staffHref, type SearchParams } from '@/lib/queue';
+import { decisionOutcomes } from '@/modules/decisions/model';
+import { staffCycleContext } from '@/modules/reviews/service';
+
+type PreviewRow = {
+  application_id: string;
+  name: string;
+  outcome: keyof typeof decisionOutcomes | null;
+  accepted_subteam: string | null;
+  applicant_message: string | null;
+  errors: string[];
+  withdrawn: boolean;
+};
+
+export default async function DecisionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  const p = await searchParams;
+  const path = '/workspace/decisions';
+  const context = await staffCycleContext(p.org, p.cycle, staffHref(path, p));
+  if (!context || context.ctx.membership.role === 'reviewer')
+    return <Denied message="An owner or lead membership is needed to preview decisions." />;
+  const { ctx, cycle, cycles } = context;
+  const scope = { org: ctx.org.id, cycle: cycle?.id };
+  const subteams = (cycle?.subteams ?? []) as unknown as Subteam[];
+  const outcome =
+    typeof p.outcome === 'string' && Object.hasOwn(decisionOutcomes, p.outcome) ? p.outcome : '';
+  const subteam = subteams.find((team) => team.id === p.subteam)?.id ?? '';
+  const available = cycle && cycle.state !== 'draft';
+  let rows: PreviewRow[] = [];
+  if (available) {
+    const { data, error } = await ctx.db.rpc('preview_draft_decisions', {
+      p_cycle_id: cycle.id,
+      p_outcome: outcome || undefined,
+      p_accepted_subteam: subteam || undefined,
+    });
+    if (error?.message === 'Decision preview unavailable') return <Denied />;
+    if (error) throw new Error('Unable to load the decision preview.');
+    rows = data as PreviewRow[];
+  }
+  const ready = rows.filter((row) => row.errors.length === 0);
+  const blocked = rows.filter((row) => row.errors.length > 0);
+  return (
+    <WorkspaceShell
+      org={ctx.org.name}
+      orgId={ctx.org.id}
+      organizations={ctx.organizations}
+      cycle={cycle?.title ?? 'No recruitment cycle'}
+      cycleId={cycle?.id}
+      name={ctx.membership.display_name}
+      role={ctx.membership.role}
+      tab="decisions"
+    >
+      <div className="cycle-management">
+        <header className="management-heading">
+          <h1>Decision preview</h1>
+        </header>
+        <nav className="org-switcher" aria-label="Recruitment cycles">
+          {cycles
+            .filter((item) => item.state !== 'draft')
+            .map((item) => (
+              <Link
+                key={item.id}
+                href={staffHref(path, { org: ctx.org.id, cycle: item.id })}
+                aria-current={item.id === cycle?.id ? 'page' : undefined}
+              >
+                {item.title}
+              </Link>
+            ))}
+        </nav>
+        {available ? (
+          <>
+            <search className="cycle-section" aria-label="Decision filters">
+              <form action={path} method="get">
+                <input type="hidden" name="org" value={ctx.org.id} />
+                <input type="hidden" name="cycle" value={cycle.id} />
+                <div className="cycle-metadata">
+                  <div className="field">
+                    <label htmlFor="preview-outcome">Outcome</label>
+                    <select id="preview-outcome" name="outcome" defaultValue={outcome}>
+                      <option value="">All outcomes</option>
+                      {Object.entries(decisionOutcomes).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="preview-subteam">Accepted subteam</label>
+                    <select id="preview-subteam" name="subteam" defaultValue={subteam}>
+                      <option value="">All subteams</option>
+                      {subteams.map((team) => (
+                        <option key={team.id} value={team.id}>
+                          {team.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <Button type="submit" variant="outline">
+                  Apply filters
+                </Button>
+              </form>
+            </search>
+            {[
+              { heading: 'Ready to publish', rows: ready },
+              { heading: 'Needs attention', rows: blocked },
+            ].map((group) => (
+              <section
+                className="cycle-section decision-preview"
+                key={group.heading}
+                aria-label={group.heading}
+              >
+                <h2>
+                  {group.heading} ({group.rows.length})
+                </h2>
+                {group.rows.length > 0 ? (
+                  <ul className="decision-preview-list">
+                    {group.rows.map((row) => (
+                      <li key={row.application_id}>
+                        <h3>
+                          {row.withdrawn ? (
+                            row.name
+                          ) : (
+                            <Link
+                              href={
+                                reviewHref(
+                                  row.application_id,
+                                  ctx.org.id,
+                                  cycle.id,
+                                  staffHref('/workspace', scope),
+                                ) + '#decision'
+                              }
+                            >
+                              {row.name}
+                            </Link>
+                          )}
+                        </h3>
+                        {row.outcome && (
+                          <p className="muted">
+                            {decisionOutcomes[row.outcome]}
+                            {row.accepted_subteam &&
+                              ` · ${subteams.find((team) => team.id === row.accepted_subteam)?.name ?? row.accepted_subteam}`}
+                          </p>
+                        )}
+                        {row.errors.length ? (
+                          <ul>
+                            {row.errors.map((error) => (
+                              <li key={error}>{error}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="decision-preview-message">{row.applicant_message}</p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="muted small">No matching decisions.</p>
+                )}
+              </section>
+            ))}
+          </>
+        ) : (
+          <Empty title="Choose a published recruitment cycle" />
+        )}
+      </div>
+    </WorkspaceShell>
+  );
+}

@@ -19,8 +19,9 @@ import {
   recommendations,
   validateReview,
   type ReviewContent,
+  type Subteam,
 } from '@/lib/domain';
-import { reviewHref } from '@/lib/queue';
+import { reviewHref, staffHref } from '@/lib/queue';
 import { saveReview, loadReviewDraft } from '@/app/actions';
 import { useAutosave } from '@/hooks/use-autosave';
 import { SaveStatus, Conflict } from '@/components/save-status';
@@ -28,6 +29,7 @@ import { ReviewCriterion } from '@/components/review-criterion';
 import { ApplicationDocument } from '@/components/application-document';
 import { CloseAssignment } from '@/components/close-assignment';
 import { InterviewWorkspace } from '@/components/interview-workspace';
+import { DraftDecision } from '@/components/draft-decision';
 import { DiscussionThread } from '@/components/discussion-thread';
 import { ScreeningAssignments } from '@/components/screening-assignments';
 import { Button } from '@/components/ui/button';
@@ -463,6 +465,17 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
               applicationId={data.application.id}
               stage={queue.row.stage}
               returnTo={returnTo}
+            />
+          )}
+          {data.decision !== undefined && (
+            <DraftDecision
+              applicationId={data.application.id}
+              draft={data.decision}
+              subteams={data.cycle.subteams as unknown as Subteam[]}
+              previewHref={staffHref('/workspace/decisions', {
+                org: data.org.id,
+                cycle: data.cycle.id,
+              })}
             />
           )}
           <div className="discussion-column">{discussion}</div>

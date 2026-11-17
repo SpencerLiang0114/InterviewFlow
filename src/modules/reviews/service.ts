@@ -170,7 +170,7 @@ export async function reviewWorkspace(
   const { ctx, cycle } = context;
   const myReviews = ctx.membership.role === 'reviewer' || queueParams.get('tab') === 'reviews';
   const canManage = ctx.membership.role === 'owner' || ctx.membership.role === 'lead';
-  const [queueData, workflow, assignment, rubric, occupied] = await Promise.all([
+  const [queueData, workflow, assignment, rubric, occupied, decision] = await Promise.all([
     queryQueue(ctx, cycle.id, queueParams, myReviews, id),
     db
       .from('application_workflow')
@@ -193,10 +193,13 @@ export async function reviewWorkspace(
           .or('state.eq.active,completed_at.not.is.null')
           .order('created_at')
       : { data: null, error: null },
+    canManage
+      ? db.from('draft_decisions').select('*').eq('application_id', id).maybeSingle()
+      : { data: null, error: null },
   ]);
   const queue = queueData as ReviewQueue | null;
   if (!queue) return null;
-  if (workflow.error || rubric.error || assignment.error || occupied.error)
+  if (workflow.error || rubric.error || assignment.error || occupied.error || decision.error)
     throw new Error('Unable to load the review workspace.');
   if (!workflow.data || !rubric.data) return null;
   const interview = await readInterview(db, app, user.id, canManage, queue.row.stage);
@@ -240,6 +243,7 @@ export async function reviewWorkspace(
     rubric: rubric.data.definition as unknown as Criterion[],
     unlockedAt: workflow.data.discussion_unlocked_at,
     interview,
+    decision: canManage ? decision.data : undefined,
     discussionPosts,
     peers: (peers.data ?? []).map((r) => ({
       ...r,

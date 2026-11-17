@@ -10,6 +10,7 @@ import {
   CYCLE,
   OTHER_ORG,
   OTHER_CYCLE,
+  applicantName,
   draft,
   id,
   questions,
@@ -440,6 +441,87 @@ test('real email OTP application through screening, staff discussion, and interv
     leadContext.close(),
   ]);
 });
+
+test('owner drafts and previews accepted, waitlisted and rejected decisions', async ({ page }) => {
+  const queue = `/workspace?org=${ORG}&cycle=${CYCLE}`;
+  const review = (n: number) =>
+    `/review/${id(`application:${n}`)}?org=${ORG}&cycle=${CYCLE}&from=${encodeURIComponent(queue)}`;
+  const decisions = [
+    {
+      n: 24,
+      outcome: 'accepted',
+      label: 'Accepted',
+      message: 'Welcome to Fieldwork.\n\nSee you at kickoff.',
+    },
+    {
+      n: 25,
+      outcome: 'waitlisted',
+      label: 'Waitlisted',
+      message: 'We have added you to the waitlist.',
+    },
+    {
+      n: 26,
+      outcome: 'rejected',
+      label: 'Rejected',
+      message: 'Thank you for your time this cycle.',
+    },
+  ];
+  const draft = page.getByRole('region', { name: 'Draft decision' });
+
+  await signIn(page, 'lead@example.test', review(decisions[0].n));
+  for (const [index, decision] of decisions.entries()) {
+    if (index) await page.goto(review(decision.n));
+    await page.getByRole('button', { name: 'Skip interview and mark ready' }).click();
+    await expect(page.locator('.document-topline')).toContainText('Decision ready');
+    await draft.getByLabel('Outcome').selectOption(decision.outcome);
+    if (decision.outcome === 'accepted')
+      await draft.getByLabel('Accepted subteam (optional)').selectOption('build');
+    await draft.getByLabel('Internal rationale').fill('PRIVATE_DRAFT_DECISION_BROWSER');
+    await draft.getByLabel('Applicant message').fill(decision.message);
+    await draft.getByRole('button', { name: 'Save draft decision' }).click();
+    await expect(draft.getByRole('status')).toHaveText('Decision draft saved.');
+  }
+
+  await page.goto(review(27));
+  await page.getByRole('button', { name: 'Skip interview and mark ready' }).click();
+  await expect(page.locator('.document-topline')).toContainText('Decision ready');
+  await draft.getByLabel('Outcome').selectOption('waitlisted');
+  await draft.getByRole('button', { name: 'Save draft decision' }).click();
+  await expect(draft.getByRole('status')).toHaveText('Decision draft saved.');
+  await draft.getByRole('link', { name: 'Decision preview' }).click();
+
+  const ready = page.getByRole('region', { name: 'Ready to publish' });
+  const blocked = page.getByRole('region', { name: 'Needs attention' });
+  const filters = page.getByRole('search', { name: 'Decision filters' });
+  await expect(ready.getByRole('heading', { name: 'Ready to publish (3)' })).toBeVisible();
+  for (const decision of decisions) {
+    const row = ready.getByRole('listitem').filter({ hasText: applicantName(decision.n) });
+    await expect(row).toContainText(decision.label);
+    expect(await row.locator('.decision-preview-message').textContent()).toBe(decision.message);
+  }
+  await expect(blocked.getByText(applicantName(27))).toBeVisible();
+  await expect(blocked.getByText('Applicant message is missing.')).toBeVisible();
+  expect(await page.content()).not.toContain('PRIVATE_DRAFT_DECISION_BROWSER');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await filters.getByLabel('Outcome').selectOption('accepted');
+  await filters.getByLabel('Accepted subteam').selectOption('build');
+  await filters.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(ready.getByRole('heading', { name: 'Ready to publish (1)' })).toBeVisible();
+  await expect(ready.getByText('Accepted · Build')).toBeVisible();
+  await expect(ready.getByText(applicantName(25))).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect((await new AxeBuilder({ page }).include('#main').analyze()).violations).toEqual([]);
+
+  await ready.getByRole('link', { name: applicantName(24) }).click();
+  await expect(draft.getByLabel('Applicant message')).toHaveValue(decisions[0].message);
+  await draft.getByLabel('Applicant message').fill('Updated kickoff details.');
+  await draft.getByRole('button', { name: 'Save draft decision' }).click();
+  await expect(draft.getByRole('status')).toHaveText('Decision draft saved.');
+  await draft.getByRole('link', { name: 'Decision preview' }).click();
+  await expect(ready.getByText('Updated kickoff details.')).toBeVisible();
+});
+
 test('recusal and revocation free slots for independent replacement reviews', async ({
   page: lead,
   browser,
