@@ -432,3 +432,6 @@ content_path = "./supabase/templates/otp.html"
 [auth.email.template.confirmation]
 subject = "Your InterviewFlow sign-in code"
 content_path = "./supabase/templates/otp.html"
+
+[functions.resend-delivery]
+verify_jwt = false

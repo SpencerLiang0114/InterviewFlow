@@ -36,6 +36,34 @@ async function enterOtp(page: Page, email: string) {
   await expect(page).not.toHaveURL(/sign-in/);
 }
 
+test('leads can retry a failed notification from the workspace', async ({ page }) => {
+  await signIn(page, 'lead@example.test', `/workspace/staff?org=${ORG}`);
+  const email = `browser-notification-${randomUUID()}@example.test`;
+  await page.getByLabel('Invitee email').fill(email);
+  await page.getByLabel('Invitation role').selectOption('reviewer');
+  await page.getByRole('button', { name: 'Create invitation' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: email })).toBeVisible();
+
+  const sql = postgres(process.env.DATABASE_URL!);
+  try {
+    const result = await sql`update public.outbox_events e
+      set status = 'failed', next_attempt_at = null, attempt_count = 5, failure_summary = 'provider_rejected'
+      from public.staff_invitations i where e.invitation_id = i.id and i.email = ${email}`;
+    expect(result.count).toBe(1);
+    await page.getByRole('link', { name: 'Notifications' }).click();
+    await page.getByRole('link', { name: 'Staff invitations' }).click();
+    const notification = page.getByRole('listitem').filter({ hasText: email });
+    await expect(notification.getByText('Send failed', { exact: true })).toBeVisible();
+    await expect(page.locator('main')).not.toContainText(/#[a-f0-9]{64}/);
+    await notification.getByRole('button', { name: 'Retry email' }).press('Enter');
+    await expect(notification.getByText('Queued', { exact: true })).toBeVisible();
+    await expect(notification.getByRole('button', { name: 'Retry email' })).toHaveCount(0);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  } finally {
+    await sql.end();
+  }
+});
+
 test('staff invitation survives email OTP and opens the invited reviewer workspace', async ({
   page,
   browser,

@@ -560,7 +560,7 @@ try {
   await testStaffQueue(sql, lead.client, r1.client, foreign.client, applicant.client);
   await testScreeningAssignments(sql, lead, r1, r2, foreign, unassigned, applicant);
   await testDecisions(sql, lead, r1, foreign);
-  await testNotificationOutbox(sql, lead);
+  await testNotificationOutbox(sql, lead, r2, foreign);
   console.log(
     `Verified ${passed} core workflow and discussion scenarios, 5 cycle management groups, 3 staff management groups, 3 invitation groups, staff queue pagination, and screening assignment preview and commit against real local OTP sessions and PostgreSQL.`,
   );

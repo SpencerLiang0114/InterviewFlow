@@ -132,17 +132,8 @@ pnpm worker:once
 
 The command handles up to ten due events. Local capture writes one email per event to the ignored `.outbox-capture/` directory without contacting Resend. Treat the files as private because they contain recipient addresses and invitation links. Set `OUTBOX_CAPTURE_DIR` to use a different capture directory.
 
-For hosted delivery, run the command from a separate scheduled worker with `OUTBOX_TRANSPORT=resend`, `OUTBOX_APP_ORIGIN` set to the public HTTPS origin, `OUTBOX_SUPABASE_URL`, `OUTBOX_SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, and `OUTBOX_FROM` set to a verified Resend sender. Keep those worker credentials out of the Next.js environment. Use the same Resend account, sender, and application origin for replays. The worker records Resend API acceptance as delivered.
+Owners and leads can open **Notifications** in the workspace and choose a cycle or **Staff invitations**. The list distinguishes provider acceptance, delivery, bounce, and other failures. **Retry email** queues an eligible send failure. Leads can retry reviewer invitations, and owners can retry invitations for every staff role.
 
-Claims expire after one minute. An event gets up to five attempts, with delays of 1, 2, 4, and 8 minutes between attempts. An ambiguous send or a crash after dispatch starts is retried with the same event-based idempotency key. Resend retains keys for 24 hours. The worker stops replaying an unresolved send after 23 hours to leave a margin. [Resend idempotency keys](https://resend.com/docs/dashboard/emails/idempotency-keys)
-
-Inspect failed events from a privileged database session:
-
-```sql
-select id, kind, status, attempt_count, failure_summary, uncertain_since
-from public.outbox_events where status = 'failed';
-```
-
-After addressing the failure, run `pnpm worker:retry <event-uuid>` to queue an eligible failed event for another five attempts with the same key. If an unresolved send has passed the cutoff, investigate the original request in Resend before any follow-up. The retry command refuses it, along with events whose source is no longer eligible.
+See the [email delivery runbook](docs/notification-delivery.md) for Resend, Supabase OTP, webhook setup, and troubleshooting.
 
 The worker rechecks eligibility when it reserves a provider request. Receipts and decision notices require a submitted application whose verified email still matches the original recipient. A newer publication cancels earlier queued notices. Decision emails direct recipients to the portal. Invitations must still be pending, and accepting either the copied or emailed link consumes both. Deleting a source removes its outbox event. A provider request already reserved for dispatch can still finish if the source changes afterward.

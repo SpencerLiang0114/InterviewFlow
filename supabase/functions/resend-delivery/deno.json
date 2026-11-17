@@ -1,0 +1,7 @@
+{
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.119.0",
+    "svix": "npm:svix@2.10.0",
+    "zod": "npm:zod@4.6.7"
+  }
+}

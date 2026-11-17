@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import type postgres from 'postgres';
-import { CYCLE, ORG, draft, id } from '../scripts/fixtures';
+import { CYCLE, ORG, OTHER_CYCLE, OTHER_ORG, draft, id } from '../scripts/fixtures';
 import { captureTransport, runNotificationBatch } from '../scripts/notification-worker';
 import type { Database, Json } from '../src/lib/database.types';
 import { key, login, url } from './auth';
@@ -20,7 +20,12 @@ function ok<T>(result: { data: T; error: unknown }) {
   return result.data!;
 }
 
-export async function testNotificationOutbox(sql: ReturnType<typeof postgres>, lead: Session) {
+export async function testNotificationOutbox(
+  sql: ReturnType<typeof postgres>,
+  lead: Session,
+  reviewer: Session,
+  foreignLead: Session,
+) {
   const workerKey = process.env.OUTBOX_SUPABASE_SECRET_KEY!;
   const options = { auth: { persistSession: false, autoRefreshToken: false } };
   const worker = createClient<Database>(url, workerKey, options);
@@ -64,6 +69,29 @@ export async function testNotificationOutbox(sql: ReturnType<typeof postgres>, l
   const expireLease = (id: string) => sql`update public.outbox_events
     set lease_expires_at = clock_timestamp() - interval '1 second' where id = ${id}`;
   const retry = (id: string) => worker.rpc('retry_outbox_event', { p_id: id });
+  const list = (client: Session['client'], org = ORG, cycle?: string) =>
+    client.rpc('list_notification_status', { p_org_id: org, p_cycle_id: cycle });
+  const staffRetry = (client: Session['client'], eventId: string, org = ORG, cycle?: string) =>
+    client.rpc('retry_cycle_notification', {
+      p_org_id: org,
+      p_cycle_id: cycle,
+      p_event_id: eventId,
+    });
+  const record = (
+    client: typeof worker,
+    emailId: string,
+    eventId: string,
+    outcome: string,
+    occurred: number,
+  ) =>
+    client.rpc('record_resend_delivery', {
+      p_event_id: eventId,
+      p_provider_email_id: emailId,
+      p_outcome: outcome,
+      p_occurred_at: new Date(occurred).toISOString(),
+    });
+  const findInvitation = async (id: string) =>
+    ok(await list(lead.client)).find((row) => row.id === id);
   const run = () => runNotificationBatch(worker, origin, capture);
   const submit = async () => {
     const email = `receipt-${randomUUID()}@example.test`;
@@ -111,7 +139,7 @@ export async function testNotificationOutbox(sql: ReturnType<typeof postgres>, l
     for (const client of [anon, lead.client]) {
       assert.ok((await client.from('outbox_events').select('*')).error);
       assert.ok(
-        (await client.from('outbox_events').update({ status: 'delivered' }).eq('id', first.id))
+        (await client.from('outbox_events').update({ status: 'accepted' }).eq('id', first.id))
           .error,
       );
       assert.ok((await client.rpc('claim_outbox_event')).error);
@@ -158,7 +186,7 @@ export async function testNotificationOutbox(sql: ReturnType<typeof postgres>, l
     // A worker may also crash after preparing a request and before recording its outcome.
     await expireLease(first.id);
     await expireLease(second.id);
-    assert.equal((await run()).delivered, 2);
+    assert.equal((await run()).accepted, 2);
     assert.equal((await read(first.id)).attempt_count, 3);
     assert.equal((await read(second.id)).attempt_count, 2);
     assert.equal((await read(first.id)).uncertain_since, null);
@@ -172,7 +200,7 @@ export async function testNotificationOutbox(sql: ReturnType<typeof postgres>, l
       ).data,
       null,
     );
-    assert.equal((await read(first.id)).status, 'delivered');
+    assert.equal((await read(first.id)).status, 'accepted');
 
     const capturedInvite = JSON.parse(await readFile(join(directory, `${first.id}.json`), 'utf8'));
     const link = new URL(capturedInvite.text.match(/https?:\/\/\S+/)[0]);
@@ -200,8 +228,8 @@ export async function testNotificationOutbox(sql: ReturnType<typeof postgres>, l
     assert.ok((await read(ambiguous.id)).uncertain_since);
     assert.equal((await run()).claimed, 0);
     await forceDue(ambiguous.id);
-    assert.match(cli('worker:once'), /delivered: 1/);
-    assert.equal((await read(ambiguous.id)).status, 'delivered');
+    assert.match(cli('worker:once'), /accepted: 1/);
+    assert.equal((await read(ambiguous.id)).status, 'accepted');
     assert.deepEqual(
       (await readdir(directory)).sort(),
       [first.id, second.id, ambiguous.id].map((id) => `${id}.json`).sort(),
@@ -209,12 +237,17 @@ export async function testNotificationOutbox(sql: ReturnType<typeof postgres>, l
 
     const aged = await invite();
     assert.equal(
-      (await runNotificationBatch(worker, origin, async () => 'provider_result_unknown')).deferred,
+      (
+        await runNotificationBatch(worker, origin, async () => ({
+          status: 'provider_result_unknown',
+        }))
+      ).deferred,
       1,
     );
     await forceDue(aged.id);
     assert.equal(
-      (await runNotificationBatch(worker, origin, async () => 'provider_rejected')).deferred,
+      (await runNotificationBatch(worker, origin, async () => ({ status: 'provider_rejected' })))
+        .deferred,
       1,
     );
     assert.ok((await read(aged.id)).uncertain_since);
@@ -228,7 +261,8 @@ export async function testNotificationOutbox(sql: ReturnType<typeof postgres>, l
     );
 
     const rejected = await invite();
-    const reject = () => runNotificationBatch(worker, origin, async () => 'provider_rejected');
+    const reject = () =>
+      runNotificationBatch(worker, origin, async () => ({ status: 'provider_rejected' }));
     for (let attempt = 1; attempt <= 5; attempt++) {
       const counts = await reject();
       const event = await read(rejected.id);
@@ -248,9 +282,57 @@ export async function testNotificationOutbox(sql: ReturnType<typeof postgres>, l
     assert.equal((await read(rejected.id)).status, 'failed');
     assert.match(cli('worker:retry', rejected.id), /queued for retry/);
     assert.equal(ok(await retry(rejected.id)), false);
-    assert.equal((await run()).delivered, 1);
+    assert.equal((await run()).accepted, 1);
     assert.equal((await read(rejected.id)).attempt_count, 1);
     console.log('PASS bounded backoff, exhaustion, and operator retry');
+
+    const tracked = await invite();
+    const emailId = randomUUID();
+    const eventId = `msg_${randomUUID()}`;
+    const now = Date.now();
+    for (const client of [anon, lead.client]) {
+      assert.ok((await record(client, emailId, eventId, 'bounced', now)).error);
+    }
+    assert.equal((await record(worker, emailId, eventId, 'bounced', now)).error, null);
+    assert.equal(
+      (
+        await runNotificationBatch(worker, origin, async () => ({
+          status: 'accepted',
+          providerEmailId: emailId,
+        }))
+      ).accepted,
+      1,
+    );
+    const bounced = await findInvitation(tracked.id);
+    assert.equal(bounced?.status, 'bounced');
+    assert.equal(bounced?.can_retry, false);
+    assert.equal((await read(tracked.id)).status, 'accepted');
+    assert.ok((await read(tracked.id)).accepted_at);
+    assert.deepEqual(Object.keys(bounced!).sort(), [
+      'can_retry',
+      'decision_version',
+      'failure_summary',
+      'id',
+      'kind',
+      'recipient',
+      'status',
+    ]);
+    assert.equal((await record(worker, emailId, eventId, 'delivered', now + 1)).error, null);
+    assert.equal(
+      (await record(worker, emailId, `msg_${randomUUID()}`, 'delivered', now - 1)).error,
+      null,
+    );
+    assert.equal((await findInvitation(tracked.id))?.status, 'bounced');
+    assert.equal(
+      (
+        await sql`select event_id from private.resend_delivery_events where provider_email_id = ${emailId}`
+      ).length,
+      2,
+    );
+    assert.equal(ok(await staffRetry(lead.client, tracked.id)), false);
+    console.log(
+      'PASS acceptance is distinct from bounce, with webhook race, replay and ordering protection',
+    );
 
     const revoked = await invite();
     const claim = ok(await worker.rpc('claim_outbox_event').single());
@@ -297,7 +379,7 @@ export async function testNotificationOutbox(sql: ReturnType<typeof postgres>, l
     await forceDue(decisions[1].id);
     const counts = await run();
     assert.equal(counts.skipped, 3);
-    assert.equal(counts.delivered, 2);
+    assert.equal(counts.accepted, 2);
     for (const id of [expired.id, accepted.id, receipt.id]) {
       assert.equal((await read(id)).status, 'cancelled');
     }
@@ -315,6 +397,35 @@ export async function testNotificationOutbox(sql: ReturnType<typeof postgres>, l
       subject: 'Application received',
       text: `We received your application. View your receipt: ${origin}/applications/${current.app}`,
     });
+
+    const retryable = await submit();
+    await sql`update public.outbox_events set attempt_count = 4 where id = ${retryable.receipt.id}`;
+    assert.equal((await reject()).failed, 1);
+    const scoped = ok(await list(lead.client, ORG, CYCLE));
+    assert.equal(scoped.find((row) => row.id === retryable.receipt.id)?.can_retry, true);
+    assert.equal(scoped.find((row) => row.id === decisions[1].id)?.status, 'accepted');
+    assert.ok(!scoped.some((row) => row.kind === 'staff_invitation'));
+    assert.deepEqual(ok(await list(lead.client, ORG, OTHER_CYCLE)), []);
+    for (const outsider of [reviewer, foreignLead, retryable.applicant]) {
+      assert.deepEqual(ok(await list(outsider.client, ORG, CYCLE)), []);
+      assert.deepEqual(ok(await list(outsider.client, ORG)), []);
+      assert.equal(ok(await staffRetry(outsider.client, retryable.receipt.id, ORG, CYCLE)), false);
+    }
+    assert.equal(
+      ok(await staffRetry(foreignLead.client, retryable.receipt.id, OTHER_ORG, OTHER_CYCLE)),
+      false,
+    );
+    assert.equal(ok(await staffRetry(lead.client, retryable.receipt.id, ORG, OTHER_CYCLE)), false);
+    assert.equal(ok(await staffRetry(lead.client, retryable.receipt.id)), false);
+    const retries = await Promise.all([
+      staffRetry(lead.client, retryable.receipt.id, ORG, CYCLE),
+      staffRetry(lead.client, retryable.receipt.id, ORG, CYCLE),
+    ]);
+    assert.deepEqual(retries.map(ok).sort(), [false, true]);
+    assert.equal((await run()).accepted, 1);
+    assert.equal((await read(retryable.receipt.id)).attempt_count, 1);
+    console.log('PASS scoped notification list and retry across cycles, tenants, and roles');
+
     await sql.begin(async (tx) => {
       await tx`delete from public.audit_events where application_id = ${app}`;
       await tx`delete from public.application_workflow where application_id = ${app}`;
@@ -328,8 +439,8 @@ export async function testNotificationOutbox(sql: ReturnType<typeof postgres>, l
     console.log('PASS withdrawn, revoked, accepted, expired, superseded, and deleted sources');
 
     for (let i = 0; i < 11; i++) await invite();
-    assert.equal((await run()).delivered, 10);
-    assert.equal((await run()).delivered, 1);
+    assert.equal((await run()).accepted, 10);
+    assert.equal((await run()).accepted, 1);
     console.log('PASS worker runs are bounded to ten outbox events');
   } finally {
     await rm(directory, { recursive: true, force: true });
