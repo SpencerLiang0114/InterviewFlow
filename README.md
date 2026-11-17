@@ -8,7 +8,7 @@ The app uses Next.js App Router, React, and TypeScript. Supabase provides Postgr
 
 - **M2 — Operate a recruitment cycle.** Teams can configure and publish cycles, manage staff, assign screening reviews, and discuss applications. [M2 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/1)
 - **M3 — Interviews, decisions, and notifications.** Interview evaluations, versioned decision publication, and the Resend notification integration are merged into `main`. Verification with live staging mailboxes is still pending for sign-in codes, receipts, invitations, and decision notices. [M3 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/2) · [Staging email verification](https://github.com/SpencerLiang0114/InterviewFlow/issues/14)
-- **M4 — Pilot-ready release.** Private PDF résumés are implemented. Retention and deletion, persistent rate limits, activity and operational diagnostics, hosted deployment, backup restoration, and pilot acceptance remain open. [M4 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3)
+- **M4 — Pilot-ready release.** Private PDF résumés and application retention are implemented. Persistent rate limits, activity and operational diagnostics, hosted deployment, backup restoration, and pilot acceptance remain open. [M4 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3)
 
 ## Run locally
 
@@ -72,7 +72,7 @@ To correct a published decision or promote a waitlisted applicant, update the dr
 
 Applicants can upload, replace, or remove one PDF up to 3 MiB on a draft. Submission freezes the attached file with the answers. Applicants can download it from the receipt. Staff can download it from a submitted application while their membership and application access are active.
 
-The [résumé storage runbook](docs/resume-storage.md) covers hosted configuration, cleanup, and retention integration.
+The [résumé storage runbook](docs/resume-storage.md) covers hosted configuration and cleanup. The [retention runbook](docs/retention.md) covers scheduled erasure, verified applicant requests, and backup restoration.
 
 ## Notification worker
 

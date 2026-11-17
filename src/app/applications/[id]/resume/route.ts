@@ -70,6 +70,12 @@ async function changeResume(request: Request, { params }: Context) {
   if (request.method === 'POST') {
     const upload = await readResumeUpload(request);
     if ('error' in upload) return fail(upload.error, upload.status);
+    const reservation = await admin.rpc('reserve_resume_upload', {
+      p_id: app.id,
+      p_applicant_id: user.id,
+    });
+    if (reservation.error) return fail(retry, 503);
+    if (!reservation.data) return fail('This application is locked.', 409);
     resumeId = randomUUID();
     const { error: storageError } = await admin.storage
       .from(resumeBucket)

@@ -6,6 +6,7 @@ import { testInterviews } from './interviews.integration';
 import { testDecisions } from './decisions.integration';
 import { testNotificationOutbox } from './outbox.integration';
 import { testStaffQueue } from './queue.integration';
+import { testRetention } from './retention.integration';
 import { testApplicationResumes } from './resumes.integration';
 import { testScreeningAssignments } from './screening-assignments.integration';
 import postgres from 'postgres';
@@ -570,6 +571,7 @@ try {
   await testScreeningAssignments(sql, lead, r1, r2, foreign, unassigned, applicant);
   await testDecisions(sql, lead, r1, foreign);
   await testNotificationOutbox(sql, lead, r2, foreign);
+  await testRetention(sql, lead);
   console.log(
     `Verified ${passed} core workflow and discussion scenarios, 5 cycle management groups, 3 staff management groups, 3 invitation groups, staff queue pagination, and screening assignment preview and commit against real local OTP sessions and PostgreSQL.`,
   );

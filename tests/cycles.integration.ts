@@ -250,6 +250,8 @@ export async function testCycleManagement(
       await assert.rejects(update);
     const application = ok(await applicant.client.rpc('start_application', { p_cycle_id: c.id }));
     current = ok(await transition('closed'));
+    const closedAt = current.closed_at;
+    assert.ok(closedAt && Number.isFinite(Date.parse(closedAt)));
     assert.ok(
       (await applicant.client.rpc('submit_application', { p_id: application, p_revision: 0 }))
         .error,
@@ -260,6 +262,7 @@ export async function testCycleManagement(
       /Revision conflict/,
     );
     current = ok(await transition('archived'));
+    assert.equal(current.closed_at, closedAt);
     assert.ok((await transition('closed')).error);
     assert.ok(
       (
