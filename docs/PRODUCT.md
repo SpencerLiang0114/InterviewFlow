@@ -20,4 +20,6 @@ Owners and leads can save revisioned drafts for accepted, waitlisted, and reject
 
 Applicants can attach one private PDF résumé up to 3 MiB. The selected file becomes part of the immutable submitted copy. The applicant and currently authorized staff can download it from the application.
 
-Data is fictional. Seed addresses use example.test. Proposed pilot retention is deletion 12 months after closure; the deletion implementation is a Milestone 4 prerequisite, not a present guarantee.
+Development data is fictional. Seed addresses use example.test.
+
+The pilot deletes application data, including drafts and withdrawn applications, 12 months after the team closes the cycle. Applicants can contact the team to request earlier deletion after verifying their identity. See the [retention runbook](retention.md) for scope, maintenance, and recovery.

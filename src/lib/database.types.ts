@@ -99,14 +99,14 @@ isOneToOne: true
                   ]
                 },"cycles": {
                   Row: {
-                    "deadline": string,"eligibility": string,"form_definition": NonNullable<Json>,"id": string,"organization_id": string,"required_review_count": number,"revision": number,"slug": string,"state": string,"subteams": NonNullable<Json>,"timezone": string,"title": string
+                    "closed_at": string | null,"deadline": string,"eligibility": string,"form_definition": NonNullable<Json>,"id": string,"organization_id": string,"required_review_count": number,"revision": number,"slug": string,"state": string,"subteams": NonNullable<Json>,"timezone": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "deadline": string,"eligibility": string,"form_definition": NonNullable<Json>,"id"?: string,"organization_id": string,"required_review_count"?: number,"revision"?: number,"slug": string,"state": string,"subteams": NonNullable<Json>,"timezone"?: string,"title": string
+                    "closed_at"?: string | null,"deadline": string,"eligibility": string,"form_definition": NonNullable<Json>,"id"?: string,"organization_id": string,"required_review_count"?: number,"revision"?: number,"slug": string,"state": string,"subteams": NonNullable<Json>,"timezone"?: string,"title": string
                   }
                   Update: {
-                    "deadline"?: string,"eligibility"?: string,"form_definition"?: NonNullable<Json>,"id"?: string,"organization_id"?: string,"required_review_count"?: number,"revision"?: number,"slug"?: string,"state"?: string,"subteams"?: NonNullable<Json>,"timezone"?: string,"title"?: string
+                    "closed_at"?: string | null,"deadline"?: string,"eligibility"?: string,"form_definition"?: NonNullable<Json>,"id"?: string,"organization_id"?: string,"required_review_count"?: number,"revision"?: number,"slug"?: string,"state"?: string,"subteams"?: NonNullable<Json>,"timezone"?: string,"title"?: string
                   }
                   Relationships: [
                     {
@@ -439,7 +439,8 @@ isOneToOne: false
                            },
 "manage_cycle":
 { Args: { "p_deadline": string,"p_id": string,"p_revision": number,"p_state": string }; Returns: {
-              "deadline": string,
+              "closed_at": string | null,
+"deadline": string,
 "eligibility": string,
 "form_definition": NonNullable<Json>,
 "id": string,
@@ -497,7 +498,8 @@ isOneToOne: false
                            },
 "publish_cycle":
 { Args: { "p_id": string,"p_revision": number }; Returns: {
-              "deadline": string,
+              "closed_at": string | null,
+"deadline": string,
 "eligibility": string,
 "form_definition": NonNullable<Json>,
 "id": string,
@@ -521,6 +523,9 @@ isOneToOne: false
                            },
 "record_resend_delivery":
 { Args: { "p_event_id": string,"p_occurred_at": string,"p_outcome": string,"p_provider_email_id": string }; Returns: undefined
+                           },
+"reserve_resume_upload":
+{ Args: { "p_applicant_id": string,"p_id": string }; Returns: boolean
                            },
 "retry_cycle_notification":
 { Args: { "p_cycle_id"?: string,"p_event_id": string,"p_org_id": string }; Returns: boolean
@@ -554,7 +559,8 @@ isOneToOne: false
       } },
 "save_cycle":
 { Args: { "p_data": Json,"p_id": string,"p_organization_id": string,"p_revision": number }; Returns: {
-              "deadline": string,
+              "closed_at": string | null,
+"deadline": string,
 "eligibility": string,
 "form_definition": NonNullable<Json>,
 "id": string,

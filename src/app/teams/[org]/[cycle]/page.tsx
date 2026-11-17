@@ -78,6 +78,10 @@ export default async function CyclePage({
             </div>
           </div>
           <p className="small muted">
+            We delete application records, including drafts and withdrawn applications, 12 months
+            after the team closes the cycle. Contact the team to request earlier deletion.
+          </p>
+          <p className="small muted">
             This is a fictional development cycle. InterviewFlow is an independent product and is
             not affiliated with Cornell University.
           </p>
