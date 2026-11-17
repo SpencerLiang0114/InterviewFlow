@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { DecisionPublication } from '@/components/decision-publication';
 import { Denied, Empty } from '@/components/states';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import type { Subteam } from '@/lib/domain';
@@ -10,6 +11,10 @@ import { staffCycleContext } from '@/modules/reviews/service';
 type PreviewRow = {
   application_id: string;
   name: string;
+  email: string;
+  revision: number | null;
+  published_version: number;
+  published_draft_revision: number | null;
   outcome: keyof typeof decisionOutcomes | null;
   accepted_subteam: string | null;
   applicant_message: string | null;
@@ -45,7 +50,12 @@ export default async function DecisionsPage({
     if (error) throw new Error('Unable to load the decision preview.');
     rows = data as PreviewRow[];
   }
-  const ready = rows.filter((row) => row.errors.length === 0);
+  const ready = rows.filter(
+    (row) => row.errors.length === 0 && row.revision !== row.published_draft_revision,
+  );
+  const published = rows.filter(
+    (row) => row.errors.length === 0 && row.revision === row.published_draft_revision,
+  );
   const blocked = rows.filter((row) => row.errors.length > 0);
   return (
     <WorkspaceShell
@@ -111,63 +121,91 @@ export default async function DecisionsPage({
               </form>
             </search>
             {[
-              { heading: 'Ready to publish', rows: ready },
+              { heading: 'Ready to publish', rows: ready, selectable: true },
               { heading: 'Needs attention', rows: blocked },
-            ].map((group) => (
-              <section
-                className="cycle-section decision-preview"
-                key={group.heading}
-                aria-label={group.heading}
-              >
-                <h2>
-                  {group.heading} ({group.rows.length})
-                </h2>
-                {group.rows.length > 0 ? (
-                  <ul className="decision-preview-list">
-                    {group.rows.map((row) => (
-                      <li key={row.application_id}>
-                        <h3>
-                          {row.withdrawn ? (
-                            row.name
-                          ) : (
-                            <Link
-                              href={
-                                reviewHref(
-                                  row.application_id,
-                                  ctx.org.id,
-                                  cycle.id,
-                                  staffHref('/workspace', scope),
-                                ) + '#decision'
-                              }
-                            >
-                              {row.name}
-                            </Link>
-                          )}
-                        </h3>
-                        {row.outcome && (
-                          <p className="muted">
-                            {decisionOutcomes[row.outcome]}
-                            {row.accepted_subteam &&
-                              ` · ${subteams.find((team) => team.id === row.accepted_subteam)?.name ?? row.accepted_subteam}`}
-                          </p>
-                        )}
-                        {row.errors.length ? (
-                          <ul>
-                            {row.errors.map((error) => (
-                              <li key={error}>{error}</li>
-                            ))}
-                          </ul>
+              ...(published.length ? [{ heading: 'Published', rows: published }] : []),
+            ].map((group) => {
+              const list = group.rows.length ? (
+                <ul className="decision-preview-list">
+                  {group.rows.map((row) => (
+                    <li key={`${row.application_id}:${row.revision}:${row.published_version}`}>
+                      <h3>
+                        {row.withdrawn ? (
+                          row.name
                         ) : (
-                          <p className="decision-preview-message">{row.applicant_message}</p>
+                          <Link
+                            href={
+                              reviewHref(
+                                row.application_id,
+                                ctx.org.id,
+                                cycle.id,
+                                staffHref('/workspace', scope),
+                              ) + '#decision'
+                            }
+                          >
+                            {row.name}
+                          </Link>
                         )}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="muted small">No matching decisions.</p>
-                )}
-              </section>
-            ))}
+                      </h3>
+                      <p className="small muted">{row.email}</p>
+                      {row.outcome && (
+                        <p className="muted">
+                          {decisionOutcomes[row.outcome]}
+                          {row.accepted_subteam &&
+                            ` · ${subteams.find((team) => team.id === row.accepted_subteam)?.name ?? row.accepted_subteam}`}
+                        </p>
+                      )}
+                      {row.errors.length ? (
+                        <ul>
+                          {row.errors.map((error) => (
+                            <li key={error}>{error}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="decision-preview-message">{row.applicant_message}</p>
+                      )}
+                      {group.selectable && (
+                        <label className="decision-selection">
+                          <input
+                            type="checkbox"
+                            name="decision"
+                            value={`${row.application_id}:${row.revision}:${row.published_version}`}
+                          />
+                          {row.published_version
+                            ? `Publish a new version for ${row.name}`
+                            : `Publish for ${row.name}`}
+                        </label>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted small">No matching decisions.</p>
+              );
+              return (
+                <section
+                  className="cycle-section decision-preview"
+                  key={group.heading}
+                  aria-label={group.heading}
+                >
+                  <h2 id={group.selectable ? 'ready-decisions-heading' : undefined}>
+                    {group.heading} ({group.rows.length})
+                  </h2>
+                  {group.selectable ? (
+                    <DecisionPublication
+                      key={`${cycle.id}:${outcome}:${subteam}`}
+                      cycleId={cycle.id}
+                      hasReadyDecisions={ready.length > 0}
+                      reloadHref={staffHref(path, p)}
+                    >
+                      {list}
+                    </DecisionPublication>
+                  ) : (
+                    list
+                  )}
+                </section>
+              );
+            })}
           </>
         ) : (
           <Empty title="Choose a published recruitment cycle" />
