@@ -142,3 +142,11 @@ The local integration suite covers duplicate enqueues, concurrent claims, crash 
 Migration 020 adds a paginated activity query and records the screening-complete transition and automatic assignment revocations. Owners and leads can open organization activity from the workspace and application activity from a submitted application's review page. Reviewers with live access to an application see its submission and their own assignment or review activity. The projection excludes review drafts, peer content, decision messages, and raw audit details.
 
 Submission, decision publication, notification retries, and worker failures emit structured diagnostics. The [operator runbook](activity-diagnostics.md) describes how to locate the relevant event and decide when a retry is safe.
+
+## Milestone 4 — hosted release (#19)
+
+GitHub Verify is active for pull requests and pushes to `main`. It runs the integration and Chromium suites, compares generated database types, and scans the production browser assets for the local Supabase server key. [Verify runs](https://github.com/SpencerLiang0114/InterviewFlow/actions/workflows/ci.yml)
+
+ESLint 10.15.0 replaces the end-of-life ESLint 9 release. Next.js 16.4.6 documents support for ESLint 10, and lint passes with its Core Web Vitals and TypeScript preset. The bundled `eslint-plugin-import`, `eslint-plugin-jsx-a11y`, and `eslint-plugin-react` still declare peer ranges through ESLint 9, so pnpm reports peer warnings. [Next.js ESLint compatibility](https://nextjs.org/docs/app/api-reference/config/eslint) · [ESLint version support](https://eslint.org/version-support/)
+
+The staging and production Vercel projects are configured for Next.js and Node.js 24. The InterviewFlow Supabase organization uses the Free plan. Hosted database projects and a verified Resend sender are pending. Hosted migrations, HTTPS deployments, worker schedules, real OTP and notifications, and private PDF access in staging still need verification. [Vercel staging](https://vercel.com/spencerliang0114s-projects/interviewflow-staging) · [Vercel production](https://vercel.com/spencerliang0114s-projects/interviewflow-production) · [Hosted release runbook](hosted-release.md)

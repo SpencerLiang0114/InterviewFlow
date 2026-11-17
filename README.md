@@ -10,6 +10,8 @@ The app uses Next.js App Router, React, and TypeScript. Supabase provides Postgr
 - **M3 — Interviews, decisions, and notifications.** Interview evaluations, versioned decision publication, and the Resend notification integration are merged into `main`. Verification with live staging mailboxes is still pending for sign-in codes, receipts, invitations, and decision notices. [M3 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/2) · [Staging email verification](https://github.com/SpencerLiang0114/InterviewFlow/issues/14)
 - **M4 — Pilot-ready release.** Private PDF résumés, application retention, persistent rate limits, and staff activity and operational diagnostics are implemented. Hosted deployment, backup restoration, and pilot acceptance remain open. [M4 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3)
 
+GitHub **Verify** runs on pull requests and `main`. Vercel has separate staging and production projects, and the Supabase organization is on the Free plan. Hosted databases, sender setup, and deployment verification are pending. [Verify runs](https://github.com/SpencerLiang0114/InterviewFlow/actions/workflows/ci.yml) · [Hosted release runbook](docs/hosted-release.md) · [Issue #19](https://github.com/SpencerLiang0114/InterviewFlow/issues/19)
+
 ## Run locally
 
 Use Node.js 24 or later, pnpm 10.32.1, and a running Docker engine.
@@ -111,6 +113,7 @@ pnpm db:reset
 pnpm exec playwright install chromium
 pnpm test:e2e
 pnpm build
+node --env-file=.env.local scripts/check-client-bundle.mjs
 ```
 
 Integration tests exercise PostgreSQL permissions, separate email OTP sessions, workflow transitions, and the notification outbox. Playwright covers the applicant and staff journeys, including interview submission, decision publication, and retrying a failed notification. See the [Verify workflow](.github/workflows/ci.yml) for the CI sequence. To run the production build locally, stop the development server and run `pnpm start` after building.
@@ -122,3 +125,4 @@ Integration tests exercise PostgreSQL permissions, separate email OTP sessions, 
 - [M2 workflow review and screenshots](docs/M2-REVIEW.md)
 - [Staff activity and operational diagnostics](docs/activity-diagnostics.md)
 - [Rate limits and hosted Auth setup](docs/rate-limits.md)
+- [Hosted release and recovery](docs/hosted-release.md)
