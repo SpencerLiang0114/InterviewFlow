@@ -441,8 +441,10 @@ fieldset {
   border-bottom: 1px solid var(--border);
   padding: 18px 0;
 }
-.subteam-list h3 {
+.subteam-name {
   font-size: var(--fs-h3);
+  line-height: var(--lh-subhead);
+  letter-spacing: -0.005em;
   display: flex;
   gap: 12px;
   align-items: center;
@@ -2620,4 +2622,22 @@ tbody tr:hover {
 .auth-card > h1,
 .staff-invitations > h2 {
   margin-bottom: 24px;
+}
+
+.interview-workspace > form {
+  display: grid;
+  gap: 12px;
+}
+.interview-workspace > form > [data-slot='button'] {
+  justify-self: start;
+}
+.interview-workspace .criterion {
+  margin-bottom: 4px;
+}
+.interview-workspace .peer-review,
+.interview-workspace > form + div {
+  margin-block: 12px;
+}
+.interview-workspace .interview-error:empty {
+  margin: 0;
 }

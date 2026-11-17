@@ -166,9 +166,11 @@ export function ApplicationTable({
         cell: ({ row }) => (
           <Link className="row-action" href={reviewHref(row.original.id, orgId, cycleId, returnTo)}>
             {myReviews
-              ? row.original.myCompleted
-                ? 'View review'
-                : 'Review application'
+              ? row.original.myOpenInterview
+                ? 'Open interview'
+                : row.original.myCompleted
+                  ? 'View review'
+                  : 'Review application'
               : row.original.unlocked
                 ? 'Read evidence'
                 : 'View application'}
@@ -281,6 +283,8 @@ export function ApplicationTable({
                 <option value="">All stages</option>
                 <option value="screening">Screening</option>
                 <option value="deliberation">Deliberation</option>
+                <option value="interview">Interview</option>
+                <option value="decision_ready">Decision ready</option>
               </select>
             </label>
             <label>

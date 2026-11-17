@@ -7,12 +7,16 @@ export function ReviewCriterion({
   criterion: c,
   index: i,
   heading: Heading = 'h3',
+  idPrefix = '',
+  required = false,
   value: v = { level: '', note: '' },
   onChange,
 }: {
   criterion: Criterion;
   index: number;
   heading?: 'h3' | 'h4';
+  idPrefix?: string;
+  required?: boolean;
   value?: Assessment;
   onChange: (value: Assessment) => void;
 }) {
@@ -22,11 +26,13 @@ export function ReviewCriterion({
         <span>{i + 1}</span>
         <Heading>{c.name}</Heading>
       </div>
-      <label className="small" htmlFor={`level-${c.id}`}>
+      <label className="small" htmlFor={`${idPrefix}level-${c.id}`}>
         Assessment
       </label>
       <select
-        id={`level-${c.id}`}
+        id={`${idPrefix}level-${c.id}`}
+        name={`${idPrefix}level-${c.id}`}
+        required={required}
         value={v.level}
         onChange={(e) => onChange({ ...v, level: e.target.value as typeof v.level })}
       >
@@ -38,11 +44,12 @@ export function ReviewCriterion({
         ))}
         <option value="not_enough_evidence">Not enough evidence</option>
       </select>
-      <label htmlFor={`note-${c.id}`} className="small">
+      <label htmlFor={`${idPrefix}note-${c.id}`} className="small">
         Supporting evidence <span className="muted">Optional</span>
       </label>
       <textarea
-        id={`note-${c.id}`}
+        id={`${idPrefix}note-${c.id}`}
+        name={`${idPrefix}note-${c.id}`}
         rows={3}
         maxLength={2000}
         value={v.note}
