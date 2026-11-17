@@ -129,7 +129,7 @@ test('public page is usable on mobile and reveals only public fields', async ({ 
   await page.screenshot({ path: 'docs/screenshots/public-mobile.png', fullPage: true });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
-test('real email OTP application, independent reviews, and gated staff discussion', async ({
+test('real email OTP application through screening, staff discussion, and interview', async ({
   browser,
 }) => {
   const applicantContext = await browser.newContext();
@@ -350,7 +350,66 @@ test('real email OTP application, independent reviews, and gated staff discussio
   await lead.locator('.discussion-column').scrollIntoViewIfNeeded();
   await expect(lead.getByText(comment, { exact: true })).toHaveCount(1);
   await lead.screenshot({ path: 'docs/screenshots/unlocked-evidence.png' });
+  const leadInterview = lead.getByRole('region', { name: 'Interview', exact: true });
+  const selectInterviewer = leadInterview.getByLabel('Interviewer', { exact: true });
+  await expect(selectInterviewer).toBeVisible();
+  await selectInterviewer.selectOption(id('reviewer:3'));
+  await leadInterview.getByRole('button', { name: 'Edit interview rubric' }).click();
+  await leadInterview.getByLabel('Criterion name').fill('Technical reasoning');
+  await leadInterview.getByRole('button', { name: 'Assign interviewer' }).click();
+  await expect(leadInterview.getByText(/Evaluation pending/)).toBeVisible();
+  await expect(leadInterview.getByRole('button', { name: 'Mark decision-ready' })).toHaveCount(0);
+
+  const interviewerContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const interviewer = await interviewerContext.newPage();
+    await signIn(interviewer, 'reviewer3@example.test', queue);
+    const row = interviewer.getByRole('row', { name: new RegExp(applicantName) });
+    await expect(row.getByText('2 / 2')).toBeVisible();
+    await row.getByRole('link', { name: 'Open interview' }).click();
+    const panel = interviewer.getByRole('region', { name: 'Interview', exact: true });
+    await expect(panel.getByRole('heading', { name: 'Technical reasoning' })).toBeVisible();
+    const assessment = panel.getByLabel('Assessment', { exact: true });
+    const note = panel.getByLabel(/Supporting evidence/);
+    const submit = panel.getByRole('button', { name: 'Submit interview evaluation' });
+    await submit.click();
+    await expect(assessment).toBeFocused();
+    await assessment.selectOption('3');
+    await note.fill('PRIVATE_INTERVIEW_BROWSER_DRAFT');
+    await panel.getByRole('button', { name: 'Save interview draft' }).click();
+    await expect(panel.getByRole('status')).toHaveText('Draft saved.');
+    await interviewer.reload();
+    await expect(note).toHaveValue('PRIVATE_INTERVIEW_BROWSER_DRAFT');
+    const leadDraftResponse = await lead.reload();
+    expect(await leadDraftResponse?.text()).not.toContain('PRIVATE_INTERVIEW_BROWSER_DRAFT');
+    expect(await lead.content()).not.toContain('PRIVATE_INTERVIEW_BROWSER_DRAFT');
+    expect(
+      (await new AxeBuilder({ page: interviewer }).include('.interview-workspace').analyze())
+        .violations,
+    ).toEqual([]);
+    expect(
+      await interviewer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    await note.fill('PRIVATE_INTERVIEW_BROWSER_SUBMITTED');
+    await panel.getByLabel('Interview recommendation').selectOption('advance');
+    await submit.click();
+    await expect(panel.getByRole('heading', { name: 'Submitted evaluation' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Save interview draft' })).toHaveCount(0);
+  } finally {
+    await interviewerContext.close();
+  }
+
+  await lead.reload();
+  await expect(leadInterview.getByText('PRIVATE_INTERVIEW_BROWSER_SUBMITTED')).toBeVisible();
+  await leadInterview.getByRole('button', { name: 'Mark decision-ready' }).click();
+  await expect(lead.locator('.document-topline')).toContainText('Decision ready');
+  await lead.getByRole('button', { name: 'Back to applications' }).click();
+  const decided = lead.getByRole('row', { name: new RegExp(applicantName) });
+  await expect(decided.getByText('Decision ready')).toBeVisible();
+  await expect(decided.getByText('2 / 2')).toBeVisible();
+
   const receipt = await applicant.reload();
+  expect(await receipt?.text()).not.toContain('PRIVATE_INTERVIEW_BROWSER_');
   expect(await applicant.content()).not.toContain('FIRST_REVIEW_PRIVATE_EVIDENCE');
   expect(await receipt?.text()).not.toContain('PRIVATE_DISCUSSION_BROWSER');
   expect(await applicant.content()).not.toContain('PRIVATE_DISCUSSION_BROWSER');
@@ -358,6 +417,7 @@ test('real email OTP application, independent reviews, and gated staff discussio
   const denied = await applicant.goto(`/review/${app}`);
   await expect(applicant.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
   expect(await denied?.text()).not.toContain('PRIVATE_DISCUSSION_BROWSER');
+  expect(await denied?.text()).not.toContain('PRIVATE_INTERVIEW_BROWSER_');
 
   const revokeDb = postgres(process.env.DATABASE_URL!, { max: 1 });
   try {
@@ -456,11 +516,13 @@ test('recusal and revocation free slots for independent replacement reviews', as
       signIn(second, 'reviewer5@example.test', reviewPath),
     ]);
     await fillReview(first, 'FIRST_REPLACEMENT_EVIDENCE');
+    await second.reload();
+    await expect(second.getByText(/FIRST_REPLACEMENT_EVIDENCE/)).toHaveCount(0);
     await first.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(first.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
     await expect(first.getByRole('button', { name: 'Recuse from review' })).toHaveCount(0);
     await second.reload();
-    await expect(second.getByText(/FIRST_REPLACEMENT_EVIDENCE/)).toHaveCount(0);
+    await expect(second.getByText(/FIRST_REPLACEMENT_EVIDENCE/).first()).toBeVisible();
 
     // The lead confirms from a view still showing the last reviewer as unfinished.
     await management
@@ -706,7 +768,9 @@ test('connected M2 journey configures, invites, assigns, replaces, reviews and d
   await page.getByText('Reviewer rubric preview', { exact: true }).click();
   await page.getByLabel('Assessment', { exact: true }).selectOption('3');
   await expect(
-    page.getByText('Explains how feedback shaped the change.', { exact: true }),
+    page
+      .locator('.cycle-preview')
+      .getByText('Explains how feedback shaped the change.', { exact: true }),
   ).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
@@ -809,10 +873,14 @@ test('connected M2 journey configures, invites, assigns, replaces, reviews and d
   for (const [index, activeReviewer] of [reviewer, replacement].entries()) {
     await activeReviewer.reload();
     await activeReviewer.getByRole('link', { name: new RegExp(applicantName) }).click();
-    await expect(activeReviewer.getByRole('heading', { name: 'Iteration' })).toBeVisible();
+    await expect(
+      activeReviewer
+        .getByRole('region', { name: 'My review' })
+        .getByRole('heading', { name: 'Iteration' }),
+    ).toBeVisible();
     await expect(activeReviewer.getByText('Paper model', { exact: true })).toBeVisible();
     if (index === 1)
-      expect(await activeReviewer.content()).not.toContain('M2_FIRST_INDEPENDENT_EVIDENCE');
+      await expect(activeReviewer.getByText(/M2_FIRST_INDEPENDENT_EVIDENCE/)).toBeVisible();
     await activeReviewer
       .getByLabel('Assessment', { exact: true })
       .selectOption('not_enough_evidence');

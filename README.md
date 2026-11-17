@@ -21,8 +21,8 @@ The generated `.env.local` is ignored. Ordinary application requests use only th
 
 1. Sign in with a new fictional address such as `new-applicant@example.test`. Complete the form, review the full copy, and explicitly submit.
 2. Sign in as `lead@example.test`, open **Applications**, select the new submission, and choose **Preview screening assignments**. Choose Nora Ellis and Eli Park for the two slots, then commit.
-3. In separate browser profiles, sign in as each reviewer through the normal OTP flow. Open [My reviews](http://127.0.0.1:3000/workspace?tab=reviews). Submit the first evaluation; the second reviewer still cannot see it. Submit the second evaluation to unlock both perspectives.
-4. Sign in as `lead@example.test` and open [Applications](http://127.0.0.1:3000/workspace). Search for the applicant and read the unlocked evidence. The applicant portal continues to show only the submitted copy.
+3. In separate browser profiles, sign in as each reviewer through the normal OTP flow. Open [My reviews](http://127.0.0.1:3000/workspace?tab=reviews). Each reviewer’s draft stays private until they submit it. Both submissions are required to finish screening.
+4. Sign in as `lead@example.test` and open [Applications](http://127.0.0.1:3000/workspace). Search for the applicant and read the submitted screening evidence. The applicant portal continues to show only the submitted copy.
 
 Other fixture accounts: `reviewer3@example.test` through `reviewer8@example.test`, `other-lead@example.test`, and `applicant1@example.test` through `applicant200@example.test`. There are 185 submitted, five withdrawn, and ten draft primary applications. Sixty have completed screening, fifty have one completed review, and the remaining submissions need reviews or assignments. One assignment is recused. Waitlist fixtures will be added with decision publication in Milestone 3.
 
@@ -75,7 +75,7 @@ Choose **Save and preview** to try the saved applicant form and reviewer rubric,
 
 Published deadlines can only be extended. Close an open cycle to stop applications and then archive it with a second save. Archive is terminal. Each cycle save records the actor and changes to the cycle row in the audit log.
 
-Closing or archiving blocks new applications and new submissions. Existing applicants can still read their records, save unsubmitted drafts, and withdraw submitted applications. Submitted snapshots and review evidence remain immutable, and existing assignments can still be completed under the same two-review privacy gate. Archive does not delete data or revoke reviews. Cycle closure and application entry/submission are serialized in the database.
+Closing or archiving blocks new applications and new submissions. Existing applicants can still read their records, save unsubmitted drafts, and withdraw submitted applications. Submitted snapshots and review evidence remain immutable, and existing assignments can still be completed through the same review workflow. Archive does not delete data or revoke reviews. Cycle closure and application entry/submission are serialized in the database.
 
 ### Screening assignments
 
@@ -83,11 +83,11 @@ As an owner or lead, choose a published cycle and select applications on the cur
 
 Review each proposed reviewer and the projected workloads. You can choose a different eligible reviewer or leave a slot open. **Commit assignments** saves the selected reviewers and their tasks appear in **My reviews**. If assignments or eligibility change before commit, refresh the preview and review it again. Existing assignments and completed reviews continue to count, including completed reviews from revoked memberships.
 
-To leave an unfinished task, open it from **My reviews**, choose **Recuse from review**, and confirm. The task disappears from your queue immediately. Leads and owners can open an application and revoke an unfinished task in **Manage screening assignments**. The panel shows how many slots are open and lets leads preview and commit replacements. Previous assignees are excluded from replacement choices. Discussion still opens after two distinct reviewers submit their independent evaluations.
+To leave an unfinished task, open it from **My reviews**, choose **Recuse from review**, and confirm. The task disappears from your queue immediately. Leads and owners can open an application and revoke an unfinished task in **Manage screening assignments**. The panel shows how many slots are open and lets leads preview and commit replacements. Previous assignees are excluded from replacement choices. Two distinct submitted evaluations complete screening.
 
 ### Staff discussion
 
-After two distinct screening reviewers submit, owners, leads, and active assigned reviewers can read the application’s discussion and add comments. Find it below the application on desktop or open **Discussion** on mobile. Comments are append-only plain text of up to 2,000 characters. Each shows the author’s name at posting time and a server timestamp in the cycle’s timezone. The submitted reviews remain separate, immutable evidence. If posting fails, the editor keeps the comment so you can retry.
+Owners, leads, and actively assigned staff can read the application’s discussion and add comments. Find it below the application on desktop or open **Discussion** on mobile. Comments are append-only plain text of up to 2,000 characters. Each shows the author’s name at posting time and a server timestamp in the cycle’s timezone. The submitted reviews remain separate, immutable evidence. If posting fails, the editor keeps the comment so you can retry.
 
 ## Manage staff access
 
@@ -102,3 +102,11 @@ Under **Staff invitations**, owners can invite owners, leads, and reviewers. Lea
 Invitees open the link, verify the invited email with an OTP in the same tab, and choose **Accept invitation** to enter the team workspace. Links expire after seven days. The invitations list shows pending, accepted, revoked, and expired entries. Owners can revoke any pending invitation, and leads can revoke pending reviewer invitations. Same-team draft or submitted applications still block staff access at acceptance.
 
 Creating an invitation queues a delivery intent. Share the link directly during Milestone 2. Automated delivery is planned for Milestone 3.
+
+## Interviews
+
+After two screening reviews are submitted, an owner or lead can open the application and assign an interviewer. On the first interview assignment, use **Edit interview rubric** to customize the starter rubric. Assigning that interview freezes the rubric for every interview in the cycle.
+
+Interviewers open their tasks from **My reviews**. **Save interview draft** stores a private, editable draft. **Submit interview evaluation** locks it and makes it visible to owners and leads. The assigned interviewer can also read their submitted evaluation while their assignment and membership stay active.
+
+Until submission, interviewers can recuse themselves and owners or leads can revoke an assignment. Membership deactivation revokes the assignment. Open the application and assign a different active team member to fill the vacancy. Once an evaluation is submitted, an owner or lead can choose **Mark decision-ready**. The screening progress and its two original contributions remain intact.

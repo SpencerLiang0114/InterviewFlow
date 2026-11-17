@@ -143,6 +143,72 @@ isOneToOne: false
       referencedColumns: ["organization_id","user_id"]
     }
                   ]
+                },"interview_assignments": {
+                  Row: {
+                    "application_id": string,"created_at": string,"id": string,"interviewer_id": string,"organization_id": string,"state": string,"submitted_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "application_id": string,"created_at"?: string,"id"?: string,"interviewer_id": string,"organization_id": string,"state"?: string,"submitted_at"?: string | null
+                  }
+                  Update: {
+                    "application_id"?: string,"created_at"?: string,"id"?: string,"interviewer_id"?: string,"organization_id"?: string,"state"?: string,"submitted_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "interview_assignments_application_id_organization_id_fkey"
+      columns: ["application_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "applications"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "interview_assignments_organization_id_interviewer_id_fkey"
+      columns: ["organization_id","interviewer_id"]
+isOneToOne: false
+      referencedRelation: "memberships"
+      referencedColumns: ["organization_id","user_id"]
+    }
+                  ]
+                },"interview_evaluations": {
+                  Row: {
+                    "assignment_id": string,"author_name": string | null,"content": NonNullable<Json>,"revision": number,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assignment_id": string,"author_name"?: string | null,"content": NonNullable<Json>,"revision": number,"status": string,"updated_at": string
+                  }
+                  Update: {
+                    "assignment_id"?: string,"author_name"?: string | null,"content"?: NonNullable<Json>,"revision"?: number,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "interview_evaluations_assignment_id_fkey"
+      columns: ["assignment_id"]
+isOneToOne: true
+      referencedRelation: "interview_assignments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"interview_rubrics": {
+                  Row: {
+                    "cycle_id": string,"definition": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cycle_id": string,"definition": NonNullable<Json>
+                  }
+                  Update: {
+                    "cycle_id"?: string,"definition"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "interview_rubrics_cycle_id_fkey"
+      columns: ["cycle_id"]
+isOneToOne: true
+      referencedRelation: "cycles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"memberships": {
                   Row: {
                     "active": boolean,"display_name": string,"organization_id": string,"revision": number,"role": string,"user_id": string
@@ -292,11 +358,20 @@ isOneToOne: false
             "accept_staff_invitation":
 { Args: { "p_invitation_id": string,"p_token": string }; Returns: string
                            },
+"assign_interview":
+{ Args: { "p_application_id": string,"p_interviewer_id": string,"p_rubric"?: Json }; Returns: string
+                           },
+"close_interview":
+{ Args: { "p_assignment_id": string,"p_state": string }; Returns: string
+                           },
 "close_screening_assignment":
 { Args: { "p_assignment_id": string,"p_state": string }; Returns: string
                            },
 "commit_screening_assignments":
 { Args: { "p_application_ids": (string)[],"p_assignments": Json,"p_cycle_id": string,"p_org_id": string,"p_version": string }; Returns: number
+                           },
+"complete_interview":
+{ Args: { "p_application_id": string }; Returns: undefined
                            },
 "create_staff_invitation":
 { Args: { "p_email": string,"p_organization_id": string,"p_role": string }; Returns: {
@@ -407,6 +482,21 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "cycles"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"save_interview":
+{ Args: { "p_assignment_id": string,"p_content": Json,"p_revision": number,"p_submit"?: boolean }; Returns: {
+              "assignment_id": string,
+"author_name": string | null,
+"content": NonNullable<Json>,
+"revision": number,
+"status": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "interview_evaluations"
         isOneToOne: true
         isSetofReturn: false
       } },

@@ -1,0 +1,250 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import type postgres from 'postgres';
+import { CYCLE, draft, review, rubric } from '../scripts/fixtures';
+import type { login } from './auth';
+
+type Session = Awaited<ReturnType<typeof login>>;
+
+function ok<T>(result: { data: T; error: unknown }): NonNullable<T> {
+  assert.equal(result.error, null, JSON.stringify(result.error));
+  assert.notEqual(result.data, null);
+  return result.data!;
+}
+
+export async function testInterviews(
+  sql: ReturnType<typeof postgres>,
+  lead: Session,
+  first: Session,
+  second: Session,
+  interviewer: Session,
+  outsider: Session,
+  applicant: Session,
+) {
+  const org = randomUUID();
+  const cycle = randomUUID();
+  await sql`insert into public.organizations(id,slug,name,description,contact_email)
+    values(${org},${org},'Interview tests','Test','test@example.test')`;
+  await sql`insert into public.memberships(organization_id,user_id,role,display_name) values
+    (${org},${lead.user.id},'owner','Owner'),
+    (${org},${first.user.id},'reviewer','First reviewer'),
+    (${org},${second.user.id},'reviewer','Second reviewer'),
+    (${org},${interviewer.user.id},'reviewer','Interviewer')`;
+  await sql`insert into public.cycles(id,organization_id,slug,title,state,deadline,eligibility,subteams,form_definition)
+    select ${cycle},${org},'interviews','Interview cycle','open',now()+interval '1 day',
+      eligibility,subteams,form_definition from public.cycles where id=${CYCLE}`;
+  await sql`insert into public.cycle_rubrics(cycle_id,definition)
+    select ${cycle}, definition from public.cycle_rubrics where cycle_id=${CYCLE}`;
+
+  const app = ok(await applicant.client.rpc('start_application', { p_cycle_id: cycle }));
+  ok(await applicant.client.rpc('save_application', { p_id: app, p_revision: 0, p_data: draft() }));
+  const receipt = ok(
+    await applicant.client.rpc('submit_application', { p_id: app, p_revision: 1 }),
+  );
+  const assign = (actor: Session, member: Session, definition?: typeof rubric) =>
+    actor.client.rpc('assign_interview', {
+      p_application_id: app,
+      p_interviewer_id: member.user.id,
+      p_rubric: definition,
+    });
+  const decisionReady = (actor: Session) =>
+    actor.client.rpc('complete_interview', { p_application_id: app });
+  const workflow = async () =>
+    ok(
+      await lead.client.from('application_workflow').select('*').eq('application_id', app).single(),
+    );
+  const queue = async (actor: Session, mine = false) =>
+    ok(
+      await actor.client.rpc('staff_queue', {
+        p_org_id: org,
+        p_cycle_id: cycle,
+        p_my_reviews: mine,
+      }),
+    ) as {
+      rows: { completed: number; required: number; stage: string; myOpenInterview: boolean }[];
+      continueId: string | null;
+    };
+
+  assert.match(
+    (await assign(lead, interviewer, rubric)).error?.message ?? '',
+    /Complete screening/,
+  );
+  assert.ok((await decisionReady(lead)).error);
+  for (const actor of [first, second]) {
+    const [assignment] =
+      await sql`insert into public.review_assignments(organization_id,application_id,reviewer_id)
+      values(${org},${app},${actor.user.id}) returning id`;
+    ok(
+      await actor.client.rpc('save_review', {
+        p_assignment_id: assignment.id,
+        p_content: review(),
+        p_revision: 0,
+        p_submit: true,
+      }),
+    );
+  }
+  const frozen = await workflow();
+  assert.equal(frozen.stage, 'deliberation');
+
+  for (const actor of [first, outsider, applicant])
+    assert.ok((await assign(actor, interviewer, rubric)).error);
+  assert.ok((await assign(lead, outsider, rubric)).error);
+  assert.ok((await assign(lead, applicant, rubric)).error);
+  assert.ok((await assign(lead, interviewer, [])).error);
+  assert.ok((await assign(lead, interviewer)).error);
+  const concurrent = await Promise.all([
+    assign(lead, interviewer, rubric),
+    assign(lead, interviewer, rubric),
+  ]);
+  assert.equal(concurrent.filter((result) => !result.error).length, 1);
+  const original = concurrent.find((result) => !result.error)!.data!;
+  const myQueue = await queue(interviewer, true);
+  assert.equal(myQueue.rows.length, 1);
+  const { completed, required, stage, myOpenInterview } = myQueue.rows[0];
+  assert.deepEqual(
+    { completed, required, stage, myOpenInterview },
+    {
+      completed: 2,
+      required: 2,
+      stage: 'interview',
+      myOpenInterview: true,
+    },
+  );
+  assert.equal(myQueue.continueId, app);
+  await assert.rejects(
+    sql`update public.interview_rubrics set definition='[]' where cycle_id=${cycle}`,
+    /frozen/,
+  );
+
+  const privateDraft = review();
+  privateDraft.criteria.motivation.note = 'PRIVATE_INTERVIEW_DRAFT';
+  const evaluation = (actor: Session, assignmentId: string) =>
+    actor.client.from('interview_evaluations').select('*').eq('assignment_id', assignmentId);
+  const save = (
+    actor: Session,
+    assignmentId: string,
+    revision: number,
+    submit = false,
+    content = privateDraft,
+  ) =>
+    actor.client.rpc('save_interview', {
+      p_assignment_id: assignmentId,
+      p_revision: revision,
+      p_submit: submit,
+      p_content: content,
+    });
+  const close = (actor: Session, assignmentId: string, state: 'recused' | 'revoked') =>
+    actor.client.rpc('close_interview', { p_assignment_id: assignmentId, p_state: state });
+
+  assert.equal(ok(await save(interviewer, original, 0)).revision, 1);
+  assert.equal(ok(await evaluation(interviewer, original))[0].status, 'draft');
+  for (const actor of [lead, first, applicant, outsider]) {
+    assert.deepEqual(ok(await evaluation(actor, original)), []);
+    assert.ok((await save(actor, original, 1, true)).error);
+  }
+  assert.match(
+    (await save(interviewer, original, 0, true)).error?.message ?? '',
+    /Revision conflict/,
+  );
+  assert.ok((await decisionReady(lead)).error);
+  assert.ok((await close(first, original, 'recused')).error);
+  assert.ok((await close(interviewer, original, 'revoked')).error);
+  ok(await close(interviewer, original, 'recused'));
+  assert.equal((await queue(interviewer, true)).rows.length, 0);
+  assert.deepEqual(ok(await evaluation(interviewer, original)), []);
+  assert.ok((await save(interviewer, original, 1, true)).error);
+  assert.ok((await assign(lead, interviewer)).error);
+  assert.match(
+    (
+      await assign(
+        lead,
+        first,
+        rubric.map((criterion) => ({ ...criterion, name: 'Changed' })),
+      )
+    ).error?.message ?? '',
+    /frozen/,
+  );
+
+  const revoked = ok(await assign(lead, first));
+  ok(await close(lead, revoked, 'revoked'));
+  assert.ok((await save(first, revoked, 0, true)).error);
+  const deactivated = ok(await assign(lead, second));
+  ok(await save(second, deactivated, 0));
+  ok(
+    await lead.client.rpc('manage_membership', {
+      p_organization_id: org,
+      p_user_id: second.user.id,
+      p_revision: 0,
+      p_role: 'reviewer',
+      p_active: false,
+    }),
+  );
+  assert.ok((await save(second, deactivated, 1, true)).error);
+  assert.deepEqual(ok(await evaluation(second, deactivated)), []);
+  ok(
+    await lead.client.rpc('manage_membership', {
+      p_organization_id: org,
+      p_user_id: second.user.id,
+      p_revision: 1,
+      p_role: 'reviewer',
+      p_active: true,
+    }),
+  );
+  assert.ok((await save(second, deactivated, 1, true)).error);
+  assert.deepEqual(ok(await evaluation(second, deactivated)), []);
+
+  const final = ok(await assign(lead, lead));
+  const incomplete = review();
+  incomplete.recommendation = '';
+  assert.ok((await save(lead, final, 0, true, incomplete)).error);
+  const submitted = await Promise.all([save(lead, final, 0, true), save(lead, final, 0, true)]);
+  assert.deepEqual(ok(submitted[0]), ok(submitted[1]));
+  assert.match((await save(lead, final, 1)).error?.message ?? '', /immutable/);
+  assert.ok((await close(lead, final, 'revoked')).error);
+  await assert.rejects(
+    sql`delete from public.interview_evaluations where assignment_id=${final}`,
+    /immutable/,
+  );
+  assert.equal(ok(await evaluation(lead, final))[0].status, 'submitted');
+  for (const actor of [first, second, interviewer, applicant, outsider])
+    assert.deepEqual(ok(await evaluation(actor, final)), []);
+
+  ok(
+    await lead.client.rpc('manage_membership', {
+      p_organization_id: org,
+      p_user_id: interviewer.user.id,
+      p_revision: 0,
+      p_role: 'lead',
+      p_active: true,
+    }),
+  );
+  assert.equal(ok(await evaluation(interviewer, final))[0].status, 'submitted');
+  assert.deepEqual(ok(await evaluation(interviewer, original)), []);
+  assert.ok((await decisionReady(first)).error);
+  assert.equal((await decisionReady(lead)).error, null);
+  assert.equal((await decisionReady(lead)).error, null);
+  assert.deepEqual(await workflow(), { ...frozen, stage: 'decision_ready' });
+  const leadQueue = await queue(lead);
+  assert.equal(leadQueue.rows[0].completed, 2);
+  assert.equal(leadQueue.rows[0].required, 2);
+  const events = ok(
+    await lead.client.from('audit_events').select('event').eq('application_id', app),
+  );
+  assert.equal(events.filter(({ event }) => event === 'Interview evaluation submitted').length, 1);
+  assert.equal(
+    events.filter(({ event }) => event === 'Application marked decision-ready').length,
+    1,
+  );
+  assert.equal((await applicant.client.rpc('withdraw_application', { p_id: app })).error, null);
+  assert.ok((await decisionReady(lead)).error);
+  assert.ok((await assign(lead, lead)).error);
+  assert.deepEqual(ok(await evaluation(lead, final)), []);
+  assert.deepEqual(
+    ok(await applicant.client.from('applications').select('snapshot').eq('id', app).single())
+      .snapshot,
+    receipt.snapshot,
+  );
+  console.log(
+    'PASS interview stage guards, rubric freeze, access, recusal/revocation, races and screening isolation',
+  );
+}

@@ -30,10 +30,10 @@ export default async function CyclePage({
             <div className="subteam-list">
               {c.subteams.map((s) => (
                 <div key={s.id}>
-                  <h3>
+                  <h2 className="subteam-name">
                     {s.name}
                     <ArrowUpRight size={16} aria-hidden="true" />
-                  </h3>
+                  </h2>
                 </div>
               ))}
             </div>

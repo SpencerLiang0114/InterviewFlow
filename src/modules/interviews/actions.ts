@@ -1,0 +1,93 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { identity } from '@/modules/identity/service';
+import { failure } from '@/lib/action-error';
+import { reviewSchema, rubricDefinitionSchema, type Criterion } from '@/lib/domain';
+
+function refreshInterview(applicationId: string) {
+  revalidatePath(`/review/${applicationId}`);
+  revalidatePath('/workspace');
+}
+
+const assignment = z.object({
+  applicationId: z.uuid(),
+  interviewerId: z.uuid(),
+  rubric: rubricDefinitionSchema.optional(),
+});
+
+export async function assignInterview(input: {
+  applicationId: string;
+  interviewerId: string;
+  rubric?: Criterion[];
+}) {
+  const parsed = assignment.safeParse(input);
+  if (!parsed.success)
+    return failure({ message: 'Complete the interview rubric and choose an interviewer.' });
+  const { applicationId, interviewerId, rubric } = parsed.data;
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to assign an interview.' });
+  const { error } = await db.rpc('assign_interview', {
+    p_application_id: applicationId,
+    p_interviewer_id: interviewerId,
+    p_rubric: rubric,
+  });
+  if (error) return failure(error);
+  refreshInterview(applicationId);
+  return { ok: true as const };
+}
+
+export async function closeInterview(assignmentId: string, state: 'recused' | 'revoked') {
+  if (!z.uuid().safeParse(assignmentId).success || (state !== 'recused' && state !== 'revoked'))
+    return failure({ message: 'Invalid interview assignment transition' });
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to change the interview assignment.' });
+  const { data, error } = await db.rpc('close_interview', {
+    p_assignment_id: assignmentId,
+    p_state: state,
+  });
+  if (error) return failure(error);
+  refreshInterview(data);
+  return { ok: true as const };
+}
+
+export async function saveInterview(
+  applicationId: string,
+  assignmentId: string,
+  revision: number,
+  input: unknown,
+  submit: boolean,
+) {
+  const parsed = reviewSchema.safeParse(input);
+  if (
+    !parsed.success ||
+    !z.uuid().safeParse(applicationId).success ||
+    !z.uuid().safeParse(assignmentId).success ||
+    !z.number().int().nonnegative().safeParse(revision).success ||
+    typeof submit !== 'boolean'
+  )
+    return failure({ message: 'Invalid interview evaluation' });
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to save the interview evaluation.' });
+  const { data, error } = await db.rpc('save_interview', {
+    p_assignment_id: assignmentId,
+    p_revision: revision,
+    p_content: parsed.data,
+    p_submit: submit,
+  });
+  if (error) return failure(error);
+  if (submit) refreshInterview(applicationId);
+  return { ok: true as const, revision: data.revision };
+}
+
+export async function completeInterview(applicationId: string) {
+  if (!z.uuid().safeParse(applicationId).success)
+    return failure({ message: 'Interview unavailable' });
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to mark this application decision-ready.' });
+  const { error } = await db.rpc('complete_interview', { p_application_id: applicationId });
+  if (error) return failure(error);
+  refreshInterview(applicationId);
+  return { ok: true as const };
+}

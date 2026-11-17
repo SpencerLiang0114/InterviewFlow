@@ -2,18 +2,21 @@
 
 import { useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { closeInterview } from '@/modules/interviews/actions';
 import { closeScreeningAssignment } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 
-export function CloseScreeningAssignment({
+export function CloseAssignment({
   assignmentId,
   action,
+  kind = 'screening',
   reviewerName,
   returnTo,
   disabled,
 }: {
   assignmentId: string;
   action: 'recuse' | 'revoke';
+  kind?: 'screening' | 'interview';
   reviewerName?: string;
   returnTo?: string;
   disabled?: boolean;
@@ -24,6 +27,9 @@ export function CloseScreeningAssignment({
   const [pending, startTransition] = useTransition();
   const [failure, setFailure] = useState('');
   const recusing = action === 'recuse';
+  const interview = kind === 'interview';
+  const task = interview ? 'interview' : 'review';
+  const close = interview ? closeInterview : closeScreeningAssignment;
 
   return (
     <div>
@@ -34,7 +40,7 @@ export function CloseScreeningAssignment({
         disabled={pending || disabled}
         onClick={() => dialog.current?.showModal()}
       >
-        {recusing ? 'Recuse from review' : 'Revoke assignment'}
+        {recusing ? `Recuse from ${task}` : 'Revoke assignment'}
       </Button>
       <dialog
         ref={dialog}
@@ -47,10 +53,9 @@ export function CloseScreeningAssignment({
           if (!confirmed) return;
           setFailure('');
           startTransition(async () => {
-            const result = await closeScreeningAssignment(
-              assignmentId,
-              recusing ? 'recused' : 'revoked',
-            ).catch(() => null);
+            const result = await close(assignmentId, recusing ? 'recused' : 'revoked').catch(
+              () => null,
+            );
             if (!result?.ok) {
               setFailure(result?.error ?? 'The change could not be confirmed. Reload to check.');
             } else if (returnTo) {
@@ -60,12 +65,12 @@ export function CloseScreeningAssignment({
         }}
       >
         <h3 id={heading}>
-          {recusing ? 'Recuse from this review?' : `Revoke ${reviewerName}’s assignment?`}
+          {recusing ? `Recuse from this ${task}?` : `Revoke ${reviewerName}’s assignment?`}
         </h3>
         <p id={`${heading}-description`}>
           {recusing
-            ? 'You will lose access to this review task and the lead can assign a replacement.'
-            : 'This will close the review task and open a screening slot for a replacement.'}
+            ? `You will lose access to this ${task} task and the lead can assign a replacement.`
+            : `This will close the ${task} task and open a ${kind} slot for a replacement.`}
         </p>
         <form method="dialog" className="staff-actions">
           <Button type="submit" value="cancel" variant="outline" autoFocus>

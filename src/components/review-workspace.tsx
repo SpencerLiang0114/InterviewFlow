@@ -26,7 +26,8 @@ import { useAutosave } from '@/hooks/use-autosave';
 import { SaveStatus, Conflict } from '@/components/save-status';
 import { ReviewCriterion } from '@/components/review-criterion';
 import { ApplicationDocument } from '@/components/application-document';
-import { CloseScreeningAssignment } from '@/components/close-screening-assignment';
+import { CloseAssignment } from '@/components/close-assignment';
+import { InterviewWorkspace } from '@/components/interview-workspace';
 import { DiscussionThread } from '@/components/discussion-thread';
 import { ScreeningAssignments } from '@/components/screening-assignments';
 import { Button } from '@/components/ui/button';
@@ -90,7 +91,11 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
           <h2>{locked ? 'Submitted review' : 'Independent review'}</h2>
         </div>
         {!canReview && (
-          <p className="muted small">You are not assigned to review this application.</p>
+          <p className="muted small">
+            {data.interview?.own
+              ? 'No screening assignment.'
+              : 'You are not assigned to review this application.'}
+          </p>
         )}
       </div>
       {canReview ? (
@@ -221,7 +226,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
                   {busy ? 'Submitting…' : 'Submit'}
                   <Check size={16} />
                 </Button>
-                <CloseScreeningAssignment
+                <CloseAssignment
                   assignmentId={data.assignmentId!}
                   action="recuse"
                   returnTo={returnTo}
@@ -268,8 +273,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
                   <p className="assessment-label">
                     {peer.content.criteria[c.id]?.level === 'not_enough_evidence'
                       ? 'Not enough evidence'
-                      : c.levels.find((l) => l.value === peer.content.criteria[c.id]?.level)
-                          ?.label}
+                      : c.levels.find((l) => l.value === peer.content.criteria[c.id]?.level)?.label}
                   </p>
                   <p>{peer.content.criteria[c.id]?.note}</p>
                 </section>
@@ -407,7 +411,13 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
         <div className="reading-column">
           <div className="document-topline">
             <span className="badge subtle">
-              {queue.row.stage === 'deliberation' ? 'Ready to discuss' : 'Screening'}
+              {queue.row.stage === 'decision_ready'
+                ? 'Decision ready'
+                : queue.row.stage === 'interview'
+                  ? 'Interview'
+                  : queue.row.stage === 'deliberation'
+                    ? 'Ready to discuss'
+                    : 'Screening'}
             </span>
             <span>Submitted {formatDate(data.application.submittedAt, timezone)}</span>
           </div>
@@ -426,7 +436,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
                       {completed ? (
                         <span className="small muted">Submitted</span>
                       ) : (
-                        <CloseScreeningAssignment
+                        <CloseAssignment
                           assignmentId={id}
                           action="revoke"
                           reviewerName={name}
@@ -445,6 +455,15 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
                 />
               )}
             </section>
+          )}
+          {data.interview && (
+            <InterviewWorkspace
+              key={data.interview.assignment?.id ?? data.application.id}
+              data={data.interview}
+              applicationId={data.application.id}
+              stage={queue.row.stage}
+              returnTo={returnTo}
+            />
           )}
           <div className="discussion-column">{discussion}</div>
         </div>

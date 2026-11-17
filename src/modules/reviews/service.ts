@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { requireIdentity } from '@/modules/identity/service';
+import { readInterview } from '@/modules/interviews/service';
 import type { Criterion, ReviewContent, Submission } from '@/lib/domain';
 import type { Tables } from '@/lib/database.types';
 import { readFilters, type views } from '@/lib/queue';
@@ -65,6 +66,7 @@ export type StaffRow = {
   reviewers: { id: string; name: string }[];
   unlocked: boolean;
   myCompleted: boolean;
+  myOpenInterview: boolean;
 };
 export type StaffQueue = {
   rows: StaffRow[];
@@ -196,7 +198,9 @@ export async function reviewWorkspace(
   if (!queue) return null;
   if (workflow.error || rubric.error || assignment.error || occupied.error)
     throw new Error('Unable to load the review workspace.');
-  if (!workflow.data || !rubric.data || (!canManage && !assignment.data)) return null;
+  if (!workflow.data || !rubric.data) return null;
+  const interview = await readInterview(db, app, user.id, canManage, queue.row.stage);
+  if (!canManage && !assignment.data && !interview?.own) return null;
   const own = assignment.data
     ? await db
         .from('reviews')
@@ -235,6 +239,7 @@ export async function reviewWorkspace(
     own: own.data ? { ...own.data, content: own.data.content as unknown as ReviewContent } : null,
     rubric: rubric.data.definition as unknown as Criterion[],
     unlockedAt: workflow.data.discussion_unlocked_at,
+    interview,
     discussionPosts,
     peers: (peers.data ?? []).map((r) => ({
       ...r,

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { testCycleManagement } from './cycles.integration';
 import { testStaffManagement } from './staff.integration';
 import { testStaffInvitations } from './invitations.integration';
+import { testInterviews } from './interviews.integration';
 import { testStaffQueue } from './queue.integration';
 import { testScreeningAssignments } from './screening-assignments.integration';
 import postgres from 'postgres';
@@ -551,6 +552,7 @@ try {
     );
   });
   await testCycleManagement(lead, foreign, unassigned, applicant);
+  await testInterviews(sql, lead, r1, r2, unassigned, foreign, applicant);
   await testStaffManagement(sql, lead, r2, foreign);
   await testStaffInvitations(sql, lead.client, r2.client, foreign.client);
   await testStaffQueue(sql, lead.client, r1.client, foreign.client, applicant.client);

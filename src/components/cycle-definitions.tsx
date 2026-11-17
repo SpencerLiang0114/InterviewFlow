@@ -37,11 +37,6 @@ export function CycleDefinitions({
     ordered.splice(index + offset, 0, question);
     setQuestions(ordered);
   }
-  function updateCriterion(id: string, patch: Partial<Criterion>) {
-    setRubric(
-      rubric.map((criterion) => (criterion.id === id ? { ...criterion, ...patch } : criterion)),
-    );
-  }
   return (
     <>
       <h3>Application questions</h3>
@@ -164,6 +159,25 @@ export function CycleDefinitions({
       </Button>
 
       <h3>Reviewer rubric</h3>
+      <RubricFields rubric={rubric} setRubric={setRubric} />
+    </>
+  );
+}
+
+export function RubricFields({
+  rubric,
+  setRubric,
+}: {
+  rubric: Criterion[];
+  setRubric: (rubric: Criterion[]) => void;
+}) {
+  function updateCriterion(id: string, patch: Partial<Criterion>) {
+    setRubric(
+      rubric.map((criterion) => (criterion.id === id ? { ...criterion, ...patch } : criterion)),
+    );
+  }
+  return (
+    <>
       {rubric.map((criterion, index) => (
         <fieldset className="cycle-subteam" key={criterion.id}>
           <legend>Criterion {index + 1}</legend>
