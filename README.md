@@ -8,7 +8,7 @@ The app uses Next.js App Router, React, and TypeScript. Supabase provides Postgr
 
 - **M2 — Operate a recruitment cycle.** Teams can configure and publish cycles, manage staff, assign screening reviews, and discuss applications. [M2 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/1)
 - **M3 — Interviews, decisions, and notifications.** Interview evaluations, versioned decision publication, and the Resend notification integration are merged into `main`. Verification with live staging mailboxes is still pending for sign-in codes, receipts, invitations, and decision notices. [M3 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/2) · [Staging email verification](https://github.com/SpencerLiang0114/InterviewFlow/issues/14)
-- **M4 — Pilot-ready release.** Private PDF résumés and application retention are implemented. Persistent rate limits, activity and operational diagnostics, hosted deployment, backup restoration, and pilot acceptance remain open. [M4 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3)
+- **M4 — Pilot-ready release.** Private PDF résumés, application retention, and persistent rate limits are implemented. Activity and operational diagnostics, hosted deployment, backup restoration, and pilot acceptance remain open. [M4 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3)
 
 ## Run locally
 
@@ -23,7 +23,7 @@ pnpm dev
 
 Open the [Fieldwork Collective recruitment page](http://127.0.0.1:3000/teams/fieldwork/fall-2026). Sign in with a fictional `example.test` address and retrieve the one-time code from [Mailpit](http://127.0.0.1:54324). Supabase Auth sends local sign-in codes to Mailpit. The application notification worker captures its emails separately.
 
-`pnpm local:env` generates the ignored `.env.local` and `.env.worker.local` files from the local Supabase stack. Next.js uses the Supabase publishable key and the caller’s session for application data. Server-only credentials are used for résumé storage and the notification worker. Fixture tests and explicit administrator commands use `DATABASE_URL`.
+`pnpm local:env` generates the ignored `.env.local` and `.env.worker.local` files from the local Supabase stack. Next.js uses the Supabase publishable key and the caller’s session for application data. Server-only credentials protect résumé storage, OTP rate counters, and the notification worker. Fixture tests and explicit administrator commands use `DATABASE_URL`.
 
 ## Try the recruitment workflow
 
@@ -120,3 +120,4 @@ Integration tests exercise PostgreSQL permissions, separate email OTP sessions, 
 - [Product scope](docs/PRODUCT.md) and [design](docs/DESIGN.md)
 - [Implementation and verification history](docs/PLAN.md)
 - [M2 workflow review and screenshots](docs/M2-REVIEW.md)
+- [Rate limits and hosted Auth setup](docs/rate-limits.md)

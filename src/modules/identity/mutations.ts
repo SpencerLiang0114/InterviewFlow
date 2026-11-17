@@ -5,25 +5,54 @@ import { revalidatePath } from 'next/cache';
 import { database } from '@/lib/supabase/server';
 import { safeReturnPath } from '@/lib/domain';
 import { failure } from '@/lib/action-error';
+import { retryMessage } from '@/lib/rate-limit';
+import { serverAdmin } from '@/lib/supabase/admin';
 import { identity } from '@/modules/identity/service';
+
+const otpEmail = z.string().trim().toLowerCase().pipe(z.email().max(254));
+
+async function checkOtpBudget(operation: 'otp_send' | 'otp_verify', email: string) {
+  const result = await serverAdmin()?.rpc('take_otp_rate_limit', {
+    p_operation: operation,
+    p_email: email,
+  });
+  if (!result || result.error) return 'Sign-in is temporarily unavailable. Try again shortly.';
+  if (result.data > 0) return retryMessage(result.data);
+}
+
 export async function sendCode(email: string) {
-  const parsed = z.email().max(254).safeParse(email);
+  const parsed = otpEmail.safeParse(email);
   if (!parsed.success) return { ok: false as const, error: 'Enter a valid email address.' };
+  const limited = await checkOtpBudget('otp_send', parsed.data);
+  if (limited) return { ok: false as const, error: limited };
   const db = await database();
   const { error } = await db.auth.signInWithOtp({
     email: parsed.data,
     options: { shouldCreateUser: true },
   });
-  return error
-    ? { ok: false as const, error: 'The code could not be sent. Wait a moment and try again.' }
-    : { ok: true as const };
+  if (error?.status === 429) return { ok: false as const, error: retryMessage(60) };
+  if (error && (!error.status || error.status >= 500)) {
+    return { ok: false as const, error: 'The code could not be sent. Try again shortly.' };
+  }
+  // Account-specific Auth rejections get the same response as a send.
+  return { ok: true as const };
 }
 
 export async function verifyCode(email: string, token: string, next: string) {
-  if (!z.email().safeParse(email).success || !/^\d{6}$/.test(token))
+  const parsed = otpEmail.safeParse(email);
+  if (
+    !parsed.success ||
+    !z
+      .string()
+      .regex(/^\d{6}$/)
+      .safeParse(token).success
+  )
     return { ok: false as const, error: 'Enter the six-digit code from your email.' };
+  const limited = await checkOtpBudget('otp_verify', parsed.data);
+  if (limited) return { ok: false as const, error: limited };
   const db = await database();
-  const { error } = await db.auth.verifyOtp({ email, token, type: 'email' });
+  const { error } = await db.auth.verifyOtp({ email: parsed.data, token, type: 'email' });
+  if (error?.status === 429) return { ok: false as const, error: retryMessage(60) };
   if (error)
     return {
       ok: false as const,

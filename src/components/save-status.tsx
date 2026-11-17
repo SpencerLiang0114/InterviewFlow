@@ -7,7 +7,7 @@ export function SaveStatus({
   state: { kind: string; at?: string; message?: string };
   retry: () => void;
 }) {
-  const failed = state.kind === 'error' || state.kind === 'conflict';
+  const failed = state.kind === 'error' || state.kind === 'conflict' || state.kind === 'throttled';
   return (
     <div className={`save-status ${failed ? 'save-error' : ''}`} role="status" aria-live="polite">
       {failed ? (
@@ -28,7 +28,7 @@ export function SaveStatus({
               ? 'Another tab has newer changes'
               : state.kind === 'error'
                 ? 'Not saved — retry'
-                : 'Changes waiting to save'}
+                : (state.message ?? 'Changes waiting to save')}
       </span>
       {state.kind === 'error' && (
         <button type="button" className="text-button" onClick={retry}>

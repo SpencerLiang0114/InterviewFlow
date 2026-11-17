@@ -674,6 +674,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"take_otp_rate_limit":
+{ Args: { "p_email": string,"p_operation": string }; Returns: number
+                           },
 "waive_interview":
 { Args: { "p_application_id": string }; Returns: undefined
                            },

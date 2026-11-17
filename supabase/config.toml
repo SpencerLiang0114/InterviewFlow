@@ -206,9 +206,9 @@ anonymous_users = 30
 # Number of sessions that can be refreshed in a 5 minute interval per IP address.
 token_refresh = 150
 # Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
-sign_in_sign_ups = 200
+sign_in_sign_ups = 120
 # Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
-token_verifications = 200
+token_verifications = 90
 # Number of Web3 logins that can be made in a 5 minute interval per IP address.
 web3 = 30
 
@@ -232,12 +232,12 @@ secure_password_change = false
 # If enabled, users will need to provide their current password to change their password, unless
 # they signed in with a one-time password, magic link, or recovery link.
 # require_current_password = true
-# Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
+# Local Mailpit cooldown. Set hosted Auth to 60s (see docs/rate-limits.md).
 max_frequency = "1s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+otp_expiry = 600
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]

@@ -2,6 +2,7 @@ import 'server-only';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { database } from '@/lib/supabase/server';
+import { retryDelay, retryMessage } from '@/lib/rate-limit';
 import { identity } from '@/modules/identity/service';
 
 export async function listStaffInvitations(
@@ -29,7 +30,9 @@ export async function listStaffInvitations(
   }));
 }
 
-function invitationFailure(error: { code: string; message: string }) {
+function invitationFailure(error: { code: string; message: string; details: string }) {
+  const delay = retryDelay(error);
+  if (delay) return { ok: false as const, error: retryMessage(delay) };
   return {
     ok: false as const,
     error:
