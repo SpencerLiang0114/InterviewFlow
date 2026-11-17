@@ -47,14 +47,14 @@ isOneToOne: false
                   ]
                 },"audit_events": {
                   Row: {
-                    "actor_id": string | null,"application_id": string | null,"created_at": string,"cycle_id": string | null,"details": Json | null,"event": string,"id": number,"organization_id": string
+                    "actor_id": string | null,"application_id": string | null,"created_at": string,"cycle_id": string | null,"details": Json | null,"entity_version": number | null,"event": string,"id": number,"organization_id": string,"reference": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id"?: string | null,"application_id"?: string | null,"created_at"?: string,"cycle_id"?: string | null,"details"?: Json | null,"event": string,"id"?: never,"organization_id": string
+                    "actor_id"?: string | null,"application_id"?: string | null,"created_at"?: string,"cycle_id"?: string | null,"details"?: Json | null,"entity_version"?: number | null,"event": string,"id"?: never,"organization_id": string,"reference"?: string
                   }
                   Update: {
-                    "actor_id"?: string | null,"application_id"?: string | null,"created_at"?: string,"cycle_id"?: string | null,"details"?: Json | null,"event"?: string,"id"?: never,"organization_id"?: string
+                    "actor_id"?: string | null,"application_id"?: string | null,"created_at"?: string,"cycle_id"?: string | null,"details"?: Json | null,"entity_version"?: number | null,"event"?: string,"id"?: never,"organization_id"?: string,"reference"?: string
                   }
                   Relationships: [
                     {
@@ -403,6 +403,11 @@ isOneToOne: false
           Functions: {
             "accept_staff_invitation":
 { Args: { "p_invitation_id": string,"p_token": string }; Returns: string
+                           },
+"activity_timeline":
+{ Args: { "p_application_id"?: string,"p_org_id": string,"p_page"?: number }; Returns: {
+              "actor": string,"entity_id": string,"entity_name": string,"entity_type": string,"entity_version": number,"event": string,"occurred_at": string,"reference": string
+            }[]
                            },
 "assign_interview":
 { Args: { "p_application_id": string,"p_interviewer_id": string,"p_rubric"?: Json }; Returns: string

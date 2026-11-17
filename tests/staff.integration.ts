@@ -231,6 +231,7 @@ export async function testStaffManagement(
       .select('event,actor_id,details')
       .eq('organization_id', ORG)
       .eq('actor_id', lead.user.id)
+      .is('application_id', null)
       .order('id');
   assert.deepEqual(ok(await audits(lead.client)), [
     {
@@ -254,6 +255,24 @@ export async function testStaffManagement(
   ]);
   assert.equal(ok(await audits(reviewer.client)).length, 0);
   assert.equal(ok(await audits(foreign.client)).length, 0);
+  const activity = (client: Client) => client.rpc('activity_timeline', { p_org_id: ORG });
+  const organizationEvents = ok(await activity(lead.client));
+  for (const [event, version] of [
+    ['Membership deactivated', deactivated.revision],
+    ['Membership reactivated', deactivated.revision + 1],
+  ] as const) {
+    const row = organizationEvents.find(
+      (item) => item.event === event && item.entity_id === reviewer.user.id,
+    );
+    assert.equal(row?.entity_type, 'Membership');
+    assert.equal(row.entity_version, version);
+    assert.ok(row.actor);
+  }
+  assert.ok(organizationEvents.some(({ entity_type }) => entity_type === 'Cycle'));
+  assert.ok(organizationEvents.every(({ entity_type }) => entity_type !== 'Application'));
+  assert.ok(!JSON.stringify(organizationEvents).includes('form_definition'));
+  assert.deepEqual(ok(await activity(reviewer.client)), []);
+  assert.deepEqual(ok(await activity(foreign.client)), []);
   console.log(
     'PASS live revocation, preserved completed evidence and gate, reactivation, revision conflicts, and audit privacy',
   );

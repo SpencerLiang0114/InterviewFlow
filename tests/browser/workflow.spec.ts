@@ -64,6 +64,7 @@ test('leads can retry a failed notification from the workspace', async ({ page }
     await page.getByRole('link', { name: 'Notifications' }).click();
     await page.getByRole('link', { name: 'Staff invitations' }).click();
     const notification = page.getByRole('listitem').filter({ hasText: email });
+    await expect(notification.getByText(/Event ID [a-f0-9-]{36}/)).toBeVisible();
     await expect(notification.getByText('Send failed', { exact: true })).toBeVisible();
     await expect(page.locator('main')).not.toContainText(/#[a-f0-9]{64}/);
     await notification.getByRole('button', { name: 'Retry email' }).press('Enter');
@@ -629,6 +630,7 @@ test('owner previews and publishes a selected decision to the applicant portal',
     const application = applicant.getByRole('link', { name: new RegExp(applicantName(24)) });
     await expect(application).toContainText('Received');
     await application.click();
+    await expect(applicant).toHaveURL(`/applications/${id('application:24')}`);
     const decision = applicant.getByRole('region', { name: 'Decision', exact: true });
     await expect(decision).toHaveCount(0);
     expect(await applicant.content()).not.toContain('Updated kickoff details.');
@@ -648,6 +650,24 @@ test('owner previews and publishes a selected decision to the applicant portal',
         .getByRole('region', { name: 'Published', exact: true })
         .getByText('applicant24@example.test'),
     ).toBeVisible();
+
+    await page.goto(review(24));
+    await page.getByRole('link', { name: 'Application activity' }).click();
+    const activity = page.getByRole('region', { name: 'Application activity' });
+    await expect(activity.getByText('Decision published', { exact: true })).toBeVisible();
+    await expect(
+      activity.getByText('Application marked decision-ready', { exact: true }),
+    ).toBeVisible();
+    await expect(activity.getByText('Screening completed', { exact: true })).toBeVisible();
+    await expect(activity.getByText(/Version 1/)).toBeVisible();
+    await expect(activity.locator('time').first()).toHaveAttribute('datetime', /^\d{4}-/);
+    await expect(activity).not.toContainText('PRIVATE_DRAFT_DECISION_BROWSER');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    expect(
+      (await new AxeBuilder({ page }).include('#application-activity').analyze()).violations,
+    ).toEqual([]);
 
     await applicant.reload();
     await expect(decision).toContainText('Accepted · Build');
@@ -734,6 +754,10 @@ test('recusal and revocation free slots for independent replacement reviews', as
     await secondSlot.selectOption({ label: reviewerNames[4] });
     await management.getByRole('button', { name: 'Commit 2 assignments' }).click();
     await expect(openSlots).toHaveText('0 open screening slots');
+    const activity = lead.getByRole('region', { name: 'Application activity' });
+    await expect(activity.getByText('Screening reviewer recused', { exact: true })).toBeVisible();
+    await expect(activity.getByText('Screening assignment revoked', { exact: true })).toBeVisible();
+    await expect(activity.getByText('Screening reviewer assigned', { exact: true })).toHaveCount(2);
 
     await Promise.all([
       signIn(first, 'reviewer4@example.test', reviewPath),
@@ -896,6 +920,13 @@ test('owner maintains the public profile and closes then archives a published cy
   await expect(page.getByLabel('Cycle state')).toBeDisabled();
   await page.reload();
   await expect(page.getByLabel('Cycle state')).toHaveValue('archived');
+  await page.getByRole('link', { name: 'Activity', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Organization activity' })).toBeVisible();
+  const activity = page.getByRole('main').getByRole('list');
+  await expect(activity.getByText('Cycle archived', { exact: true })).toBeVisible();
+  await expect(activity.getByText('Cycle closed', { exact: true })).toBeVisible();
+  await expect(activity.getByText('Organization profile changed', { exact: true })).toBeVisible();
+  await expect(activity).not.toContainText('recruitment@example.test');
   await page.goto('/teams/lantern/fall-2026');
   await expect(page.getByText('Applications closed', { exact: true })).toBeVisible();
 

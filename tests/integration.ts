@@ -240,6 +240,17 @@ try {
       ).error,
     );
   });
+  await test('draft saves leave staff activity and its entry count unchanged', async () => {
+    for (const client of [lead.client, r1.client, r2.client]) {
+      const events = ok(
+        await client.rpc('activity_timeline', { p_org_id: ORG, p_application_id: app }),
+      );
+      assert.deepEqual(
+        events.map(({ event }) => event),
+        ['Application submitted'],
+      );
+    }
+  });
   await test('one submitted review is visible before the second completes', async () => {
     ok(
       await r1.client.rpc('save_review', {
@@ -343,6 +354,54 @@ try {
     await sql`update public.memberships set active=true where organization_id=${ORG} and user_id=${id('reviewer:1')}`;
     // Membership renewal does not revive revoked assignments.
     assert.equal(ok(await r1.client.from('applications').select('*').eq('id', app)).length, 0);
+  });
+  await test('application activity uses live access and excludes peer progress and contents', async () => {
+    const read = (client: typeof anon, orgId = ORG, page = 1) =>
+      client.rpc('activity_timeline', { p_org_id: orgId, p_application_id: app, p_page: page });
+    const manager = ok(await read(lead.client));
+    assert.deepEqual(manager.map((event) => event.event).sort(), [
+      'Application submitted',
+      'Independent review submitted',
+      'Independent review submitted',
+      'Screening assignment automatically revoked',
+      'Screening completed',
+    ]);
+    const submission = manager.find(({ event }) => event === 'Application submitted')!;
+    assert.equal(submission.actor, 'Applicant');
+    assert.equal(submission.entity_id, app);
+    assert.ok(submission.entity_version > 0);
+    assert.ok(Number.isFinite(Date.parse(submission.occurred_at)));
+    assert.match(submission.reference, /^[a-f0-9-]{36}$/);
+    const reviewer = ok(await read(r2.client));
+    assert.deepEqual(
+      reviewer.map(({ event }) => event),
+      ['Independent review submitted', 'Application submitted'],
+    );
+    assert.deepEqual(ok(await read(r2.client, ORG, 2)), []);
+    for (const client of [r1.client, applicant.client, unassigned.client, foreign.client]) {
+      assert.deepEqual(ok(await read(client)), []);
+    }
+    assert.deepEqual(ok(await read(lead.client, OTHER_ORG)), []);
+    assert.ok((await read(anon)).error);
+    assert.deepEqual(
+      ok(await r2.client.from('audit_events').select('id').eq('application_id', app)),
+      [],
+    );
+    for (const events of [manager, reviewer]) {
+      for (const entry of events) {
+        assert.deepEqual(Object.keys(entry).sort(), [
+          'actor',
+          'entity_id',
+          'entity_name',
+          'entity_type',
+          'entity_version',
+          'event',
+          'occurred_at',
+          'reference',
+        ]);
+      }
+      assert.ok(!JSON.stringify(events).includes('PRIVATE_DRAFT_SENTINEL'));
+    }
   });
   await test('open discussion is append-only, idempotent and subject to live access', async () => {
     const results = await Promise.all([

@@ -219,16 +219,40 @@ export async function testNotificationOutbox(
     );
 
     const ambiguous = await invite();
-    const ambiguousRun = await runNotificationBatch(worker, origin, async (id, message) => {
-      await capture(id, message);
-      throw new Error('simulated response loss containing provider details');
+    const warnings: string[] = [];
+    const originalWarn = console.warn;
+    const correlationId = randomUUID();
+    console.warn = (message: string) => warnings.push(message);
+    try {
+      const ambiguousRun = await runNotificationBatch(
+        worker,
+        origin,
+        async (id, message) => {
+          await capture(id, message);
+          throw new Error(JSON.stringify(message));
+        },
+        correlationId,
+      );
+      assert.equal(ambiguousRun.deferred, 1);
+    } finally {
+      console.warn = originalWarn;
+    }
+    assert.equal(warnings.length, 1);
+    const { timestamp, ...diagnostic } = JSON.parse(warnings[0]);
+    assert.ok(Number.isFinite(Date.parse(timestamp)));
+    assert.deepEqual(diagnostic, {
+      operation: 'notification.deliver',
+      correlation_id: correlationId,
+      event_id: ambiguous.id,
+      phase: 'dispatch',
+      category: 'provider_result_unknown',
+      retry: 'automatic',
     });
-    assert.equal(ambiguousRun.deferred, 1);
     assert.equal((await read(ambiguous.id)).failure_summary, 'provider_result_unknown');
     assert.ok((await read(ambiguous.id)).uncertain_since);
     assert.equal((await run()).claimed, 0);
     await forceDue(ambiguous.id);
-    assert.match(cli('worker:once'), /accepted: 1/);
+    assert.match(cli('worker:once'), /"accepted":1/);
     assert.equal((await read(ambiguous.id)).status, 'accepted');
     assert.deepEqual(
       (await readdir(directory)).sort(),

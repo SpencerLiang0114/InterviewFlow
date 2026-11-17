@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { identity } from '@/modules/identity/service';
 import { failure } from '@/lib/action-error';
+import { operationalFailure } from '@/lib/operational-diagnostics';
 import { decisionOutcomes, decisionTextLimit } from './model';
 
 const draftInput = z.object({
@@ -69,15 +70,23 @@ export async function publishDecisionSelection(
   if (!z.uuid().safeParse(cycleId).success)
     return failure({ message: 'Invalid recruitment cycle.' });
 
-  const { db, user } = await identity();
-  if (!user) return failure({ message: 'Sign in again to publish decisions.' });
-  const { data, error } = await db.rpc('publish_decisions', {
-    p_cycle_id: cycleId,
-    p_selection: selection.data,
-  });
-  if (error) return failure(error);
+  const context = { operation: 'decision.publish', cycleId } as const;
+  let count: number;
+  try {
+    const { db, user } = await identity();
+    if (!user) return failure({ message: 'Sign in again to publish decisions.' });
+    const { data, error } = await db.rpc('publish_decisions', {
+      p_cycle_id: cycleId,
+      p_selection: selection.data,
+    });
+    if (error) return operationalFailure(context, error);
+    count = data;
+  } catch {
+    return operationalFailure(context, null);
+  }
   revalidatePath('/workspace/decisions');
   revalidatePath('/dashboard');
   revalidatePath('/applications/[id]', 'page');
-  return { ok: true, count: data };
+  revalidatePath('/review/[id]', 'page');
+  return { ok: true, count };
 }

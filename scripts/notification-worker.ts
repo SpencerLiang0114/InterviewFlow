@@ -39,18 +39,51 @@ function messageFor(event: Delivery, origin: string): Message {
   }
 }
 
-export async function runNotificationBatch(db: WorkerClient, origin: string, send: Transport) {
+export async function runNotificationBatch(
+  db: WorkerClient,
+  origin: string,
+  send: Transport,
+  correlationId = randomUUID(),
+) {
+  function diagnostic(
+    phase: 'claim' | 'prepare' | 'dispatch' | 'finish',
+    category:
+      | 'database_error'
+      | 'missing_lease'
+      | 'delivery_skipped'
+      | 'stale_lease'
+      | Exclude<DeliveryResult['status'], 'accepted'>,
+    retry: 'next_run' | 'after_lease' | 'automatic' | 'check_status',
+    eventId?: string,
+  ) {
+    console.warn(
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        operation: 'notification.deliver',
+        correlation_id: correlationId,
+        event_id: eventId,
+        phase,
+        category,
+        retry,
+      }),
+    );
+  }
+
   const counts = { claimed: 0, accepted: 0, deferred: 0, failed: 0, skipped: 0 };
   for (let i = 0; i < batchSize; i++) {
     const claim = await db
       .rpc('claim_outbox_event')
       .abortSignal(AbortSignal.timeout(requestTimeout))
       .maybeSingle();
-    if (claim.error) throw new Error('Notification claim failed.');
+    if (claim.error) {
+      diagnostic('claim', 'database_error', 'next_run');
+      throw new Error('Notification claim failed.');
+    }
     if (!claim.data) break;
     counts.claimed++;
     const { id, lease_token } = claim.data;
     if (!lease_token) {
+      diagnostic('claim', 'missing_lease', 'check_status', id);
       counts.failed++;
       continue;
     }
@@ -59,8 +92,12 @@ export async function runNotificationBatch(db: WorkerClient, origin: string, sen
       .rpc('prepare_outbox_delivery', { p_id: id, p_lease_token: lease_token })
       .abortSignal(AbortSignal.timeout(requestTimeout))
       .maybeSingle();
-    if (delivery.error) throw new Error('Notification preparation failed.');
+    if (delivery.error) {
+      diagnostic('prepare', 'database_error', 'after_lease', id);
+      throw new Error('Notification preparation failed.');
+    }
     if (!delivery.data) {
+      diagnostic('prepare', 'delivery_skipped', 'check_status', id);
       counts.skipped++;
       continue;
     }
@@ -79,7 +116,20 @@ export async function runNotificationBatch(db: WorkerClient, origin: string, sen
         p_provider_email_id: result.status === 'accepted' ? result.providerEmailId : undefined,
       })
       .abortSignal(AbortSignal.timeout(requestTimeout));
-    if (finish.error) throw new Error('Notification outcome could not be recorded.');
+    if (finish.error) {
+      diagnostic('finish', 'database_error', 'after_lease', id);
+      throw new Error('Notification outcome could not be recorded.');
+    }
+    if (finish.data === null) {
+      diagnostic('finish', 'stale_lease', 'check_status', id);
+    } else if (result.status !== 'accepted') {
+      diagnostic(
+        'dispatch',
+        result.status,
+        finish.data === 'pending' ? 'automatic' : 'check_status',
+        id,
+      );
+    }
     switch (finish.data) {
       case 'accepted':
         counts.accepted++;

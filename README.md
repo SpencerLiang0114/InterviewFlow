@@ -8,7 +8,7 @@ The app uses Next.js App Router, React, and TypeScript. Supabase provides Postgr
 
 - **M2 — Operate a recruitment cycle.** Teams can configure and publish cycles, manage staff, assign screening reviews, and discuss applications. [M2 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/1)
 - **M3 — Interviews, decisions, and notifications.** Interview evaluations, versioned decision publication, and the Resend notification integration are merged into `main`. Verification with live staging mailboxes is still pending for sign-in codes, receipts, invitations, and decision notices. [M3 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/2) · [Staging email verification](https://github.com/SpencerLiang0114/InterviewFlow/issues/14)
-- **M4 — Pilot-ready release.** Private PDF résumés, application retention, and persistent rate limits are implemented. Activity and operational diagnostics, hosted deployment, backup restoration, and pilot acceptance remain open. [M4 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3)
+- **M4 — Pilot-ready release.** Private PDF résumés, application retention, persistent rate limits, and staff activity and operational diagnostics are implemented. Hosted deployment, backup restoration, and pilot acceptance remain open. [M4 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3)
 
 ## Run locally
 
@@ -120,4 +120,5 @@ Integration tests exercise PostgreSQL permissions, separate email OTP sessions, 
 - [Product scope](docs/PRODUCT.md) and [design](docs/DESIGN.md)
 - [Implementation and verification history](docs/PLAN.md)
 - [M2 workflow review and screenshots](docs/M2-REVIEW.md)
+- [Staff activity and operational diagnostics](docs/activity-diagnostics.md)
 - [Rate limits and hosted Auth setup](docs/rate-limits.md)

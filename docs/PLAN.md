@@ -136,3 +136,9 @@ Each publication appends a result version, an audit event, and a private `decisi
 Migration 015 backfills recipients for existing intents and snapshots them on new transactional enqueues. Receipts and invitations are one-time events per source. A decision notice carries its publication version. PostgreSQL grants the worker role access through dedicated RPCs. Claims use row locks with `SKIP LOCKED` and a fresh lease token, which also guards dispatch and completion. The worker generates each emailed invitation token from the invitation ID and a private database key, so it can replay a stable link without storing a plaintext token or replacing existing copy links.
 
 The local integration suite covers duplicate enqueues, concurrent claims, crash recovery, ambiguous results, backoff, terminal failures, operator retry, eligibility changes and source deletion. It runs the actual worker command in capture mode and redeems a captured invitation through verified OTP. See [Notification worker](../README.md#notification-worker) for local and hosted operation.
+
+## Milestone 4 — staff activity and operational diagnostics (#18)
+
+Migration 020 adds a paginated activity query and records the screening-complete transition and automatic assignment revocations. Owners and leads can open organization activity from the workspace and application activity from a submitted application's review page. Reviewers with live access to an application see its submission and their own assignment or review activity. The projection excludes review drafts, peer content, decision messages, and raw audit details.
+
+Submission, decision publication, notification retries, and worker failures emit structured diagnostics. The [operator runbook](activity-diagnostics.md) describes how to locate the relevant event and decide when a retry is safe.
