@@ -6,11 +6,7 @@ import { Denied } from '@/components/states';
 import { listStaffInvitations } from '@/modules/identity/invitations';
 import { staffHref, type SearchParams } from '@/lib/queue';
 
-export default async function StaffPage({
-  searchParams,
-}: {
-  searchParams: Promise<SearchParams>;
-}) {
+export default async function StaffPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const p = await searchParams;
   const context = await staffCycleContext(p.org, p.cycle, staffHref('/workspace/staff', p));
   if (!context)
@@ -41,7 +37,9 @@ export default async function StaffPage({
       tab="staff"
     >
       <section className="staff-directory">
-        <h1>Staff directory</h1>
+        <header className="management-heading">
+          <h1>Staff directory</h1>
+        </header>
         {invitations && (
           <StaffInvitations
             key={ctx.org.id}
@@ -50,38 +48,51 @@ export default async function StaffPage({
             invitations={invitations}
           />
         )}
-        <ul className="staff-list">
-          {members.map((member) => {
-            const canManage =
-              owner || (ctx.membership.role === 'lead' && member.role === 'reviewer');
-            const lastOwner = member.active && member.role === 'owner' && activeOwners === 1;
-            const ownMembership = member.user_id === ctx.user.id;
-            return (
-              <li key={member.user_id} className="staff-member">
-                <h2>
-                  {member.display_name}
-                  {ownMembership && <span className="small muted"> (you)</span>}
-                </h2>
-                <p className="staff-member-status" aria-live="polite">
-                  {member.role} · {member.active ? 'Active' : 'Inactive'}
-                </p>
-                {canManage &&
-                  (lastOwner ? (
-                    <p className="small muted">
-                      Assign another active owner before changing this membership.
-                    </p>
-                  ) : (
-                    <MembershipControls
-                      key={member.revision}
-                      member={member}
-                      canChangeRole={owner}
-                      ownMembership={ownMembership}
-                    />
-                  ))}
-              </li>
-            );
-          })}
-        </ul>
+        <section className="staff-roster" aria-labelledby="roster-heading">
+          <div className="management-section-heading">
+            <h2 id="roster-heading">Team members</h2>
+            <span className="small muted">
+              {members.filter((member) => member.active).length} active / {members.length} total
+            </span>
+          </div>
+          <ul className="staff-list">
+            {members.map((member) => {
+              const canManage =
+                owner || (ctx.membership.role === 'lead' && member.role === 'reviewer');
+              const lastOwner = member.active && member.role === 'owner' && activeOwners === 1;
+              const ownMembership = member.user_id === ctx.user.id;
+              return (
+                <li
+                  key={member.user_id}
+                  id={`staff-${member.user_id}`}
+                  tabIndex={-1}
+                  className="staff-member"
+                >
+                  <h3>
+                    {member.display_name}
+                    {ownMembership && <span className="small muted"> (you)</span>}
+                  </h3>
+                  <p className="staff-member-status" aria-live="polite">
+                    {member.role} · {member.active ? 'Active' : 'Inactive'}
+                  </p>
+                  {canManage &&
+                    (lastOwner ? (
+                      <p className="small muted">
+                        Assign another active owner before changing this membership.
+                      </p>
+                    ) : (
+                      <MembershipControls
+                        key={member.revision}
+                        member={member}
+                        canChangeRole={owner}
+                        ownMembership={ownMembership}
+                      />
+                    ))}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       </section>
     </WorkspaceShell>
   );

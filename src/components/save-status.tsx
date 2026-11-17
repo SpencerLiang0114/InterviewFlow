@@ -42,10 +42,7 @@ export function Conflict({ unsaved, onReload }: { unsaved: string; onReload: () 
   return (
     <div className="conflict-box" role="alert">
       <strong>This draft changed in another tab.</strong>
-      <p>
-        Your unsaved text is still here. Load the saved version to continue; a copy of this text
-        will stay below.
-      </p>
+      <p>Load the saved version to continue. Your unsaved text will stay below.</p>
       <details>
         <summary>View unsaved text to copy</summary>
         <textarea aria-label="Unsaved text to copy" readOnly value={unsaved} rows={8} />

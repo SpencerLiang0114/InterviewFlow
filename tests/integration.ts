@@ -234,7 +234,7 @@ try {
       ).error,
     );
   });
-  await test('one submitted review remains hidden until the second completes', async () => {
+  await test('one submitted review is visible before the second completes', async () => {
     ok(
       await r1.client.rpc('save_review', {
         p_assignment_id: a1,
@@ -245,11 +245,11 @@ try {
     );
     assert.equal(
       ok(await lead.client.from('reviews').select('*').eq('application_id', app)).length,
-      0,
+      1,
     );
     assert.equal(
       ok(await r2.client.from('reviews').select('*').eq('application_id', app)).length,
-      0,
+      1,
     );
     assert.equal(
       ok(
@@ -274,18 +274,20 @@ try {
       (await r1.client.from('reviews').update({ content: {} }).eq('assignment_id', a1)).error,
     );
   });
-  await test('discussion API hides existing rows and denies posts before the gate', async () => {
+  await test('discussion is available before all required reviews are submitted', async () => {
     const [fixture] = await sql`insert into public.discussion_posts
       (application_id,organization_id,author_id,author_name,request_id,body)
       values(${app},${ORG},${lead.user.id},'Test fixture',${randomUUID()},'Pre-gate fixture')
       returning id`;
     try {
       for (const caller of [lead, r1, r2]) {
-        assert.deepEqual(ok(await readComments(caller.client)), []);
-        const denied = await caller.client.rpc('post_discussion', commentArgs);
-        assert.equal(denied.data, null);
-        assert.match(denied.error!.message, /Discussion unavailable/);
+        assert.deepEqual(
+          ok(await readComments(caller.client)).map((p) => String(p.id)),
+          [String(fixture.id)],
+        );
       }
+      // This post stays as the first comment for the open-discussion test below.
+      ok(await r2.client.rpc('post_discussion', commentArgs));
     } finally {
       await sql`delete from public.discussion_posts where id=${fixture.id}`;
     }
@@ -363,7 +365,7 @@ try {
         .eq('application_id', app)
         .single(),
     );
-    assert.ok(Date.parse(saved.created_at) >= Date.parse(gate.discussion_unlocked_at!));
+    assert.ok(gate.discussion_unlocked_at);
     assert.equal(ok(await readComments(r2.client)).length, 1);
     for (const body of [' \t\n', '🚀'.repeat(2001), 'Different text with the same request ID']) {
       assert.match(

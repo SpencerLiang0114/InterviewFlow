@@ -1,5 +1,5 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { saveCycle, publishCycle, manageCycle, saveOrganizationProfile } from '@/app/actions';
@@ -21,9 +21,26 @@ import {
 
 type Cycle = Database['public']['Tables']['cycles']['Row'];
 type Organization = Database['public']['Tables']['organizations']['Row'];
-function SaveMessage({ message, conflict }: { message: string; conflict: boolean }) {
+function SaveMessage({
+  message,
+  conflict,
+  failed = false,
+}: {
+  message: string;
+  conflict: boolean;
+  failed?: boolean;
+}) {
+  const summary = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (failed) summary.current?.focus();
+  }, [failed, message]);
   return (
-    <div role="status" aria-live="polite">
+    <div
+      ref={summary}
+      tabIndex={-1}
+      className={`management-status${failed ? ' error-summary' : ''}`}
+      role={failed ? 'alert' : 'status'}
+    >
       {message}
       {conflict && (
         <p>
@@ -66,13 +83,31 @@ export function CycleEditor({
   const [showPreview, setShowPreview] = useState(initialPreview);
   const [message, setMessage] = useState('');
   const [conflict, setConflict] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  const editorHeading = useRef<HTMLHeadingElement>(null);
+  const wasPreview = useRef(initialPreview);
   const [pending, startTransition] = useTransition();
   const draft = !saved || saved.state === 'draft';
   const archived = saved?.state === 'archived';
+  useEffect(() => {
+    if (showPreview) previewHeading.current?.focus();
+    else if (wasPreview.current) editorHeading.current?.focus();
+    wasPreview.current = showPreview;
+  }, [showPreview]);
+  function markDirty() {
+    setDirty(true);
+    if (!conflict) {
+      setMessage('');
+      setFailed(false);
+    }
+  }
   function submit(form: FormData, preview: boolean) {
     startTransition(async () => {
       setMessage('');
       setConflict(false);
+      setFailed(false);
       try {
         const deadline =
           saved && form.get('deadline') === deadlineValue(saved.deadline)
@@ -103,6 +138,7 @@ export function CycleEditor({
                 ? `${label} ${index + 1} · ${String(field)}. ${issue.message}`
                 : issue.message,
             );
+            setFailed(true);
             return;
           }
         }
@@ -121,9 +157,11 @@ export function CycleEditor({
         if (!result.ok) {
           setMessage(result.error);
           setConflict(result.conflict);
+          setFailed(true);
           return;
         }
         setSaved(result.data);
+        setDirty(false);
         setMessage('Cycle saved.');
         if (!saved)
           router.replace(
@@ -133,6 +171,7 @@ export function CycleEditor({
         router.refresh();
       } catch {
         setMessage('Unable to save. Your changes are still here; try again.');
+        setFailed(true);
       }
     });
   }
@@ -142,11 +181,13 @@ export function CycleEditor({
     startTransition(async () => {
       setMessage('');
       setConflict(false);
+      setFailed(false);
       try {
         const result = await publishCycle(saved.id, saved.revision);
         if (!result.ok) {
           setMessage(result.error);
           setConflict(result.conflict);
+          setFailed(true);
           return;
         }
         setSaved(result.data);
@@ -156,21 +197,39 @@ export function CycleEditor({
         router.refresh();
       } catch {
         setMessage('Unable to confirm publication. Reload to check the cycle state.');
+        setFailed(true);
       }
     });
   }
   return (
     <section className="cycle-section" aria-labelledby="cycle-heading">
-      <h2 id="cycle-heading">{saved ? saved.title : 'Create a recruitment draft'}</h2>
-      <p className="section-description">
-        {draft
-          ? 'Drafts are private to your team. Save and preview the applicant form and reviewer rubric before publishing.'
-          : 'Published configuration is frozen. You can extend the deadline, close applications, then archive the cycle. Closing and archiving preserve applications and allow ongoing reviews to finish. Archive is permanent.'}
-      </p>
-      {!draft && saved && <Link href={`/teams/${orgSlug}/${saved.slug}`}>View public cycle</Link>}
+      <div className="management-section-heading">
+        <h2 id="cycle-heading" ref={editorHeading} tabIndex={-1}>
+          {saved ? saved.title : 'Create a recruitment draft'}
+        </h2>
+        <span className="badge subtle">{saved?.state ?? 'New draft'}</span>
+      </div>
+      {!draft && saved && (
+        <Link className="text-button" href={`/teams/${orgSlug}/${saved.slug}`}>
+          View public cycle
+        </Link>
+      )}
+      <SaveMessage
+        message={
+          pending
+            ? showPreview
+              ? 'Publishing…'
+              : 'Saving…'
+            : message ||
+              (dirty ? 'Unsaved changes' : saved ? 'Saved version' : 'Draft not saved yet')
+        }
+        conflict={conflict}
+        failed={failed}
+      />
       <form
         hidden={draft && showPreview}
         aria-labelledby="cycle-heading"
+        onChange={markDirty}
         onSubmit={(event) => {
           event.preventDefault();
           const submitter = (event.nativeEvent as SubmitEvent).submitter;
@@ -178,69 +237,74 @@ export function CycleEditor({
         }}
       >
         <fieldset disabled={pending || archived} className="plain-fieldset">
-          <div className="field">
-            <label htmlFor="cycle-title">Title</label>
-            <input
-              id="cycle-title"
-              name="title"
-              required
-              maxLength={160}
-              defaultValue={cycle?.title}
-              readOnly={!draft}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="cycle-slug">Cycle slug</label>
-            <input
-              id="cycle-slug"
-              name="slug"
-              required
-              maxLength={80}
-              pattern="[a-z0-9]+(-[a-z0-9]+)*"
-              defaultValue={cycle?.slug}
-              readOnly={!draft}
-            />
-            <p className="field-hint">
-              Lowercase letters and numbers, separated by hyphens. Unique within your team.
-            </p>
-          </div>
-          <div className="field">
-            <label htmlFor="cycle-eligibility">Eligibility</label>
-            <textarea
-              id="cycle-eligibility"
-              name="eligibility"
-              required
-              maxLength={4000}
-              defaultValue={cycle?.eligibility}
-              readOnly={!draft}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="cycle-timezone">Display timezone</label>
-            <input
-              id="cycle-timezone"
-              name="timezone"
-              required
-              defaultValue={cycle?.timezone ?? 'America/New_York'}
-              readOnly={!draft}
-            />
-            <p className="field-hint">Use a timezone such as America/New_York or Europe/London.</p>
-          </div>
-          <div className="field">
-            <label htmlFor="cycle-deadline">Deadline (UTC)</label>
-            <input
-              id="cycle-deadline"
-              name="deadline"
-              type="datetime-local"
-              required
-              defaultValue={cycle ? deadlineValue(cycle.deadline) : ''}
-              min={!draft && saved ? deadlineValue(saved.deadline) : undefined}
-            />
-            <p className="field-hint">
-              Enter UTC time. Applicants see the deadline in the display timezone.
-              {saved &&
-                ` Saved: ${formatDate(saved.deadline, saved.timezone)} (${saved.timezone}).`}
-            </p>
+          <h3>Cycle details</h3>
+          <div className="cycle-metadata">
+            <div className="field">
+              <label htmlFor="cycle-title">Title</label>
+              <input
+                id="cycle-title"
+                name="title"
+                required
+                maxLength={160}
+                defaultValue={cycle?.title}
+                readOnly={!draft}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="cycle-slug">Cycle slug</label>
+              <input
+                id="cycle-slug"
+                name="slug"
+                required
+                maxLength={80}
+                pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                defaultValue={cycle?.slug}
+                readOnly={!draft}
+              />
+              <p className="field-hint">
+                Lowercase letters and numbers, separated by hyphens. Unique within your team.
+              </p>
+            </div>
+            <div className="field full-width">
+              <label htmlFor="cycle-eligibility">Eligibility</label>
+              <textarea
+                id="cycle-eligibility"
+                name="eligibility"
+                required
+                maxLength={4000}
+                defaultValue={cycle?.eligibility}
+                readOnly={!draft}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="cycle-timezone">Display timezone</label>
+              <input
+                id="cycle-timezone"
+                name="timezone"
+                required
+                defaultValue={cycle?.timezone ?? 'America/New_York'}
+                readOnly={!draft}
+              />
+              <p className="field-hint">
+                Use a timezone such as America/New_York or Europe/London.
+              </p>
+            </div>
+            <div className="field">
+              <label htmlFor="cycle-deadline">Deadline (UTC)</label>
+              <input
+                id="cycle-deadline"
+                name="deadline"
+                type="datetime-local"
+                required
+                defaultValue={cycle ? deadlineValue(cycle.deadline) : ''}
+                min={!draft && saved ? deadlineValue(saved.deadline) : undefined}
+              />
+              {saved && (
+                <p className="field-hint">
+                  Saved: {formatDate(saved.deadline, saved.timezone)} ({saved.timezone})
+                </p>
+              )}
+            </div>
           </div>
           <h3>Subteams</h3>
           {subteams.map((s, index) => (
@@ -272,7 +336,10 @@ export function CycleEditor({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setSubteams(subteams.filter((_, i) => i !== index))}
+                  onClick={() => {
+                    markDirty();
+                    setSubteams(subteams.filter((_, i) => i !== index));
+                  }}
                 >
                   Remove subteam {index + 1}
                 </Button>
@@ -283,7 +350,10 @@ export function CycleEditor({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setSubteams([...subteams, { id: '', name: '', description: '' }])}
+              onClick={() => {
+                markDirty();
+                setSubteams([...subteams, { id: '', name: '', description: '' }]);
+              }}
             >
               Add subteam
             </Button>
@@ -291,9 +361,15 @@ export function CycleEditor({
           {draft && (
             <CycleDefinitions
               questions={questions}
-              setQuestions={setQuestions}
+              setQuestions={(next) => {
+                markDirty();
+                setQuestions(next);
+              }}
               rubric={criteria}
-              setRubric={setCriteria}
+              setRubric={(next) => {
+                markDirty();
+                setCriteria(next);
+              }}
             />
           )}
           {!draft && (
@@ -301,12 +377,8 @@ export function CycleEditor({
               <label htmlFor="cycle-state">Cycle state</label>
               <select id="cycle-state" name="state" defaultValue={saved!.state} key={saved!.state}>
                 <option value={saved!.state}>{saved!.state}</option>
-                {saved!.state === 'open' && (
-                  <option value="closed">closed — stop applications and submissions</option>
-                )}
-                {saved!.state === 'closed' && (
-                  <option value="archived">archived — permanent</option>
-                )}
+                {saved!.state === 'open' && <option value="closed">closed</option>}
+                {saved!.state === 'closed' && <option value="archived">archived</option>}
               </select>
             </div>
           )}
@@ -326,7 +398,9 @@ export function CycleEditor({
       </form>
       {draft && showPreview && saved && (
         <section aria-labelledby="cycle-preview-heading">
-          <h3 id="cycle-preview-heading">Preview and publish</h3>
+          <h3 id="cycle-preview-heading" ref={previewHeading} tabIndex={-1}>
+            Preview and publish
+          </h3>
           <CyclePreview
             questions={saved.form_definition as unknown as Question[]}
             subteams={saved.subteams as unknown as Subteam[]}
@@ -345,6 +419,7 @@ export function CycleEditor({
                 setShowPreview(false);
                 setMessage('');
                 setConflict(false);
+                setFailed(false);
               }}
             >
               Back to editing
@@ -355,7 +430,6 @@ export function CycleEditor({
           </div>
         </section>
       )}
-      <SaveMessage message={message} conflict={conflict} />
     </section>
   );
 }
@@ -363,17 +437,27 @@ export function OrganizationEditor({ organization }: { organization: Organizatio
   const [revision, setRevision] = useState(organization.revision);
   const [message, setMessage] = useState('');
   const [conflict, setConflict] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [pending, startTransition] = useTransition();
   return (
     <section className="cycle-section" aria-labelledby="profile-heading">
       <h2 id="profile-heading">Public organization profile</h2>
       <form
+        onChange={() => {
+          setDirty(true);
+          if (!conflict) {
+            setMessage('');
+            setFailed(false);
+          }
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
           startTransition(async () => {
             setMessage('');
             setConflict(false);
+            setFailed(false);
             try {
               const result = await saveOrganizationProfile(
                 organization.id,
@@ -384,12 +468,15 @@ export function OrganizationEditor({ organization }: { organization: Organizatio
               if (!result.ok) {
                 setMessage(result.error);
                 setConflict(result.conflict);
+                setFailed(true);
                 return;
               }
               setRevision(result.data.revision);
+              setDirty(false);
               setMessage('Public profile saved.');
             } catch {
               setMessage('Unable to save. Your changes are still here; try again.');
+              setFailed(true);
             }
           });
         }}
@@ -417,7 +504,15 @@ export function OrganizationEditor({ organization }: { organization: Organizatio
           </div>
           <Button type="submit">{pending ? 'Saving…' : 'Save public profile'}</Button>
         </fieldset>
-        <SaveMessage message={message} conflict={conflict} />
+        <SaveMessage
+          message={
+            pending
+              ? 'Saving…'
+              : message || (dirty ? 'Unsaved profile changes' : 'Saved public profile')
+          }
+          conflict={conflict}
+          failed={failed}
+        />
       </form>
     </section>
   );

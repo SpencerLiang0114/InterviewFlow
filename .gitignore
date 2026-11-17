@@ -4,7 +4,8 @@ node_modules/
 !.env.example
 playwright-report/
 test-results/
-docs/screenshots/
+docs/screenshots/*
+!docs/screenshots/issue-32/
 coverage/
 *.log
 *.tsbuildinfo

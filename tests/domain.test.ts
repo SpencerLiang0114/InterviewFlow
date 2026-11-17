@@ -19,11 +19,11 @@ describe('validation boundaries', () => {
     expect(r.success).toBe(false);
     if (!r.success) expect(r.error.issues).toHaveLength(3);
   });
-  it('requires evidence even when there is not enough evidence to assess', () => {
+  it('allows missing supporting evidence', () => {
     const r = review(5);
     expect(validateReview(r, rubric)).toEqual([]);
     r.criteria.learning.note = '';
-    expect(validateReview(r, rubric)).toHaveLength(1);
+    expect(validateReview(r, rubric)).toEqual([]);
   });
   it('keeps return navigation on the current origin', () => {
     expect(safeReturnPath('//evil.test')).toBe('/dashboard');

@@ -49,9 +49,17 @@ export default async function CyclesPage({
       tab="cycles"
     >
       <div className="cycle-management">
-        <h1>Cycles &amp; public profile</h1>
+        <header className="management-heading">
+          <h1>Cycles &amp; public profile</h1>
+        </header>
         <nav className="org-switcher" aria-label="Recruitment cycles">
-          <Link href={`/workspace/cycles?org=${ctx.org.id}&cycle=new`}>Create draft</Link>
+          <Link
+            className="button secondary"
+            aria-current={p.cycle === 'new' ? 'page' : undefined}
+            href={`/workspace/cycles?org=${ctx.org.id}&cycle=new`}
+          >
+            Create draft
+          </Link>
           {cycles.data.map((c) => (
             <Link
               key={c.id}
@@ -71,11 +79,6 @@ export default async function CyclesPage({
             rubric={(rubric?.data?.definition ?? []) as unknown as Criterion[]}
             initialPreview={p.preview === '1'}
           />
-        )}
-        {!p.cycle && (
-          <p className="section-description">
-            Choose a saved cycle to manage it, or create a private draft.
-          </p>
         )}
         <OrganizationEditor key={ctx.org.id} organization={profile.data} />
       </div>

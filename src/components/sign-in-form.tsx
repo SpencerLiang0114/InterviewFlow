@@ -48,7 +48,7 @@ export function SignInForm({ next }: { next: string }) {
       {sent && (
         <>
           <p className="notice" role="status">
-            We sent a one-time code to {email}. Enter it below to continue.
+            Code sent to {email}.
           </p>
           <label htmlFor="code">Six-digit code</label>
           <input
@@ -82,7 +82,7 @@ export function SignInForm({ next }: { next: string }) {
             setError('');
           }}
         >
-          Use a different email or request a new code
+          Use a different email
         </button>
       )}
     </form>

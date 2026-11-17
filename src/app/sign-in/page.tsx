@@ -11,15 +11,9 @@ export default async function SignIn({
     <main id="main" className="auth-page">
       <Brand />
       <div className="auth-card">
-        <h1>A good place to start</h1>
-        <p className="muted">
-          Sign in to your applications and team workspace with a code sent to your email.
-        </p>
+        <h1>Sign in</h1>
         <SignInForm next={safeReturnPath(next)} />
       </div>
-      <p className="small muted">
-        Your email verifies your identity. Team access is granted separately.
-      </p>
     </main>
   );
 }

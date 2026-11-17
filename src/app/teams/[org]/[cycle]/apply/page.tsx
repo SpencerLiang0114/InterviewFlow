@@ -14,14 +14,8 @@ export default async function Apply({
     <>
       <PublicHeader />
       <main id="main" className="state-page">
-        <h1>Your application starts here</h1>
-        <p>
-          {c.org.name} · {c.title}
-        </p>
-        <p>
-          We’ll save your progress as you write. You’ll review the complete application before
-          submitting.
-        </p>
+        <h1>{c.title}</h1>
+        <p>{c.org.name}</p>
         <StartApplication cycleId={c.id} />
       </main>
     </>

@@ -89,13 +89,9 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
           <ClipboardCheck size={18} />
           <h2>{locked ? 'Submitted review' : 'Independent review'}</h2>
         </div>
-        <p className="muted small">
-          {locked
-            ? 'Your evaluation is locked.'
-            : canReview
-              ? 'Only you can see this draft.'
-              : 'You are not assigned to review this application.'}
-        </p>
+        {!canReview && (
+          <p className="muted small">You are not assigned to review this application.</p>
+        )}
       </div>
       {canReview ? (
         <>
@@ -112,6 +108,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
             <SaveStatus state={saver.state} retry={() => void saver.flush()} />
           )}
           <form
+            id="review-form"
             onBlur={() => {
               if (!locked) void saver.flush();
             }}
@@ -211,110 +208,83 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
                 </select>
               </div>
             </fieldset>
-            {!locked && (
-              <div className="review-submit">
-                <p className="small muted">
-                  Submitting locks this evaluation. Check your evidence before continuing.
-                </p>
-                <Button type="submit" disabled={busy || saver.state.kind === 'conflict'}>
-                  {busy
-                    ? 'Submitting review…'
-                    : nextReviewId
-                      ? 'Submit review and open next'
-                      : 'Submit review'}
-                  <Check size={16} />
-                </Button>
-                {saver.state.kind === 'error' && (
-                  <p role="alert" className="error-text">
-                    {saver.state.message}
-                  </p>
-                )}
-              </div>
-            )}
           </form>
           {!locked && (
-            <CloseScreeningAssignment
-              assignmentId={data.assignmentId!}
-              action="recuse"
-              returnTo={returnTo}
-              disabled={busy}
-            />
+            <div className="review-footer">
+              <div className="review-actions">
+                <Button
+                  form="review-form"
+                  type="submit"
+                  className="review-submit-button"
+                  disabled={busy || saver.state.kind === 'conflict'}
+                >
+                  {busy ? 'Submitting…' : 'Submit'}
+                  <Check size={16} />
+                </Button>
+                <CloseScreeningAssignment
+                  assignmentId={data.assignmentId!}
+                  action="recuse"
+                  returnTo={returnTo}
+                  disabled={busy}
+                />
+              </div>
+              {saver.state.kind === 'error' && (
+                <p role="alert" className="error-text">
+                  {saver.state.message}
+                </p>
+              )}
+            </div>
           )}
         </>
-      ) : (
-        <p className="notice">
-          The lead can follow completion progress and read evidence once all required reviewers have
-          submitted.
-        </p>
-      )}
+      ) : null}
     </section>
   );
   const discussion = (
     <section className="discussion-panel" aria-label="Discussion">
       <div className="panel-heading">
         <MessageSquare size={18} />
-        <h2>{data.unlockedAt ? 'Independent perspectives' : 'Independent reviews come first'}</h2>
+        <h2>Independent perspectives</h2>
       </div>
-      {data.unlockedAt ? (
-        <>
-          <p className="muted">
-            All {queue.row.required} required reviews are complete. Screening contributions were
-            locked on {formatDate(data.unlockedAt, timezone)}.
-          </p>
-          <div className="peer-grid">
-            {data.peers.map((peer) => (
-              <article className="peer-review" key={peer.id}>
-                <div className="peer-heading">
-                  <span className="avatar">
-                    {peer.author_name
-                      ?.split(' ')
-                      .map((w) => w[0])
-                      .join('')}
-                  </span>
-                  <div>
-                    <strong>{peer.author_name}</strong>
-                    <p className="small muted">{formatDate(peer.submitted_at!, timezone)}</p>
-                  </div>
-                  <LockKeyhole size={15} />
+      {data.peers.length ? (
+        <div className="peer-grid">
+          {data.peers.map((peer) => (
+            <article className="peer-review" key={peer.id}>
+              <div className="peer-heading">
+                <span className="avatar">
+                  {peer.author_name
+                    ?.split(' ')
+                    .map((w) => w[0])
+                    .join('')}
+                </span>
+                <div>
+                  <strong>{peer.author_name}</strong>
+                  <p className="small muted">{formatDate(peer.submitted_at!, timezone)}</p>
                 </div>
-                <span className="badge green">{recommendations[peer.content.recommendation]}</span>
-                {data.rubric.map((c) => (
-                  <section key={c.id}>
-                    <h3>{c.name}</h3>
-                    <p className="assessment-label">
-                      {peer.content.criteria[c.id]?.level === 'not_enough_evidence'
-                        ? 'Not enough evidence'
-                        : c.levels.find((l) => l.value === peer.content.criteria[c.id]?.level)
-                            ?.label}
-                    </p>
-                    <p>{peer.content.criteria[c.id]?.note}</p>
-                  </section>
-                ))}
-              </article>
-            ))}
-          </div>
-        </>
-      ) : (
-        <div className="peer-locked">
-          <LockKeyhole size={22} />
-          <p>
-            <strong>
-              Discussion and peer reviews unlock when all required reviews are submitted.
-            </strong>
-          </p>
-          <p className="muted">
-            {queue.row.completed} of {queue.row.required} reviews submitted. Each reviewer gets
-            space to form an independent perspective.
-          </p>
+              </div>
+              <span className="badge green">{recommendations[peer.content.recommendation]}</span>
+              {data.rubric.map((c) => (
+                <section key={c.id}>
+                  <h3>{c.name}</h3>
+                  <p className="assessment-label">
+                    {peer.content.criteria[c.id]?.level === 'not_enough_evidence'
+                      ? 'Not enough evidence'
+                      : c.levels.find((l) => l.value === peer.content.criteria[c.id]?.level)
+                          ?.label}
+                  </p>
+                  <p>{peer.content.criteria[c.id]?.note}</p>
+                </section>
+              ))}
+            </article>
+          ))}
         </div>
+      ) : (
+        <p className="muted">No submitted reviews yet.</p>
       )}
-      {data.discussionPosts !== undefined && (
-        <DiscussionThread
-          applicationId={data.application.id}
-          posts={data.discussionPosts}
-          timezone={timezone}
-        />
-      )}
+      <DiscussionThread
+        applicationId={data.application.id}
+        posts={data.discussionPosts}
+        timezone={timezone}
+      />
     </section>
   );
   return (

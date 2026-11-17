@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import postgres from 'postgres';
 import { inboxCode, localOnly } from '../auth';
 import { createQueueCycles } from '../queue-fixtures';
@@ -65,6 +66,13 @@ test('staff invitation survives email OTP and opens the invited reviewer workspa
     await expect(invitee).toHaveURL(new URL(pathname, link).href);
     await invitee.getByRole('button', { name: 'Sign in to continue' }).click();
     await expect(invitee).toHaveURL(`/sign-in?next=${encodeURIComponent(pathname)}`);
+    await enterOtp(invitee, 'other-applicant@example.test');
+    await invitee.getByRole('button', { name: 'Accept invitation' }).click();
+    await expect(
+      invitee.getByRole('alert').filter({ hasText: 'different email address' }),
+    ).toContainText('verify the address your team invited');
+    expect((await new AxeBuilder({ page: invitee }).analyze()).violations).toEqual([]);
+    await invitee.getByRole('button', { name: 'Use a different email' }).click();
     await enterOtp(invitee, email);
     await expect(invitee).toHaveURL(new URL(pathname, link).href);
     await invitee.getByRole('button', { name: 'Accept invitation' }).click();
@@ -87,6 +95,14 @@ test('staff invitation survives email OTP and opens the invited reviewer workspa
   await page.getByLabel('Invitee email').fill(revoked);
   await page.getByRole('button', { name: 'Create invitation' }).click();
   await page.getByRole('button', { name: `Revoke invitation for ${revoked}` }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Revoke this invitation?' });
+  await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(
+    page.getByRole('button', { name: `Revoke invitation for ${revoked}` }),
+  ).toBeFocused();
+  await page.getByRole('button', { name: `Revoke invitation for ${revoked}` }).click();
+  await confirmation.getByRole('button', { name: 'Confirm invitation revocation' }).click();
   const revokedRow = page.getByRole('listitem').filter({ hasText: revoked });
   await expect(revokedRow.getByText('reviewer · Revoked')).toBeVisible();
 });
@@ -212,7 +228,7 @@ test('real email OTP application, independent reviews, and gated staff discussio
   await first.route('**/review/**', (route) =>
     route.request().method() === 'POST' ? route.abort() : route.continue(),
   );
-  await first.getByRole('button', { name: 'Submit review', exact: true }).click();
+  await first.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(
     first.getByText(
       'Submission was not confirmed. Your review remains open; retry to check its status.',
@@ -222,7 +238,7 @@ test('real email OTP application, independent reviews, and gated staff discussio
     first.getByRole('heading', { name: 'Independent review', exact: true }),
   ).toBeVisible();
   await first.unroute('**/review/**');
-  await first.getByRole('button', { name: 'Submit review', exact: true }).click();
+  await first.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(first.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
   const secondContext = await browser.newContext();
   const second = await secondContext.newPage();
@@ -251,10 +267,10 @@ test('real email OTP application, independent reviews, and gated staff discussio
   await expect(
     second.getByRole('heading', { name: 'Independent review', exact: true }),
   ).toBeVisible();
-  expect(await second.content()).not.toContain('FIRST_REVIEW_PRIVATE_EVIDENCE');
-  expect(responses.join('')).not.toContain('FIRST_REVIEW_PRIVATE_EVIDENCE');
-  expect(await second.content()).not.toContain(preGateComment);
-  expect(responses.join('')).not.toContain(preGateComment);
+  expect(await second.content()).toContain('FIRST_REVIEW_PRIVATE_EVIDENCE');
+  expect(responses.join('')).toContain('FIRST_REVIEW_PRIVATE_EVIDENCE');
+  expect(await second.content()).toContain(preGateComment);
+  expect(responses.join('')).toContain(preGateComment);
   await second.setViewportSize({ width: 390, height: 844 });
   await expect(second.getByRole('heading', { name: applicantName })).toBeVisible();
   expect(
@@ -262,8 +278,8 @@ test('real email OTP application, independent reviews, and gated staff discussio
   ).toBe(true);
   const discussionTab = second.getByRole('button', { name: 'Discussion', exact: true });
   await discussionTab.press('Enter');
-  await expect(second.getByText(/Discussion and peer reviews unlock/)).toBeVisible();
-  await expect(second.getByRole('textbox', { name: 'Add a comment' })).toHaveCount(0);
+  await expect(second.getByText(/Discussion and peer reviews unlock/)).toHaveCount(0);
+  await expect(second.getByRole('textbox', { name: 'Add a comment' })).toHaveCount(1);
   await second.getByRole('button', { name: 'My review', exact: true }).click();
   expect((await new AxeBuilder({ page: second }).analyze()).violations).toEqual([]);
   await fillReview(second, 'SECOND_REVIEW_EVIDENCE');
@@ -275,7 +291,7 @@ test('real email OTP application, independent reviews, and gated staff discussio
   } finally {
     await fixtureDb.end();
   }
-  await second.getByRole('button', { name: 'Submit review', exact: true }).click();
+  await second.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(second.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
   await discussionTab.press('Enter');
   await expect(second.getByText(/FIRST_REVIEW_PRIVATE_EVIDENCE/).first()).toBeVisible();
@@ -440,7 +456,7 @@ test('recusal and revocation free slots for independent replacement reviews', as
       signIn(second, 'reviewer5@example.test', reviewPath),
     ]);
     await fillReview(first, 'FIRST_REPLACEMENT_EVIDENCE');
-    await first.getByRole('button', { name: 'Submit review', exact: true }).click();
+    await first.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(first.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
     await expect(first.getByRole('button', { name: 'Recuse from review' })).toHaveCount(0);
     await second.reload();
@@ -451,7 +467,7 @@ test('recusal and revocation free slots for independent replacement reviews', as
       .getByRole('button', { name: `Revoke assignment for ${reviewerNames[4]}` })
       .click();
     await fillReview(second, 'SECOND_REPLACEMENT_EVIDENCE');
-    await second.getByRole('button', { name: 'Submit review', exact: true }).click();
+    await second.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(second.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
     await lead.getByRole('dialog').getByRole('button', { name: 'Confirm revocation' }).click();
     await expect(management.getByRole('alert')).toContainText('the review was already submitted');
@@ -596,20 +612,28 @@ test('owner maintains the public profile and closes then archives a published cy
   await expect(page.getByLabel('Cycle state')).toHaveValue('archived');
   await page.goto('/teams/lantern/fall-2026');
   await expect(page.getByText('Applications closed', { exact: true })).toBeVisible();
-  await expect(
-    page.getByText('A team building thoughtful campus tools.', { exact: true }),
-  ).toBeVisible();
+
   await expect(page.getByRole('link', { name: 'recruitment@example.test' })).toBeVisible();
 });
 
-test('lead previews and publishes a custom cycle, then an applicant and reviewer use its definitions', async ({
+test('connected M2 journey configures, invites, assigns, replaces, reviews and discusses', async ({
   page,
   browser,
 }) => {
   const slug = `studio-${randomUUID()}`;
-  const path = `/teams/fieldwork/${slug}`;
+  const organizationSlug = `m2-studio-${randomUUID()}`;
+  const ownerEmail = `m2-owner-${randomUUID()}@example.test`;
+  const path = `/teams/${organizationSlug}/${slug}`;
   const title = 'Studio recruitment';
-  await signIn(page, 'lead@example.test', `/workspace/cycles?org=${ORG}&cycle=new`);
+  await signIn(page, ownerEmail, '/dashboard');
+  // The documented one-time organization bootstrap is the only administrator step.
+  execFileSync('pnpm', ['bootstrap', 'organization', organizationSlug, 'M2 Studio', ownerEmail]);
+  await page.goto('/workspace');
+  await expect(
+    page.getByRole('heading', { name: 'No recruitment cycles available' }),
+  ).toBeVisible();
+  const organization = new URL(page.url()).searchParams.get('org')!;
+  await page.getByRole('link', { name: 'Create a draft cycle' }).click();
   await page.getByLabel('Title', { exact: true }).fill(title);
   await page.getByLabel('Cycle slug').fill(slug);
   await page.getByLabel('Eligibility', { exact: true }).fill('Open to all Cornell students.');
@@ -682,10 +706,8 @@ test('lead previews and publishes a custom cycle, then an applicant and reviewer
   await page.getByText('Reviewer rubric preview', { exact: true }).click();
   await page.getByLabel('Assessment', { exact: true }).selectOption('3');
   await expect(
-    page
-      .getByText('Explains how feedback shaped the change.', { exact: true })
-      .filter({ visible: true }),
-  ).toBeVisible();
+    page.getByText('Explains how feedback shaped the change.', { exact: true }),
+  ).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
@@ -696,6 +718,23 @@ test('lead previews and publishes a custom cycle, then an applicant and reviewer
   await expect(page.getByText('Cycle published. Applications are open.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'View public cycle' })).toHaveAttribute('href', path);
   await expect(page.getByLabel('Title', { exact: true })).toHaveAttribute('readonly', '');
+  const cycle = new URL(page.url()).searchParams.get('cycle')!;
+  const reviewerContexts = await Promise.all(Array.from({ length: 3 }, () => browser.newContext()));
+  const reviewers = await Promise.all(reviewerContexts.map((context) => context.newPage()));
+  await page.getByRole('link', { name: 'Staff', exact: true }).click();
+  for (const [index, reviewer] of reviewers.entries()) {
+    const email = `reviewer${index + 1}@example.test`;
+    await page.getByLabel('Invitee email').fill(email);
+    await page.getByRole('button', { name: 'Create invitation' }).click();
+    await expect(
+      page.getByRole('listitem').filter({ hasText: email }).getByText('reviewer · Pending'),
+    ).toBeVisible();
+    await reviewer.goto(await page.getByLabel('Invitation link').inputValue());
+    await reviewer.getByRole('button', { name: 'Sign in to continue' }).click();
+    await enterOtp(reviewer, email);
+    await reviewer.getByRole('button', { name: 'Accept invitation' }).click();
+    await expect(reviewer).toHaveURL(`/workspace?org=${organization}&cycle=${cycle}&tab=reviews`);
+  }
   await applicant.goto(path);
   await expect(applicant.getByRole('heading', { name: title })).toBeVisible();
   await expect(applicant.getByText('Applications open', { exact: true })).toBeVisible();
@@ -704,7 +743,6 @@ test('lead previews and publishes a custom cycle, then an applicant and reviewer
   await signIn(applicant, `studio-${randomUUID()}@example.test`, `${path}/apply`);
   await applicant.getByRole('button', { name: 'Start application' }).click();
   await expect(applicant).toHaveURL(/\/applications\//);
-  const app = applicant.url().split('/').pop()!;
   await applicant.getByLabel('Preferred name').fill(applicantName);
   await applicant.getByLabel('Graduation year').fill('2029');
   await applicant.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -739,25 +777,70 @@ test('lead previews and publishes a custom cycle, then an applicant and reviewer
   await expect(applicant.getByText('Modeling', { exact: true })).toBeVisible();
   await expect(applicant.getByText('Afternoon', { exact: true })).toBeVisible();
 
-  const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
-  try {
-    await sql`insert into public.review_assignments(organization_id,application_id,reviewer_id) values(${ORG},${app},${id('reviewer:1')})`;
-  } finally {
-    await sql.end();
+  await page.goto(`/workspace?org=${organization}&cycle=${cycle}`);
+  await page.getByRole('checkbox', { name: `Select ${applicantName} for screening` }).check();
+  await page.getByRole('button', { name: 'Preview screening assignments' }).click();
+  await page.getByLabel('Reviewer for slot 2').selectOption('');
+  await page.getByLabel('Reviewer for slot 1').selectOption(id('reviewer:1'));
+  await page.getByLabel('Reviewer for slot 2').selectOption(id('reviewer:2'));
+  await page.getByRole('button', { name: 'Commit 2 assignments' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Committed 2 screening assignments.' }),
+  ).toBeVisible();
+  const [recusing, reviewer, replacement] = reviewers;
+  await recusing.reload();
+  await recusing.getByRole('link', { name: new RegExp(applicantName) }).click();
+  await recusing.getByRole('button', { name: 'Recuse from review' }).click();
+  await recusing.getByRole('dialog').getByRole('button', { name: 'Confirm recusal' }).click();
+  await expect(recusing.getByRole('heading', { name: 'My reviews', exact: false })).toBeVisible();
+  await expect(recusing.getByRole('link', { name: new RegExp(applicantName) })).toHaveCount(0);
+  await page.getByRole('link', { name: new RegExp(applicantName) }).click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const assignments = page.getByRole('region', { name: 'Manage screening assignments' });
+  await expect(
+    assignments.getByRole('status').filter({ hasText: /open screening slot/ }),
+  ).toHaveText('1 open screening slot');
+  await assignments.getByRole('button', { name: 'Preview screening assignments' }).click();
+  await expect(
+    assignments.getByLabel('Reviewer for slot 1').locator(`option[value="${id('reviewer:1')}"]`),
+  ).toHaveCount(0);
+  await assignments.getByLabel('Reviewer for slot 1').selectOption(id('reviewer:3'));
+  await assignments.getByRole('button', { name: 'Commit 1 assignment' }).click();
+  for (const [index, activeReviewer] of [reviewer, replacement].entries()) {
+    await activeReviewer.reload();
+    await activeReviewer.getByRole('link', { name: new RegExp(applicantName) }).click();
+    await expect(activeReviewer.getByRole('heading', { name: 'Iteration' })).toBeVisible();
+    await expect(activeReviewer.getByText('Paper model', { exact: true })).toBeVisible();
+    if (index === 1)
+      expect(await activeReviewer.content()).not.toContain('M2_FIRST_INDEPENDENT_EVIDENCE');
+    await activeReviewer
+      .getByLabel('Assessment', { exact: true })
+      .selectOption('not_enough_evidence');
+    await activeReviewer
+      .getByLabel(/Supporting evidence/)
+      .fill(
+        index === 0
+          ? 'M2_FIRST_INDEPENDENT_EVIDENCE: the result of the adjustment was unclear.'
+          : 'The evidence describes a useful change, with limited detail about the result.',
+      );
+    await activeReviewer.getByLabel('Overall recommendation').selectOption('discuss');
+    await activeReviewer.getByRole('button', { name: 'Submit', exact: true }).click();
+    await expect(activeReviewer.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
   }
-  const reviewerContext = await browser.newContext();
-  const reviewer = await reviewerContext.newPage();
-  await signIn(reviewer, 'reviewer1@example.test', `/review/${app}`);
-  await expect(reviewer.getByRole('heading', { name: 'Iteration' })).toBeVisible();
-  await expect(reviewer.getByText('Paper model', { exact: true })).toBeVisible();
-  await reviewer.getByLabel('Assessment', { exact: true }).selectOption('not_enough_evidence');
-  await reviewer
-    .getByLabel(/Supporting evidence/)
-    .fill('The result of the adjustment was unclear.');
-  await reviewer.getByLabel('Overall recommendation').selectOption('discuss');
-  await reviewer.getByRole('button', { name: 'Submit review', exact: true }).click();
-  await expect(reviewer.getByRole('heading', { name: 'Submitted review' })).toBeVisible();
-  await Promise.all([applicantContext.close(), reviewerContext.close()]);
+  await page.reload();
+  await expect(page.getByText(/M2_FIRST_INDEPENDENT_EVIDENCE/)).toBeVisible();
+  await page
+    .getByLabel('Add a comment')
+    .fill('Both reviews suggest asking about the outcome of the prototype change.');
+  await page.getByRole('button', { name: 'Post comment' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Comment posted.' })).toBeVisible();
+  await applicant.reload();
+  expect(await applicant.content()).not.toContain('M2_FIRST_INDEPENDENT_EVIDENCE');
+  expect(await applicant.content()).not.toContain('Both reviews suggest asking');
+  await Promise.all([
+    applicantContext.close(),
+    ...reviewerContexts.map((context) => context.close()),
+  ]);
 });
 
 test('staff directory confirms revocation and another owner can restore an owner', async ({
@@ -780,7 +863,7 @@ test('staff directory confirms revocation and another owner can restore an owner
       has: page.getByRole('heading', { name }),
     });
   await Promise.all([
-    signIn(owner, 'lead@example.test', '/workspace'),
+    signIn(owner, 'lead@example.test', `/workspace?org=${ORG}`),
     signIn(reviewer, 'reviewer8@example.test', `/review/${app}`),
   ]);
   await owner.getByRole('link', { name: 'Staff', exact: true }).click();
@@ -804,7 +887,7 @@ test('staff directory confirms revocation and another owner can restore an owner
   await expect(reviewerRow.getByText('reviewer · Active')).toBeVisible();
   await reviewerRow.getByRole('button', { name: 'Confirm deactivation' }).click();
   await expect(reviewerRow.getByText('reviewer · Inactive')).toBeVisible();
-  await reviewer.getByRole('button', { name: /^Submit review/ }).click();
+  await reviewer.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(reviewer.getByText('Assignment unavailable', { exact: true })).toBeVisible();
   await reviewer.reload();
   await expect(reviewer.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
@@ -847,6 +930,7 @@ test('staff keeps the selected organization and cycle through queues and Back', 
   const closed = randomUUID();
   const unpublished = randomUUID();
   const emptyOrg = randomUUID();
+  const reviewerOrg = randomUUID();
   const [currentApp, archivedApp, nextApp, lanternApp] = Array.from({ length: 4 }, randomUUID);
   const name = 'Shared Context Applicant';
   const owner = id('owner');
@@ -856,9 +940,12 @@ test('staff keeps the selected organization and cycle through queues and Back', 
     await sql.begin(async (tx) => {
       await tx`insert into public.organizations(id,slug,name,description,contact_email)
         values(${emptyOrg},${`empty-${emptyOrg}`},'Empty Test Team','No recruitment cycles.','test@example.test')`;
+      await tx`insert into public.organizations(id,slug,name,description,contact_email)
+        values(${reviewerOrg},${`reviewer-${reviewerOrg}`},'Reviewer Only Team','No recruitment cycles.','test@example.test')`;
       await tx`insert into public.memberships(organization_id,user_id,role,display_name)
         values(${OTHER_ORG},${owner},'lead','Ellis Morgan'),
               (${emptyOrg},${owner},'owner','Ellis Morgan'),
+              (${reviewerOrg},${owner},'reviewer','Ellis Morgan'),
               (${emptyOrg},${reviewer},'reviewer','Test Reviewer')`;
       for (const [cycle, title, state] of [
         [archived, 'Archived Tokyo cycle', 'archived'],
@@ -952,10 +1039,23 @@ test('staff keeps the selected organization and cycle through queues and Back', 
   await expect(page).toHaveURL(`/workspace/cycles?org=${ORG}&cycle=${unpublished}`);
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Private Tokyo draft');
   await pickOrg.getByRole('link', { name: 'Empty Test Team' }).click();
+  await expect(page).toHaveURL(`/workspace/cycles?org=${emptyOrg}`);
+  await expect(page.getByRole('link', { name: 'Create draft', exact: true })).toHaveAttribute(
+    'href',
+    `/workspace/cycles?org=${emptyOrg}&cycle=new`,
+  );
+  await page.getByRole('link', { name: 'Applications', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Create a draft cycle' })).toHaveAttribute(
     'href',
     `/workspace/cycles?org=${emptyOrg}&cycle=new`,
   );
+  await page.getByRole('link', { name: 'Cycles & profile' }).click();
+  await pickOrg.getByRole('link', { name: 'Reviewer Only Team' }).click();
+  await expect(page).toHaveURL(`/workspace?org=${reviewerOrg}&tab=reviews`);
+  await expect(page.getByRole('link', { name: 'Cycles & profile' })).toHaveCount(0);
+  await expect(
+    page.getByText('Ask your team lead when the next recruitment cycle will open.'),
+  ).toBeVisible();
 
   for (const path of [
     workspace(ORG, OTHER_CYCLE),

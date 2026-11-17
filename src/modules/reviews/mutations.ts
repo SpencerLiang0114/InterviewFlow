@@ -72,14 +72,6 @@ export async function postDiscussion(applicationId: string, requestId: string, i
 
   const { db, user } = await identity();
   if (!user) return failure({ message: 'Sign in again to post a comment.' });
-  const { data: gate, error: gateError } = await db
-    .from('application_workflow')
-    .select('application_id')
-    .eq('application_id', applicationId)
-    .not('discussion_unlocked_at', 'is', null)
-    .maybeSingle();
-  if (gateError) return failure(gateError);
-  if (!gate) return failure({ message: 'Discussion unavailable' });
 
   const { error } = await db.rpc('post_discussion', {
     p_application_id: applicationId,

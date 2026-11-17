@@ -2,7 +2,7 @@
 
 ## Milestone 1 — complete locally
 
-Completed and verified on November 16, 2026. The stopping boundary is submission → two independent reviews → unlocked evidence. Next execution starts Milestone 2: cycle configuration, invitations, assignment preview/commit, recusal/replacement, and discussion posting.
+Completed and verified on November 16, 2026. The M1 boundary is submission → two independent reviews → unlocked evidence. Milestone 2 now implements cycle configuration, invitations, assignment preview/commit, recusal/replacement, and discussion posting; its workflow refinement pass is recorded below.
 
 ## Architecture
 
@@ -38,7 +38,7 @@ The tests revealed and fixed non-RFC fixture UUIDs, a TanStack pagination-reset 
 
 ## Later milestones
 
-M2: operating a cycle without seed/admin tools. M3: interviews, decisions, outbox delivery and retries. M4: PDF storage, deletion, rate limiting, deployment/backup operations and pilot verification. Scheduling, assessments, AI ranking and marketplace discovery remain outside the release.
+M3: interviews, decisions, outbox delivery and retries. M4: PDF storage, deletion, rate limiting, deployment/backup operations and pilot verification. Scheduling, assessments, AI ranking and marketplace discovery remain outside the release.
 
 ## Milestone 2 — issue #1
 
@@ -100,3 +100,15 @@ The direct API checks transition authorization, review visibility, audit records
 Migration 009 adds an append-only thread alongside frozen review evidence. The read policy and posting function use the persisted gate and live staff access. Posting serializes with assignment changes and withdrawal under the application lock, and with membership changes under the organization lock. A caller-supplied request UUID is scoped to one author and application. Retrying the same comment returns the existing post ID. PostgreSQL records the author's display name and the timestamp on insert.
 
 Direct API tests cover pre-gate and unauthorized payload exclusion, concurrent retries, validation, revoked access, and blocked direct writes. The OTP browser workflow tests mobile keyboard posting, plain-text rendering, a lost response followed by a deduplicated retry, and denial from an open tab after revocation.
+
+## Milestone 2 — workflow review and frontend refinement (#32)
+
+Applied the frontend-design skill against the existing forest palette, system typography, and working reading desk. [M2 review](M2-REVIEW.md) records the short design plan, prioritized findings, reproduction steps, resolutions, workflow coverage, and linked before/after screenshots in `docs/screenshots/issue-32`.
+
+Refinements address stale saved feedback after local cycle/profile edits; missing mobile team/account context; lost focus after closing assignment previews; invitation revocation and membership cancellation; crowded staff sections and narrow mobile cycle forms; filtered-empty-queue recovery; and organization switching from management screens. Role-aware switching takes reviewer-only memberships to My reviews. Database mutation functions, RLS, frozen definitions, immutable evidence, and the two-independent-review gate remain unchanged.
+
+Browser regressions cover pending/failed saves and preserved form contents, structural edits, preview focus, mobile sign-out, confirmation cancellation, stale assignment recovery after a competing commit, filter reset with retained scope, and discussion validation/posting across the 900px and 1200px breakpoints. The expanded connected journey starts with verified owner OTP and the documented organization bootstrap; all subsequent cycle, invitation, application, assignment, replacement, review, and discussion operations use the UI.
+
+Verified locally on November 16, 2026: `pnpm typecheck`, zero-warning `pnpm lint`, 22 unit tests, the full real-OTP/PostgreSQL integration suite, all 16 Playwright tests after reset, and the production build passed. Representative management, queue, assignment, and discussion screens pass axe with zero violations at 390px and 1440px. The review/discussion sweep also passes at 899px, 900px, 1199px, and 1200px with reduced motion enabled. Screenshots were inspected and are retained with the review report. The original 12-test browser baseline passed before refinement; four new regressions and the expanded connected journey protect the findings.
+
+Remaining boundaries: manual screen-reader testing, other browser engines, hosted behavior, real email delivery, and full pilot acceptance remain in #21 and M3/M4. The review report distinguishes browser checks from direct-API coverage and records no unresolved implementation finding from this focused pass.

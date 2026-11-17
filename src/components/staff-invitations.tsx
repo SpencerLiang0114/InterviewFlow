@@ -28,7 +28,7 @@ function CopyInvitationLink({ url }: { url: string }) {
 
   return (
     <div className="auth-form">
-      <p className="small muted">Copy this link now and share it with the invited person.</p>
+      <p className="small muted">Copy this link now.</p>
       <label htmlFor={id}>Invitation link</label>
       <input id={id} ref={field} value={url} readOnly />
       <Button
@@ -61,15 +61,26 @@ export function StaffInvitations({
   const [role, setRole] = useState('reviewer');
   const [created, setCreated] = useState<{ id: string; url: string }>();
   const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const [revoking, setRevoking] = useState<{ id: string; email: string }>();
+  const confirmation = useRef<HTMLDialogElement>(null);
   const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (revoking) confirmation.current?.showModal();
+  }, [revoking]);
 
   function revoke(id: string) {
     startTransition(async () => {
       setError('');
+      setStatus('');
       try {
         const result = await revokeStaffInvitation(orgId, id);
         if (!result.ok) setError(result.error);
-        else if (created?.id === id) setCreated(undefined);
+        else {
+          if (created?.id === id) setCreated(undefined);
+          setStatus('Invitation revoked.');
+        }
       } catch {
         setError('Reload the staff page to check whether the invitation was revoked.');
       }
@@ -77,7 +88,7 @@ export function StaffInvitations({
   }
 
   return (
-    <section aria-labelledby="staff-invitations-heading">
+    <section className="staff-invitations" aria-labelledby="staff-invitations-heading">
       <h2 id="staff-invitations-heading">Staff invitations</h2>
       <div className="staff-member">
         <form
@@ -86,6 +97,7 @@ export function StaffInvitations({
             event.preventDefault();
             startTransition(async () => {
               setError('');
+              setStatus('');
               try {
                 const result = await createStaffInvitation(orgId, email, role);
                 if (!result.ok) setError(result.error);
@@ -95,6 +107,7 @@ export function StaffInvitations({
                     url: new URL(result.path, window.location.origin).href,
                   });
                   setEmail('');
+                  setStatus('Invitation created.');
                 }
               } catch {
                 setError('Reload the staff page to check whether the invitation was created.');
@@ -124,10 +137,20 @@ export function StaffInvitations({
             {owner && <option value="lead">Lead</option>}
             {owner && <option value="owner">Owner</option>}
           </select>
+          <p className="small muted">
+            {role === 'owner'
+              ? 'Owners manage all staff access and recruitment settings.'
+              : role === 'lead'
+                ? 'Leads configure cycles, invite reviewers, and assign screening.'
+                : 'Reviewers complete their assigned reviews and join discussion after screening.'}
+          </p>
           <Button type="submit" disabled={pending}>
             Create invitation
           </Button>
         </form>
+        <p role="status" className="management-status">
+          {pending ? 'Updating invitations…' : status}
+        </p>
         {created && <CopyInvitationLink key={created.id} url={created.url} />}
         {error && (
           <p role="alert" className="error-text">
@@ -149,7 +172,7 @@ export function StaffInvitations({
                   variant="outline"
                   disabled={pending}
                   aria-label={`Revoke invitation for ${invitation.email}`}
-                  onClick={() => revoke(invitation.id)}
+                  onClick={() => setRevoking({ id: invitation.id, email: invitation.email })}
                 >
                   Revoke
                 </Button>
@@ -158,6 +181,32 @@ export function StaffInvitations({
           ))}
         </ul>
       )}
+      {invitations.length === 0 && <p className="small muted">No invitations yet.</p>}
+      <dialog
+        ref={confirmation}
+        aria-labelledby="revoke-invitation-heading"
+        aria-describedby="revoke-invitation-description"
+        className="assignment-confirmation"
+        onClose={(event) => {
+          const confirmed = event.currentTarget.returnValue === 'confirm';
+          event.currentTarget.returnValue = '';
+          if (confirmed && revoking) revoke(revoking.id);
+          setRevoking(undefined);
+        }}
+      >
+        <h3 id="revoke-invitation-heading">Revoke this invitation?</h3>
+        <p id="revoke-invitation-description">
+          {revoking?.email} will no longer be able to use this link.
+        </p>
+        <form method="dialog" className="cycle-actions">
+          <Button type="submit" value="cancel" variant="outline" autoFocus>
+            Cancel
+          </Button>
+          <Button type="submit" value="confirm" variant="destructive">
+            Confirm invitation revocation
+          </Button>
+        </form>
+      </dialog>
     </section>
   );
 }
