@@ -11,13 +11,15 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:integration": "tsx --env-file=.env.local tests/integration.ts",
+    "test:integration": "tsx --env-file=.env.local --env-file=.env.worker.local tests/integration.ts",
     "test:e2e": "playwright test",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local | sed 's/[[:space:]]*$//' > src/lib/database.types.ts",
     "local:env": "node scripts/local-env.mjs",
-    "bootstrap": "tsx --env-file=.env.local scripts/bootstrap.ts"
+    "bootstrap": "tsx --env-file=.env.local scripts/bootstrap.ts",
+    "worker:once": "tsx --env-file-if-exists=.env.worker.local scripts/outbox.ts once",
+    "worker:retry": "tsx --env-file-if-exists=.env.worker.local scripts/outbox.ts retry"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",

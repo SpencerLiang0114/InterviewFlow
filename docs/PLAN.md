@@ -62,7 +62,7 @@ Direct API tests use real OTP sessions to verify role and tenant boundaries, sel
 
 ## Milestone 2 — issue #4
 
-Migration 005 adds staff invitations and one private outbox intent per successful issuance. The outbox links directly to the invitation, which supplies the recipient and lifecycle. The future delivery worker will need to provision a versioned delivery token and check that the invitation is still pending before sending. PostgreSQL stores only the SHA-256 hash of the 256-bit copy-link token.
+Migration 005 adds staff invitations and one private outbox intent per successful issuance. The outbox links directly to the invitation, which supplies the recipient and lifecycle. PostgreSQL stores only the SHA-256 hash of the 256-bit copy-link token.
 
 Acceptance checks the current verified email, link, invitation status, and membership boundary under the organization lock. It consumes the invitation and grants membership atomically. The link carries the secret in the URL fragment. The browser removes it from the address bar and keeps it in tab-scoped session storage through OTP sign-in. Invitation audit events record actor, invitation ID, and role.
 
@@ -129,4 +129,10 @@ The cycle preview reads matching drafts and decision-ready applications in one d
 
 Migration 014 commits a confirmed selection against its previewed draft revisions and publication versions. It locks the organization against membership changes, then locks the selected applications in ID order against draft edits and withdrawals. A selection with stale versions or unavailable decisions rolls back. Repeating a committed selection returns the same count, including after a later correction.
 
-Each publication appends a result version, an audit event, and a private `decision_published` outbox event in one transaction. The outbox event references the result by application ID and version. A delivery worker can resolve the recipient from the immutable submission email. The applicant RPC returns only the newest published outcome, optional accepted subteam, and message for applications owned by the authenticated user. Earlier versions remain in the database for audit.
+Each publication appends a result version, an audit event, and a private `decision_published` outbox event in one transaction. The outbox event references the result by application ID and version. The applicant RPC returns only the newest published outcome, optional accepted subteam, and message for applications owned by the authenticated user. Earlier versions remain in the database for audit.
+
+## Milestone 3 — notification delivery (#13)
+
+Migration 015 backfills recipients for existing intents and snapshots them on new transactional enqueues. Receipts and invitations are one-time events per source. A decision notice carries its publication version. PostgreSQL grants the worker role access through dedicated RPCs. Claims use row locks with `SKIP LOCKED` and a fresh lease token, which also guards dispatch and completion. The worker generates each emailed invitation token from the invitation ID and a private database key, so it can replay a stable link without storing a plaintext token or replacing existing copy links.
+
+The local integration suite covers duplicate enqueues, concurrent claims, crash recovery, ambiguous results, backoff, terminal failures, operator retry, eligibility changes and source deletion. It runs the actual worker command in capture mode and redeems a captured invitation through verified OTP. See [Notification worker](../README.md#notification-worker) for local and hosted operation.

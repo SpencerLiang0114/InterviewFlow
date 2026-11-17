@@ -15,7 +15,7 @@ pnpm dev
 
 Open [the application page](http://127.0.0.1:3000/teams/fieldwork/fall-2026). Sign in with an `example.test` address and read its actual OTP in [the local email inbox](http://127.0.0.1:54324). Local email stays in this inbox; it is not sent to recipients.
 
-The generated `.env.local` is ignored. Ordinary application requests use only the publishable key plus the caller’s session. The database administrator connection is confined to fixture tests and the explicitly invoked bootstrap script.
+The generated `.env.local` and `.env.worker.local` are ignored. Ordinary application requests use only the publishable key plus the caller’s session. The database administrator connection is confined to fixture tests and the explicitly invoked bootstrap script. The worker reads privileged credentials from its separate environment.
 
 ## Try the whole first milestone
 
@@ -57,7 +57,7 @@ This uses `DATABASE_URL` to create the organization and owner transactionally, s
 
 ## Scope and next step
 
-See [Product](docs/PRODUCT.md), [Design](docs/DESIGN.md), and [Plan and verification](docs/PLAN.md). The first milestone deliberately uses a frozen seeded form and rubric. Application receipts enqueue a durable notification intent, while the portal receipt is immediately available. The bounded delivery worker and Resend integration belong to Milestone 3.
+See [Product](docs/PRODUCT.md), [Design](docs/DESIGN.md), and [Plan and verification](docs/PLAN.md). The first milestone deliberately uses a frozen seeded form and rubric. Application receipts appear in the portal immediately and queue an email for the notification worker.
 
 Before a real pilot, implement the remaining milestones, including retention/deletion, résumé authorization, rate limits, operational logs, provider setup, and backup/restore verification. The proposed retention default is deletion 12 months after cycle closure; it is not yet implemented. No hosted deployment or real applicant pilot has been verified.
 
@@ -101,7 +101,7 @@ Under **Staff invitations**, owners can invite owners, leads, and reviewers. Lea
 
 Invitees open the link, verify the invited email with an OTP in the same tab, and choose **Accept invitation** to enter the team workspace. Links expire after seven days. The invitations list shows pending, accepted, revoked, and expired entries. Owners can revoke any pending invitation, and leads can revoke pending reviewer invitations. Same-team draft or submitted applications still block staff access at acceptance.
 
-Creating an invitation queues a delivery intent. Share the link directly during Milestone 2. Automated delivery is planned for Milestone 3.
+Creating an invitation queues an email. You can also share the copyable link directly.
 
 ## Interviews
 
@@ -119,4 +119,30 @@ In **Draft decision** on the application, choose Accepted, Waitlisted, or Reject
 
 Open **Decisions** in the team workspace to preview the current cycle. Filter by outcome or accepted subteam. **Ready to publish** shows each recipient, outcome, and exact saved message. Select the decisions to release and choose **Confirm publication**. If a decision changes or an applicant withdraws before confirmation, reload the preview and select the batch again. **Needs attention** lists withdrawals and missing prerequisites.
 
-Applicants see their latest published outcome in **My applications** and the message on their application page. To correct a result or promote a waitlisted applicant, edit the draft and publish its new revision. The previous version remains visible until the correction is published. A withdrawal preserves the submitted copy and any already published result. Each publication records an audit event and queues one notification intent. Delivery is tracked in issue #13.
+Applicants see their latest published outcome in **My applications** and the message on their application page. To correct a result or promote a waitlisted applicant, edit the draft and publish its new revision. The previous version remains visible until the correction is published. A withdrawal preserves the submitted copy and any already published result. Each publication records an audit event and queues one notification.
+
+## Notification worker
+
+For local testing, submit a fictional application, create a staff invitation, or publish a decision. Run the worker after applying local migrations and generating the local environment.
+
+```sh
+pnpm local:env
+pnpm worker:once
+```
+
+The command handles up to ten due events. Local capture writes one email per event to the ignored `.outbox-capture/` directory without contacting Resend. Treat the files as private because they contain recipient addresses and invitation links. Set `OUTBOX_CAPTURE_DIR` to use a different capture directory.
+
+For hosted delivery, run the command from a separate scheduled worker with `OUTBOX_TRANSPORT=resend`, `OUTBOX_APP_ORIGIN` set to the public HTTPS origin, `OUTBOX_SUPABASE_URL`, `OUTBOX_SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, and `OUTBOX_FROM` set to a verified Resend sender. Keep those worker credentials out of the Next.js environment. Use the same Resend account, sender, and application origin for replays. The worker records Resend API acceptance as delivered.
+
+Claims expire after one minute. An event gets up to five attempts, with delays of 1, 2, 4, and 8 minutes between attempts. An ambiguous send or a crash after dispatch starts is retried with the same event-based idempotency key. Resend retains keys for 24 hours. The worker stops replaying an unresolved send after 23 hours to leave a margin. [Resend idempotency keys](https://resend.com/docs/dashboard/emails/idempotency-keys)
+
+Inspect failed events from a privileged database session:
+
+```sql
+select id, kind, status, attempt_count, failure_summary, uncertain_since
+from public.outbox_events where status = 'failed';
+```
+
+After addressing the failure, run `pnpm worker:retry <event-uuid>` to queue an eligible failed event for another five attempts with the same key. If an unresolved send has passed the cutoff, investigate the original request in Resend before any follow-up. The retry command refuses it, along with events whose source is no longer eligible.
+
+The worker rechecks eligibility when it reserves a provider request. Receipts and decision notices require a submitted application whose verified email still matches the original recipient. A newer publication cancels earlier queued notices. Decision emails direct recipients to the portal. Invitations must still be pending, and accepting either the copied or emailed link consumes both. Deleting a source removes its outbox event. A provider request already reserved for dispatch can still finish if the source changes afterward.
