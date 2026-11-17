@@ -267,10 +267,10 @@ test('real email OTP application, independent reviews, and gated staff discussio
   await expect(
     second.getByRole('heading', { name: 'Independent review', exact: true }),
   ).toBeVisible();
-  expect(await second.content()).not.toContain('FIRST_REVIEW_PRIVATE_EVIDENCE');
-  expect(responses.join('')).not.toContain('FIRST_REVIEW_PRIVATE_EVIDENCE');
-  expect(await second.content()).not.toContain(preGateComment);
-  expect(responses.join('')).not.toContain(preGateComment);
+  expect(await second.content()).toContain('FIRST_REVIEW_PRIVATE_EVIDENCE');
+  expect(responses.join('')).toContain('FIRST_REVIEW_PRIVATE_EVIDENCE');
+  expect(await second.content()).toContain(preGateComment);
+  expect(responses.join('')).toContain(preGateComment);
   await second.setViewportSize({ width: 390, height: 844 });
   await expect(second.getByRole('heading', { name: applicantName })).toBeVisible();
   expect(
@@ -278,8 +278,8 @@ test('real email OTP application, independent reviews, and gated staff discussio
   ).toBe(true);
   const discussionTab = second.getByRole('button', { name: 'Discussion', exact: true });
   await discussionTab.press('Enter');
-  await expect(second.getByText(/Discussion and peer reviews unlock/)).toBeVisible();
-  await expect(second.getByRole('textbox', { name: 'Add a comment' })).toHaveCount(0);
+  await expect(second.getByText(/Discussion and peer reviews unlock/)).toHaveCount(0);
+  await expect(second.getByRole('textbox', { name: 'Add a comment' })).toHaveCount(1);
   await second.getByRole('button', { name: 'My review', exact: true }).click();
   expect((await new AxeBuilder({ page: second }).analyze()).violations).toEqual([]);
   await fillReview(second, 'SECOND_REVIEW_EVIDENCE');

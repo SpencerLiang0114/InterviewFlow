@@ -245,62 +245,46 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
         <MessageSquare size={18} />
         <h2>Independent perspectives</h2>
       </div>
-      {data.unlockedAt ? (
-        <>
-          <p className="muted">Locked {formatDate(data.unlockedAt, timezone)}.</p>
-          <div className="peer-grid">
-            {data.peers.map((peer) => (
-              <article className="peer-review" key={peer.id}>
-                <div className="peer-heading">
-                  <span className="avatar">
-                    {peer.author_name
-                      ?.split(' ')
-                      .map((w) => w[0])
-                      .join('')}
-                  </span>
-                  <div>
-                    <strong>{peer.author_name}</strong>
-                    <p className="small muted">{formatDate(peer.submitted_at!, timezone)}</p>
-                  </div>
-                  <LockKeyhole size={15} />
+      {data.peers.length ? (
+        <div className="peer-grid">
+          {data.peers.map((peer) => (
+            <article className="peer-review" key={peer.id}>
+              <div className="peer-heading">
+                <span className="avatar">
+                  {peer.author_name
+                    ?.split(' ')
+                    .map((w) => w[0])
+                    .join('')}
+                </span>
+                <div>
+                  <strong>{peer.author_name}</strong>
+                  <p className="small muted">{formatDate(peer.submitted_at!, timezone)}</p>
                 </div>
-                <span className="badge green">{recommendations[peer.content.recommendation]}</span>
-                {data.rubric.map((c) => (
-                  <section key={c.id}>
-                    <h3>{c.name}</h3>
-                    <p className="assessment-label">
-                      {peer.content.criteria[c.id]?.level === 'not_enough_evidence'
-                        ? 'Not enough evidence'
-                        : c.levels.find((l) => l.value === peer.content.criteria[c.id]?.level)
-                            ?.label}
-                    </p>
-                    <p>{peer.content.criteria[c.id]?.note}</p>
-                  </section>
-                ))}
-              </article>
-            ))}
-          </div>
-        </>
-      ) : (
-        <div className="peer-locked">
-          <LockKeyhole size={22} />
-          <p>
-            <strong>
-              Discussion and peer reviews unlock when all required reviews are submitted.
-            </strong>
-          </p>
-          <p className="muted">
-            {queue.row.completed} of {queue.row.required} reviews submitted.
-          </p>
+              </div>
+              <span className="badge green">{recommendations[peer.content.recommendation]}</span>
+              {data.rubric.map((c) => (
+                <section key={c.id}>
+                  <h3>{c.name}</h3>
+                  <p className="assessment-label">
+                    {peer.content.criteria[c.id]?.level === 'not_enough_evidence'
+                      ? 'Not enough evidence'
+                      : c.levels.find((l) => l.value === peer.content.criteria[c.id]?.level)
+                          ?.label}
+                  </p>
+                  <p>{peer.content.criteria[c.id]?.note}</p>
+                </section>
+              ))}
+            </article>
+          ))}
         </div>
+      ) : (
+        <p className="muted">No submitted reviews yet.</p>
       )}
-      {data.discussionPosts !== undefined && (
-        <DiscussionThread
-          applicationId={data.application.id}
-          posts={data.discussionPosts}
-          timezone={timezone}
-        />
-      )}
+      <DiscussionThread
+        applicationId={data.application.id}
+        posts={data.discussionPosts}
+        timezone={timezone}
+      />
     </section>
   );
   return (

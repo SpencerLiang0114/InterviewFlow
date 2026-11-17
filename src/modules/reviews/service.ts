@@ -172,7 +172,7 @@ export async function reviewWorkspace(
     queryQueue(ctx, cycle.id, queueParams, myReviews, id),
     db
       .from('application_workflow')
-      .select('discussion_unlocked_at,contributing_review_ids')
+      .select('discussion_unlocked_at')
       .eq('application_id', id)
       .maybeSingle(),
     db
@@ -205,16 +205,16 @@ export async function reviewWorkspace(
         .maybeSingle()
     : { data: null, error: null };
   if (own.error) throw new Error('Unable to load your saved review.');
-  const [peers, discussionPosts] = workflow.data.discussion_unlocked_at
-    ? await Promise.all([
-        db
-          .from('reviews')
-          .select('id,content,author_name,submitted_at')
-          .in('id', workflow.data.contributing_review_ids)
-          .eq('status', 'submitted'),
-        readDiscussion(db, id),
-      ])
-    : [{ data: [], error: null }, undefined];
+  const [peers, discussionPosts] = await Promise.all([
+    db
+      .from('reviews')
+      .select('id,content,author_name,submitted_at')
+      .eq('application_id', id)
+      .eq('status', 'submitted')
+      .order('submitted_at')
+      .order('id'),
+    readDiscussion(db, id),
+  ]);
   if (peers.error) throw new Error('Unable to load submitted evidence.');
   return {
     application: {
