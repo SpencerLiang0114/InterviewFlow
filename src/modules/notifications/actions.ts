@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { retryDelay, retryMessage } from '@/lib/rate-limit';
+import { operationalFailure } from '@/lib/operational-diagnostics';
 import { identity } from '@/modules/identity/service';
 
 const scope = z.object({
@@ -26,9 +26,7 @@ export async function retryNotification(
     p_cycle_id: cycleId,
     p_event_id: eventId,
   });
-  const delay = retryDelay(error);
-  if (delay) return retryMessage(delay);
-  if (error) return 'Unable to queue the notification. Try again.';
+  if (error) return operationalFailure({ operation: 'notification.retry', eventId }, error).error;
   revalidatePath('/workspace/notifications');
   return data ? null : 'This notification is no longer eligible for retry.';
 }

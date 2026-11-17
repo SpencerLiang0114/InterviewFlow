@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { identity } from '@/modules/identity/service';
 import { failure } from '@/lib/action-error';
+import { operationalFailure } from '@/lib/operational-diagnostics';
 const uuid = z.uuid();
 const revision = z.number().int().nonnegative();
 import { redirect } from 'next/navigation';
@@ -41,26 +42,29 @@ export async function submitApplication(id: string, version: number, resumeId: s
     (resumeId !== null && !uuid.safeParse(resumeId).success)
   )
     return failure({ message: 'Invalid application' });
-  const { db, user } = await identity();
-  if (!user) return failure({ message: 'Sign in again to submit.' });
-  const { data, error } = await db.rpc('submit_application', {
-    p_id: id,
-    p_revision: version,
-    ...(resumeId ? { p_resume_id: resumeId } : {}),
-  });
-  if (error?.code === 'IF001') {
-    const draft = await loadApplicationDraft(id);
-    if (!draft.ok) return draft;
-    return {
-      ok: false as const,
-      error: 'The résumé selection changed. Review it before submitting.',
-      resumeId: draft.data.resume_id,
-    };
+  const context = { operation: 'application.submit', applicationId: id } as const;
+  let submittedId: string;
+  try {
+    const { db, user } = await identity();
+    if (!user) return failure({ message: 'Sign in again to submit.' });
+    const { data, error } = await db.rpc('submit_application', {
+      p_id: id,
+      p_revision: version,
+      ...(resumeId ? { p_resume_id: resumeId } : {}),
+    });
+    if (error) {
+      const result = operationalFailure(context, error);
+      if (error.code !== 'IF001') return result;
+      const draft = await loadApplicationDraft(id);
+      return draft.ok ? { ...result, resumeId: draft.data.resume_id } : result;
+    }
+    submittedId = data.id;
+  } catch {
+    return operationalFailure(context, null);
   }
-  if (error) return failure(error);
   revalidatePath(`/applications/${id}`);
   revalidatePath('/dashboard');
-  return { ok: true as const, data: { id: data.id } };
+  return { ok: true as const, data: { id: submittedId } };
 }
 
 export async function withdrawApplication(id: string) {

@@ -2,8 +2,11 @@ import { z } from 'zod';
 import { redirect } from 'next/navigation';
 import { reviewWorkspace } from '@/modules/reviews/service';
 import { ReviewWorkspace } from '@/components/review-workspace';
+import { ActivityTimeline } from '@/components/activity-timeline';
+import { database } from '@/lib/supabase/server';
+import { activityPage, readActivity } from '@/modules/reviews/activity';
 import { Denied } from '@/components/states';
-import { reviewHref, staffHref, type SearchParams } from '@/lib/queue';
+import { staffHref, type SearchParams } from '@/lib/queue';
 
 const scope = z.object({ org: z.uuid(), cycle: z.uuid() });
 
@@ -37,7 +40,44 @@ export default async function Review({
   if (!from && data.queue.page > 1) query.set('page', String(data.queue.page));
   const returnTo = `/workspace?${query}`;
   if (!pair.success || p.from !== returnTo) {
-    redirect(reviewHref(id, data.org.id, data.cycle.id, returnTo));
+    redirect(
+      staffHref(`/review/${id}`, {
+        org: data.org.id,
+        cycle: data.cycle.id,
+        from: returnTo,
+        activityPage: p.activityPage,
+      }),
+    );
   }
-  return <ReviewWorkspace key={id} data={data} returnTo={returnTo} />;
+  const page = activityPage(p.activityPage);
+  const events = await readActivity(await database(), data.org.id, page, id);
+  return (
+    <ReviewWorkspace
+      key={id}
+      data={data}
+      returnTo={returnTo}
+      activity={
+        <section
+          id="application-activity"
+          className="cycle-section"
+          aria-labelledby="activity-heading"
+        >
+          <h2 id="activity-heading">Application activity</h2>
+          <ActivityTimeline
+            events={events}
+            page={page}
+            timezone={data.cycle.timezone}
+            pageHref={(n) =>
+              staffHref(`/review/${id}`, {
+                org: data.org.id,
+                cycle: data.cycle.id,
+                from: returnTo,
+                activityPage: String(n),
+              }) + '#application-activity'
+            }
+          />
+        </section>
+      }
+    />
+  );
 }

@@ -25,6 +25,8 @@ In the hosted Supabase dashboard, configure the public HTTPS application URL und
 
 ## Troubleshooting
 
+Use the event ID from the workspace or outbox to search worker logs. See [Activity and diagnostics](activity-diagnostics.md#trace-a-notification) for log fields and retry dispositions.
+
 - **Queued or sending**. Check the worker schedule, logs, and backlog. Claims expire after one minute. Automatic attempts use delays of 1, 2, 4, and 8 minutes and stop after five attempts.
 - **Send failed**. Check the worker credentials, verified sender, provider rate limits, and Resend's request logs. Once resolved, choose **Retry email** or use `pnpm worker:retry <event-uuid>` as an operator. Both reuse the same event and idempotency key. If a send was uncertain for 23 hours, inspect the original request in Resend before deciding how to follow up. Resend retains idempotency keys for 24 hours. [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys)
 - **Accepted for delivery**. The worker recorded acceptance. Check the Resend email log, webhook sender and subscription, signing secret, and HTTP response. A `400` indicates invalid signature or event data. A `503` indicates missing function configuration or a failed database write. After fixing the endpoint, replay the event in Resend. If acceptance predates this migration, its Resend email ID was never recorded and the status remains at acceptance.

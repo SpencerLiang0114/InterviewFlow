@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -34,7 +34,15 @@ import { DiscussionThread } from '@/components/discussion-thread';
 import { ScreeningAssignments } from '@/components/screening-assignments';
 import { Button } from '@/components/ui/button';
 type Workspace = NonNullable<Awaited<ReturnType<typeof reviewWorkspace>>>;
-export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo: string }) {
+export function ReviewWorkspace({
+  data,
+  returnTo,
+  activity,
+}: {
+  data: Workspace;
+  returnTo: string;
+  activity: ReactNode;
+}) {
   const router = useRouter();
   const [content, setContent] = useState<ReviewContent>(data.own?.content ?? emptyReview);
   const [tab, setTab] = useState('application');
@@ -423,6 +431,9 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
             </span>
             <span>Submitted {formatDate(data.application.submittedAt, timezone)}</span>
           </div>
+          <a className="small" href="#application-activity">
+            Application activity
+          </a>
           <ApplicationDocument
             snapshot={data.application.snapshot}
             applicationId={data.application.id}
@@ -481,6 +492,7 @@ export function ReviewWorkspace({ data, returnTo }: { data: Workspace; returnTo:
               })}
             />
           )}
+          {activity}
           <div className="discussion-column">{discussion}</div>
         </div>
         <div className="evaluation-column">{evaluation}</div>

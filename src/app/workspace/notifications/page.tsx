@@ -113,6 +113,9 @@ export default async function NotificationsPage({
                     {row.decision_version && ` · Version ${row.decision_version}`}
                   </p>
                   <p aria-live="polite">{statuses[row.status]}</p>
+                  <p className="small muted">
+                    Event ID <code>{row.id}</code>
+                  </p>
                   {row.failure_summary && (
                     <p className="small muted">{failures[row.failure_summary]}</p>
                   )}

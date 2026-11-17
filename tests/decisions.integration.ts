@@ -393,6 +393,19 @@ async function testPublication(
       { actor_id: lead.user.id, details: { version: 2, draft_revision: 2 } },
     ],
   );
+  const timeline = ok(
+    await lead.client.rpc('activity_timeline', {
+      p_org_id: ORG,
+      p_application_id: promotion,
+    }),
+  );
+  const publicationEvents = timeline.filter(({ event }) => event === 'Decision published');
+  assert.deepEqual(
+    publicationEvents.map(({ entity_version }) => entity_version),
+    [2, 1],
+  );
+  assert.ok(publicationEvents.every(({ entity_id }) => entity_id === promotion));
+  assert.ok(!JSON.stringify(timeline).includes('A spot opened on Build.'));
   console.log(
     'PASS atomic publication, stale and withdrawn selections, recipient isolation, deduplicated intents and waitlist promotion',
   );
