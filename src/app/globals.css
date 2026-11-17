@@ -1794,6 +1794,7 @@ tbody tr:hover {
 .discussion-thread button {
   justify-self: start;
   min-height: 48px;
+  transition-property: background-color, border-color, color, box-shadow;
 }
 .peer-grid {
   display: grid;
