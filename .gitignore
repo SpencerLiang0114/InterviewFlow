@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.outbox-capture/
 .env*
 !.env.example
 playwright-report/
