@@ -77,6 +77,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"coding_questions": {
+                  Row: {
+                    "examples": NonNullable<Json>,"id": string,"input_format": string,"organization_id": string,"output_format": string,"private_cases": NonNullable<Json>,"prompt": string,"revision": number,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "examples": NonNullable<Json>,"id"?: string,"input_format": string,"organization_id": string,"output_format": string,"private_cases": NonNullable<Json>,"prompt": string,"revision"?: number,"title": string
+                  }
+                  Update: {
+                    "examples"?: NonNullable<Json>,"id"?: string,"input_format"?: string,"organization_id"?: string,"output_format"?: string,"private_cases"?: NonNullable<Json>,"prompt"?: string,"revision"?: number,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "coding_questions_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"cycle_rubrics": {
                   Row: {
                     "cycle_id": string,"definition": NonNullable<Json>
@@ -187,6 +207,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "memberships"
       referencedColumns: ["organization_id","user_id"]
+    }
+                  ]
+                },"interview_coding_questions": {
+                  Row: {
+                    "assignment_id": string,"examples": NonNullable<Json>,"input_format": string,"output_format": string,"private_cases": NonNullable<Json>,"prompt": string,"question_id": string,"question_revision": number,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assignment_id": string,"examples": NonNullable<Json>,"input_format": string,"output_format": string,"private_cases": NonNullable<Json>,"prompt": string,"question_id": string,"question_revision": number,"title": string
+                  }
+                  Update: {
+                    "assignment_id"?: string,"examples"?: NonNullable<Json>,"input_format"?: string,"output_format"?: string,"private_cases"?: NonNullable<Json>,"prompt"?: string,"question_id"?: string,"question_revision"?: number,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "interview_coding_questions_assignment_id_fkey"
+      columns: ["assignment_id"]
+isOneToOne: true
+      referencedRelation: "interview_assignments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "interview_coding_questions_question_id_fkey"
+      columns: ["question_id"]
+isOneToOne: false
+      referencedRelation: "coding_questions"
+      referencedColumns: ["id"]
     }
                   ]
                 },"interview_evaluations": {
@@ -409,6 +455,9 @@ isOneToOne: false
               "actor": string,"entity_id": string,"entity_name": string,"entity_type": string,"entity_version": number,"event": string,"occurred_at": string,"reference": string
             }[]
                            },
+"assign_coding_question":
+{ Args: { "p_assignment_id": string,"p_new_question"?: Json,"p_question_id"?: string,"p_revision"?: number }; Returns: string
+                           },
 "assign_interview":
 { Args: { "p_application_id": string,"p_interviewer_id": string,"p_rubric"?: Json }; Returns: string
                            },
@@ -422,6 +471,11 @@ isOneToOne: false
                            },
 "close_screening_assignment":
 { Args: { "p_assignment_id": string,"p_state": string }; Returns: string
+                           },
+"coding_submission_neighbors":
+{ Args: { "p_id": string }; Returns: {
+              "newer": string,"older": string
+            }[]
                            },
 "commit_screening_assignments":
 { Args: { "p_application_ids": (string)[],"p_assignments": Json,"p_cycle_id": string,"p_org_id": string,"p_version": string }; Returns: number
@@ -482,6 +536,11 @@ isOneToOne: false
 "orphaned_application_resumes":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
+"own_coding_question":
+{ Args: { "p_application_id": string }; Returns: {
+              "assignment_id": string,"examples": Json,"input_format": string,"output_format": string,"prompt": string,"question_id": string,"question_revision": number,"title": string
+            }[]
+                           },
 "own_published_decisions":
 { Args: { "p_application_id"?: string }; Returns: {
               "accepted_subteam": string,"applicant_message": string,"application_id": string,"outcome": string
@@ -526,6 +585,11 @@ isOneToOne: false
 "publish_decisions":
 { Args: { "p_cycle_id": string,"p_selection": Json }; Returns: number
                            },
+"read_coding_run":
+{ Args: { "p_assignment_id"?: string,"p_id"?: string,"p_mode"?: string }; Returns: {
+              "assignment_id": string,"created_at": string,"id": string,"mode": string,"question_id": string,"question_revision": number,"result": Json,"source": string,"status": string
+            }[]
+                           },
 "record_resend_delivery":
 { Args: { "p_event_id": string,"p_occurred_at": string,"p_outcome": string,"p_provider_email_id": string }; Returns: undefined
                            },
@@ -562,6 +626,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"save_coding_question":
+{ Args: { "p_definition": Json,"p_org_id": string,"p_question_id"?: string,"p_revision"?: number }; Returns: string
+                           },
 "save_cycle":
 { Args: { "p_data": Json,"p_id": string,"p_organization_id": string,"p_revision": number }; Returns: {
               "closed_at": string | null,
@@ -657,6 +724,9 @@ isOneToOne: false
                            },
 "start_application":
 { Args: { "p_cycle_id": string }; Returns: string
+                           },
+"start_coding_run":
+{ Args: { "p_assignment_id": string,"p_mode": string,"p_source": string }; Returns: string
                            },
 "submit_application":
 { Args: { "p_id": string,"p_resume_id"?: string,"p_revision": number }; Returns: {

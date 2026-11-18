@@ -21,12 +21,14 @@ Open the [Fieldwork Collective recruitment page](http://127.0.0.1:3000/teams/fie
 
 For later sessions, start Docker and run `pnpm db:start` and `pnpm dev`. Use `pnpm db:reset` only when you want to replace local data with demo fixtures.
 
+For coding interviews, pull the pinned GCC image once and run `pnpm judge:start` in a second terminal. [Local coding judge setup and verification](docs/coding-judge.md)
+
 ## Local pilot roadmap
 
-You can already run a cycle from application and private PDF upload through screening, interview evaluation, and a published decision. Three more workflows are planned for M4. [M4 backlog](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3) · [Roadmap #22](https://github.com/SpencerLiang0114/InterviewFlow/issues/22)
+You can already run a cycle from application and private PDF upload through screening, interview evaluation, and a published decision. Coding interviews are available locally. The Interview Guide and decision email lists are the remaining feature work for M4. [M4 backlog](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3) · [Roadmap #22](https://github.com/SpencerLiang0114/InterviewFlow/issues/22)
 
 - **Interview Guide.** Read the team’s published preparation guide from the recruitment page or your application. [Guide #47](https://github.com/SpencerLiang0114/InterviewFlow/issues/47)
-- **Coding interviews.** Reviewers can add or select a question. Applicants can write and compile code in the interview, run examples, and submit against test cases. The reviewer can read the submitted code and verdict. [Question bank #49](https://github.com/SpencerLiang0114/InterviewFlow/issues/49) · [Local judge #50](https://github.com/SpencerLiang0114/InterviewFlow/issues/50) · [Coding workspace #51](https://github.com/SpencerLiang0114/InterviewFlow/issues/51)
+- **Coding interviews.** The assigned interviewer chooses or creates a question in the interview. The applicant opens the coding workspace from their application, writes C++20, runs the visible examples, and submits against private cases. The interviewer can read the submitted source and verdict alongside the rubric. [Question bank #49](https://github.com/SpencerLiang0114/InterviewFlow/issues/49) · [Local judge #50](https://github.com/SpencerLiang0114/InterviewFlow/issues/50) · [Coding workspace #51](https://github.com/SpencerLiang0114/InterviewFlow/issues/51)
 - **Decision email lists.** Owners, leads, and designated reviewers can select Accepted, Waitlisted, or Rejected and copy the cycle’s matching addresses in one click for a Bcc email. Lists use each applicant’s latest published decision. [Email lists #48](https://github.com/SpencerLiang0114/InterviewFlow/issues/48)
 
 M4 ends with a full recruitment and accessibility check on localhost. Live mailbox verification, production deployment, and a hosted restore rehearsal are deferred to M5. Prior staging results are recorded in the release history. [Local acceptance #21](https://github.com/SpencerLiang0114/InterviewFlow/issues/21) · [M5 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/4) · [Staging evidence](docs/PLAN.md#hosted-release-history-19)
@@ -119,6 +121,8 @@ pnpm test:e2e
 pnpm build
 node --env-file=.env.local scripts/check-client-bundle.mjs
 ```
+
+The coding browser test needs an active judge. After the fixture reset and before running `pnpm test:e2e`, start `pnpm judge:start` in another terminal. [Judge setup and Docker verification](docs/coding-judge.md)
 
 Integration tests exercise PostgreSQL permissions, separate email OTP sessions, workflow transitions, and the notification outbox. Playwright covers the applicant and staff journeys, including interview submission, decision publication, and retrying a failed notification. See the [Verify workflow](.github/workflows/ci.yml) for the CI sequence. To run the production build locally, stop the development server and run `pnpm start` after building.
 

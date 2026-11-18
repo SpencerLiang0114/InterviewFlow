@@ -1,0 +1,33 @@
+import 'server-only';
+import type { database } from '@/lib/supabase/server';
+import { codingRun, type CodingMode } from './judge-model';
+
+type DB = Awaited<ReturnType<typeof database>>;
+
+export async function readCodingRun(
+  db: DB,
+  filters: { p_id?: string; p_assignment_id?: string; p_mode?: CodingMode },
+) {
+  const { data, error } = await db.rpc('read_coding_run', filters).maybeSingle();
+  if (error) throw new Error('Coding results unavailable. Try again.');
+  return data ? codingRun.parse(data) : null;
+}
+
+export function latestCodingRun(db: DB, assignmentId: string, mode?: CodingMode) {
+  return readCodingRun(db, { p_assignment_id: assignmentId, p_mode: mode });
+}
+
+export async function readSubmission(db: DB, assignmentId: string, id?: string) {
+  const run = await readCodingRun(db, {
+    p_assignment_id: assignmentId,
+    p_mode: 'submit',
+    p_id: id,
+  });
+  if (!run) return null;
+  const { data, error } = await db
+    .rpc('coding_submission_neighbors', { p_id: run.id })
+    .maybeSingle();
+  if (error) throw new Error('Coding results unavailable. Try again.');
+  if (!data) return null;
+  return { run, older: data.older as string | null, newer: data.newer as string | null };
+}

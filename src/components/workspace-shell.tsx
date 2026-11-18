@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {
   ClipboardCheck,
+  BookOpen,
   Files,
   ArrowUpRight,
   LogOut,
@@ -102,6 +103,13 @@ export function WorkspaceShell({
             My reviews
           </Link>
           <Link
+            aria-current={tab === 'questions' ? 'page' : undefined}
+            href={staffHref('/workspace/questions', scope)}
+          >
+            <BookOpen size={18} />
+            Question bank
+          </Link>
+          <Link
             aria-current={tab === 'staff' ? 'page' : undefined}
             href={staffHref('/workspace/staff', scope)}
           >
@@ -166,8 +174,8 @@ export function WorkspaceShell({
                       tab === 'activity') &&
                       organization.role !== 'reviewer'
                       ? `/workspace/${tab}`
-                      : tab === 'staff'
-                        ? '/workspace/staff'
+                      : tab === 'staff' || tab === 'questions'
+                        ? `/workspace/${tab}`
                         : '/workspace',
                     {
                       org: organization.id,

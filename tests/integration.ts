@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { testCycleManagement } from './cycles.integration';
 import { testStaffManagement } from './staff.integration';
 import { testStaffInvitations } from './invitations.integration';
+import { testCodingQuestions } from './coding-questions.integration';
 import { testInterviews } from './interviews.integration';
 import { testDecisions } from './decisions.integration';
 import { testNotificationOutbox } from './outbox.integration';
@@ -624,6 +625,7 @@ try {
     await login(`resume-other-${randomUUID()}@example.test`),
   );
   await testCycleManagement(lead, foreign, unassigned, applicant);
+  await testCodingQuestions(sql, lead, r1, r2, applicant, unassigned, foreign);
   await testInterviews(sql, lead, r1, r2, unassigned, foreign, applicant);
   await testStaffManagement(sql, lead, r2, foreign);
   await testStaffInvitations(sql, lead.client, r2.client, foreign.client);

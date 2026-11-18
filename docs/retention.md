@@ -2,7 +2,7 @@
 
 InterviewFlow deletes application data 12 calendar months after a team closes its recruitment cycle, calculated in UTC. This covers drafts, submitted and withdrawn applications, and every review and decision stage. Closing records a server timestamp. Archiving preserves that timestamp. The application deadline controls submissions, while the team’s explicit **Close** action starts retention. An open cycle with an expired deadline still needs to be closed. An expired deadline can be extended while the cycle is open. Closed and archived cycles cannot reopen, and a new cycle has its own timestamp. Existing closures use the earliest transition in the lifecycle audit. For older rows without a recorded transition, the clock starts at migration time.
 
-The purge leaves the cycle and organization configuration, staff records, and shared sign-in and profile intact. Application-level audit records are erased. Delivery events already linked to the application are erased. A webhook that arrives after erasure may leave opaque provider event IDs, a delivery status, and a timestamp without an application or recipient link in InterviewFlow.
+The purge leaves the cycle and organization configuration, staff records, and shared sign-in and profile intact. Deleting an interview assignment also erases its question snapshot, applicant source code, and judge results. The reusable team question stays in the bank. Application-level audit records are erased. Delivery events already linked to the application are erased. A webhook that arrives after erasure may leave opaque provider event IDs, a delivery status, and a timestamp without an application or recipient link in InterviewFlow.
 
 ## Maintenance setup
 

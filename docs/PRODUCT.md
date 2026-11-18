@@ -16,6 +16,8 @@ After screening unlocks discussion, active owners, leads, and assigned reviewers
 
 After screening, owners and leads can require an interview or waive it before an assignment is made. An assigned interview requires a submitted evaluation before the application can advance to decision-ready.
 
+An interviewer can attach a versioned question from the team’s bank. The applicant can open the workspace from their application, run C++20 against examples, and submit against the full set of cases. The reviewer reads the source and verdict alongside the interview rubric. [Local coding judge](coding-judge.md)
+
 Owners and leads can save revisioned drafts for accepted, waitlisted, and rejected outcomes. A draft has a separate internal rationale and applicant message. Owners and leads preview recipients, outcomes, and exact messages before selecting and confirming a publication. Applicants see their own latest published result and message in the portal. Corrections and waitlist promotions require a new publication. Each publication records an audit event and queues a notification intent.
 
 Applicants can attach one private PDF résumé up to 3 MiB. The selected file becomes part of the immutable submitted copy. The applicant and currently authorized staff can download it from the application.
@@ -27,5 +29,4 @@ The pilot deletes application data, including drafts and withdrawn applications,
 ## Planned for the local pilot
 
 - **Interview Guide.** Applicants will be able to read the team’s published guidance from the public recruitment page and from their application. [#47](https://github.com/SpencerLiang0114/InterviewFlow/issues/47)
-- **Optional coding interviews.** The assigned reviewer will be able to select or add a problem in the team’s question bank. The applicant will write and compile code in the platform, run visible examples, and submit against private grading cases. The reviewer will see the submitted code and verdict alongside the rubric. [Question bank #49](https://github.com/SpencerLiang0114/InterviewFlow/issues/49) · [Local judge #50](https://github.com/SpencerLiang0114/InterviewFlow/issues/50) · [Applicant workspace #51](https://github.com/SpencerLiang0114/InterviewFlow/issues/51)
 - **Decision email lists.** Owners, leads, and reviewers designated for a cycle will be able to copy the addresses of everyone whose latest published outcome is Accepted, Waitlisted, or Rejected. The export will omit withdrawn applications. The reviewer can paste one group into Bcc and send from their own mail client. [#48](https://github.com/SpencerLiang0114/InterviewFlow/issues/48)
