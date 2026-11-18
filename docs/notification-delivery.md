@@ -21,7 +21,9 @@
 
 ## Supabase Auth OTP
 
-In the hosted Supabase dashboard, configure the public HTTPS application URL under Auth URL Configuration. Under Authentication → Emails → SMTP Settings, use host `smtp.resend.com`, port `465`, username `resend`, the dedicated SMTP sending key as the password, and the verified OTP sender address and display name. Under Email Templates, set both **Confirm signup** and **Magic link** to the subject `Your InterviewFlow sign-in code` and the HTML in [otp.html](../supabase/templates/otp.html). Set the OTP length to six digits and the expiry to 600 seconds to match the template. Use the [hosted Auth rate limits](rate-limits.md#hosted-auth), including the 60-second resend interval. Local Auth uses Mailpit and local application notifications use the worker's file capture. [Resend SMTP setup for Supabase](https://resend.com/docs/send-with-supabase-smtp) · [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+In the hosted Supabase dashboard, configure the public HTTPS application URL under Auth URL Configuration. Under Authentication → Emails → SMTP Settings, use host `smtp.resend.com`, port `465`, username `resend`, the dedicated SMTP sending key as the password, and the verified OTP sender address and display name. Enable custom SMTP before editing the templates. Supabase Free projects using the default mailer reject template changes. [Resend SMTP setup for Supabase](https://resend.com/docs/send-with-supabase-smtp)
+
+Under Email Templates, set both **Confirm signup** and **Magic link** to the subject `Your InterviewFlow sign-in code` and the HTML in [otp.html](../supabase/templates/otp.html). Set the OTP length to six digits and the expiry to 600 seconds to match the template. Use the [hosted Auth rate limits](rate-limits.md#hosted-auth), including the 60-second resend interval. Local Auth uses Mailpit and local application notifications use the worker's file capture. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
 
 ## Troubleshooting
 
@@ -52,4 +54,6 @@ Use controlled test mailboxes and fictional records. Record the date, deployment
 | OTP                 | Request and verify a code from the controlled mailbox. Repeat for a returning account to exercise both templates.                                 |
 | Failure and replay  | Exercise a Resend bounce test address. Confirm the status becomes Bounced, then replay the webhook and verify that the status is unchanged.       |
 
-Local verification covers the three rendered application emails and their links, OTP sign-in through Mailpit, signed webhook validation and replay, and scoped status and retries. Live mailbox evidence is pending a hosted InterviewFlow staging project and a verified Resend sender. [Issue #14](https://github.com/SpencerLiang0114/InterviewFlow/issues/14)
+Local verification covers the three rendered application emails and their links, OTP sign-in through Mailpit, signed webhook validation and replay, and scoped status and retries.
+
+On November 17, 2026, staging deployed `resend-delivery` from `26f882d`. The hosted endpoint returned HTTP `503` with the webhook secrets unset. Supabase rejected the OTP template update while the project used its default mailer. Live verification of OTP and the three notification types requires the verified Resend sender, custom SMTP, and the signed webhook subscription. [Staging Edge Functions](https://supabase.com/dashboard/project/sxwunrchtgiofshqjyqa/functions) · [Issue #14](https://github.com/SpencerLiang0114/InterviewFlow/issues/14)
