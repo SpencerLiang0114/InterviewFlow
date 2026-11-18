@@ -1,5 +1,6 @@
 import 'server-only';
 import type { CodingPrompt } from '@/modules/coding/model';
+import { readSubmission } from '@/modules/coding/judge-service';
 import { listCodingQuestions } from '@/modules/coding/service';
 import type { staffContext } from '@/modules/reviews/service';
 import type { Criterion, ReviewContent } from '@/lib/domain';
@@ -58,6 +59,7 @@ export async function readInterview(
     own,
     organizationId: app.organization_id,
     cycleId: app.cycle_id,
+    submission: current && assignedQuestion.data ? await readSubmission(db, current.id) : null,
     assignedQuestion: assignedQuestion.data
       ? {
           ...assignedQuestion.data,

@@ -1,5 +1,6 @@
 import 'server-only';
 import type { database } from '@/lib/supabase/server';
+import type { CodingPrompt } from './model';
 
 type DB = Awaited<ReturnType<typeof database>>;
 
@@ -17,4 +18,12 @@ export async function listCodingQuestions(db: DB, organizationId: string) {
     questions.push(...data);
     if (data.length < 1000) return questions;
   }
+}
+
+export async function ownCodingQuestion(db: DB, applicationId: string) {
+  const { data, error } = await db
+    .rpc('own_coding_question', { p_application_id: applicationId })
+    .maybeSingle();
+  if (error) throw new Error('Unable to load your coding interview.');
+  return data ? { ...data, examples: data.examples as CodingPrompt['examples'] } : null;
 }

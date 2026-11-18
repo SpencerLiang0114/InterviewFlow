@@ -9,6 +9,7 @@ import {
 } from '@/modules/interviews/actions';
 import type { readInterview } from '@/modules/interviews/service';
 import { emptyReview, recommendations, type Criterion } from '@/lib/domain';
+import { InterviewSubmissions } from '@/components/interview-submissions';
 import { CodingPromptDetails } from '@/components/coding-prompt';
 import { AssignCodingQuestion } from '@/components/assign-coding-question';
 import { CloseAssignment } from '@/components/close-assignment';
@@ -179,6 +180,9 @@ export function InterviewWorkspace({
               bank={data.questionBank}
             />
           ) : null}
+          {data.assignedQuestion && (
+            <InterviewSubmissions assignmentId={assignment.id} initial={data.submission} />
+          )}
           {canManage && !assignment.submittedAt && (
             <CloseAssignment
               kind="interview"

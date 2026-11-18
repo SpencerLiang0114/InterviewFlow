@@ -26,6 +26,7 @@ export async function testCodingRuns(
     const start = (mode: string, text = source) =>
       tx`select public.start_coding_run(${assignment},${mode},${text}) as id`;
     const read = (id: string) => tx`select * from public.read_coding_run(p_id => ${id})`;
+    const neighbors = (id: string) => tx`select * from public.coding_submission_neighbors(${id})`;
     async function as(user: string) {
       await tx`set local role authenticated`;
       await tx`select set_config('request.jwt.claim.sub',${user},true)`;
@@ -69,6 +70,9 @@ export async function testCodingRuns(
     const replacement = randomUUID();
     assert.equal(await pulse(tx, replacement), true);
     assert.equal(await processNext(tx, instance), false);
+    const [{ id: older }] = await tx`insert into private.coding_runs
+      (assignment_id,worker_id,mode,source,created_at,expires_at,status)
+      values(${assignment},${instance},'submit',${source},now()-interval '1 minute',now(),'unavailable') returning id`;
     await as(actors.applicant);
     const [{ id: submission }] = await start('submit');
     const record = (await read(submission))[0];
@@ -78,10 +82,16 @@ export async function testCodingRuns(
     for (const actor of [actors.interviewer, actors.lead, actors.applicant]) {
       await as(actor);
       assert.equal((await read(submission))[0].assignment_id, assignment);
+      const [latest] = await neighbors(submission);
+      assert.equal(latest.older, older);
+      assert.equal(latest.newer, null);
+      assert.equal((await neighbors(older))[0].newer, submission);
+      assert.equal((await neighbors(example)).length, 0);
     }
     for (const actor of [actors.foreign, actors.otherReviewer, actors.otherApplicant]) {
       await as(actor);
       assert.equal((await read(submission)).length, 0);
+      assert.equal((await neighbors(submission)).length, 0);
     }
     await tx`reset role`;
     if (process.env.CODING_JUDGE_TEST_DOCKER === '1') {
@@ -107,6 +117,7 @@ export async function testCodingRuns(
     for (const actor of [actors.applicant, actors.interviewer, actors.lead]) {
       await as(actor);
       assert.equal((await read(submission)).length, 0);
+      assert.equal((await neighbors(submission)).length, 0);
     }
     await as(actors.applicant);
     await assert.rejects(

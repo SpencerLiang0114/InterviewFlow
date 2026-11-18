@@ -16,3 +16,18 @@ export async function readCodingRun(
 export function latestCodingRun(db: DB, assignmentId: string, mode?: CodingMode) {
   return readCodingRun(db, { p_assignment_id: assignmentId, p_mode: mode });
 }
+
+export async function readSubmission(db: DB, assignmentId: string, id?: string) {
+  const run = await readCodingRun(db, {
+    p_assignment_id: assignmentId,
+    p_mode: 'submit',
+    p_id: id,
+  });
+  if (!run) return null;
+  const { data, error } = await db
+    .rpc('coding_submission_neighbors', { p_id: run.id })
+    .maybeSingle();
+  if (error) throw new Error('Coding results unavailable. Try again.');
+  if (!data) return null;
+  return { run, older: data.older as string | null, newer: data.newer as string | null };
+}

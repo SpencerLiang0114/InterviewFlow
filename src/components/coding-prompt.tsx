@@ -1,17 +1,24 @@
 import type { CodingPrompt } from '@/modules/coding/model';
 
-export function CodingPromptDetails({ question }: { question: CodingPrompt }) {
+export function CodingPromptDetails({
+  question,
+  titleAs: Title = 'h3',
+}: {
+  question: CodingPrompt;
+  titleAs?: 'h1' | 'h3';
+}) {
+  const Heading = Title === 'h1' ? 'h2' : 'h4';
   return (
     <div className="coding-prompt">
-      <h3>{question.title}</h3>
+      <Title>{question.title}</Title>
       <p>{question.prompt}</p>
-      <h4>Input format</h4>
+      <Heading>Input format</Heading>
       <p>{question.input_format}</p>
-      <h4>Output format</h4>
+      <Heading>Output format</Heading>
       <p>{question.output_format}</p>
       {question.examples.map((example, index) => (
         <section key={index}>
-          <h4>Example {index + 1}</h4>
+          <Heading>Example {index + 1}</Heading>
           <dl className="coding-example">
             <dt>Input</dt>
             <dd>

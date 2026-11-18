@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { failure } from '@/lib/action-error';
 import { identity } from '@/modules/identity/service';
 import { codingMode, type CodingMode } from './judge-model';
-import { readCodingRun } from './judge-service';
+import { readCodingRun, readSubmission } from './judge-service';
 
 export async function startCodingRun(assignmentId: string, mode: CodingMode, source: string) {
   if (
@@ -39,4 +39,20 @@ export async function getCodingRun(runId: string) {
     return failure({ message: 'Coding results unavailable. Try again.' });
   }
   return failure({ message: 'Coding run unavailable.' });
+}
+
+export async function getCodingSubmission(assignmentId: string, id?: string) {
+  if (
+    !z.uuid().safeParse(assignmentId).success ||
+    (id !== undefined && !z.uuid().safeParse(id).success)
+  ) {
+    return failure({ message: 'Coding submission unavailable.' });
+  }
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to view the submission.' });
+  try {
+    return { ok: true as const, submission: await readSubmission(db, assignmentId, id) };
+  } catch {
+    return failure({ message: 'Coding results unavailable. Try again.' });
+  }
 }
