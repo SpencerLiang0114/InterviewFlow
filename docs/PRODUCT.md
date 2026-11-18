@@ -23,3 +23,9 @@ Applicants can attach one private PDF résumé up to 3 MiB. The selected file be
 Development data is fictional. Seed addresses use example.test.
 
 The pilot deletes application data, including drafts and withdrawn applications, 12 months after the team closes the cycle. Applicants can contact the team to request earlier deletion after verifying their identity. See the [retention runbook](retention.md) for scope, maintenance, and recovery.
+
+## Planned for the local pilot
+
+- **Interview Guide.** Applicants will be able to read the team’s published guidance from the public recruitment page and from their application. [#47](https://github.com/SpencerLiang0114/InterviewFlow/issues/47)
+- **Optional coding interviews.** The assigned reviewer will be able to select or add a problem in the team’s question bank. The applicant will write and compile code in the platform, run visible examples, and submit against private grading cases. The reviewer will see the submitted code and verdict alongside the rubric. [Question bank #49](https://github.com/SpencerLiang0114/InterviewFlow/issues/49) · [Local judge #50](https://github.com/SpencerLiang0114/InterviewFlow/issues/50) · [Applicant workspace #51](https://github.com/SpencerLiang0114/InterviewFlow/issues/51)
+- **Decision email lists.** Owners, leads, and reviewers designated for a cycle will be able to copy the addresses of everyone whose latest published outcome is Accepted, Waitlisted, or Rejected. The export will omit withdrawn applications. The reviewer can paste one group into Bcc and send from their own mail client. [#48](https://github.com/SpencerLiang0114/InterviewFlow/issues/48)

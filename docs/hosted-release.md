@@ -1,5 +1,7 @@
 # Hosted release runbook
 
+Use this runbook for M5, after local pilot acceptance. For day-to-day development and the M4 pilot, start the app, Supabase, and Mailpit on localhost using the README. Prior staging deployment and smoke-test results are in the release history. [Run locally](../README.md#run-locally) · [Staging evidence](PLAN.md#hosted-release-history-19) · [M5 issues](https://github.com/SpencerLiang0114/InterviewFlow/milestone/4)
+
 ## Environments and ownership
 
 | Environment | Vercel project             | Supabase target                    | Data                                              |
