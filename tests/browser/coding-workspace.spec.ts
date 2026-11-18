@@ -1,3 +1,8 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { unzipSync } from 'fflate';
 import { randomUUID } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -20,6 +25,7 @@ test('applicant runs C++ and the interviewer evaluates the submitted version', a
   page: applicant,
   browser,
 }, testInfo) => {
+  test.setTimeout(150000);
   localOnly();
   const reviewer = await browser.newPage();
   const org = randomUUID(),
@@ -80,18 +86,26 @@ test('applicant runs C++ and the interviewer evaluates the submitted version', a
     await reviewer.getByText('Add a coding question', { exact: true }).click();
     await reviewer.getByLabel('Question', { exact: true }).selectOption(question);
     await reviewer.getByRole('button', { name: 'Assign version 2' }).click();
-    const evidence = reviewer.getByRole('region', { name: 'Submitted code' });
-    await expect(evidence.getByText('No submissions yet.')).toBeVisible();
+    await applicant.goto(`/applications/${coding}`);
+    await applicant.getByRole('link', { name: 'Enter interview room' }).click();
+    await expect(
+      applicant.getByText('Waiting for your interviewer to release a question.'),
+    ).toBeVisible();
+    expect(await applicant.content()).not.toContain('Double the number');
+    await expect(reviewer.getByText('Applicant has joined the room')).toBeVisible();
+    const evidence = reviewer
+      .getByRole('region', { name: 'Double the number', exact: true })
+      .getByRole('region', { name: 'Submitted code' });
+
     const evaluation = reviewer.getByRole('form', { name: 'Interview evaluation' });
     await evaluation.getByLabel(/Supporting evidence/).fill(note);
     await evaluation.getByRole('button', { name: 'Save interview draft' }).click();
     await expect(reviewer.getByText('Draft saved.', { exact: true })).toBeVisible();
 
     // This attempt belonged to a disconnected worker. Its lease can expire without disrupting other tests.
-    await sql`insert into private.coding_runs(assignment_id,worker_id,mode,source,expires_at)
-      values(${assignment},${randomUUID()},'examples',${wrong},now()-interval '1 second')`;
-    await applicant.goto(`/applications/${coding}`);
-    await applicant.getByRole('link', { name: 'Open coding workspace' }).click();
+    await sql`insert into private.coding_runs(assignment_id,question_id,worker_id,mode,source,expires_at)
+      values(${assignment},${question},${randomUUID()},'examples',${wrong},now()-interval '1 second')`;
+    await reviewer.getByRole('button', { name: 'Release question' }).click();
     await expect(applicant.getByRole('heading', { name: 'Double the number' })).toBeVisible();
     const source = applicant.getByRole('textbox', { name: 'Source code' });
     const results = applicant.getByRole('region', { name: 'Results' });
@@ -158,6 +172,74 @@ test('applicant runs C++ and the interviewer evaluates the submitted version', a
       });
     }
 
+    // Prepare a second question from a copied LeetCode description while the first is open.
+    await reviewer.getByText('Add a coding question', { exact: true }).click();
+    await reviewer.getByLabel('Question', { exact: true }).selectOption('new');
+    await reviewer.getByText('Import from LeetCode', { exact: true }).click();
+    const stub = 'class Solution { public: int sum(vector<int>& nums) { return 0; } };';
+    await reviewer.getByLabel('Question file').setInputFiles({
+      name: 'pair.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({
+          data: {
+            question: {
+              title: 'Sum a pair',
+              content:
+                '<p>Return the sum.</p><p>Example 1:</p><pre>Input: nums = [4,8]\nOutput: 12</pre>',
+              codeSnippets: [{ langSlug: 'cpp', code: stub }],
+              exampleTestcaseList: ['[4,8]'],
+              private_cases: [{ input: '[[10399,2]]', output: '10401' }],
+            },
+          },
+        }),
+      ),
+    });
+    await reviewer.getByRole('button', { name: 'Import into editor' }).click();
+    await expect(reviewer.getByLabel('C++20 starter code')).toHaveValue(stub);
+    await reviewer.getByRole('button', { name: 'Save and assign question' }).click();
+    const second = reviewer.getByRole('region', { name: 'Sum a pair', exact: true });
+    await expect(second.getByRole('button', { name: 'Release question' })).toBeVisible();
+    expect(await applicant.content()).not.toContain('Sum a pair');
+    await source.fill(correct + '\n// local draft');
+    await second.getByRole('button', { name: 'Release question' }).click();
+    const navigation = applicant.getByRole('navigation', { name: 'Released questions' });
+    await navigation.getByRole('link', { name: 'Sum a pair' }).click();
+    await expect(source).toHaveValue(stub);
+    const solved = stub.replace('return 0', 'return nums[0] + nums[1]');
+    await applicant.context().setOffline(true);
+    await source.fill(solved);
+    await expect(submit).toBeDisabled();
+    await applicant.context().setOffline(false);
+    await applicant.reload();
+    await expect(source).toHaveValue(solved);
+    await applicant.getByText('Work offline', { exact: true }).click();
+    const downloaded = applicant.waitForEvent('download');
+    await applicant.getByRole('button', { name: 'Download offline kit' }).click();
+    const archive = unzipSync(readFileSync((await (await downloaded).path())!));
+    expect(Buffer.from(archive['examples.json']).toString()).not.toContain('10399');
+    const folder = mkdtempSync(join(tmpdir(), 'interviewflow-examples-'));
+    try {
+      for (const [name, bytes] of Object.entries(archive)) writeFileSync(join(folder, name), bytes);
+      const offlineSource = solved + '\n// edited on laptop';
+      writeFileSync(join(folder, 'solution.cpp'), offlineSource);
+      expect(
+        execFileSync(process.execPath, [join(folder, 'check.mjs')], { encoding: 'utf8' }),
+      ).toContain('Example 1 passed');
+      const chooser = applicant.waitForEvent('filechooser');
+      await applicant.getByRole('button', { name: 'Load C++ file' }).click();
+      await (await chooser).setFiles(join(folder, 'solution.cpp'));
+      await expect(source).toHaveValue(offlineSource);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+    await submit.click();
+    await expect(results.getByRole('status')).toHaveText('Submission · Passed', { timeout: 30000 });
+    await expect(results.getByText('Private case 1')).toBeVisible();
+    expect(await applicant.content()).not.toContain('10399');
+    await navigation.getByRole('link', { name: 'Double the number' }).click();
+    await expect(source).toHaveValue(correct + '\n// local draft');
+
     await evidence.getByRole('button', { name: 'Refresh latest' }).click();
     await expect(evidence.getByRole('status')).toHaveText('Submission · Passed');
     await expect(evidence.getByText(/^Version 2/)).toBeVisible();
@@ -173,9 +255,6 @@ test('applicant runs C++ and the interviewer evaluates the submitted version', a
     await evaluation.getByLabel('Interview recommendation').selectOption('advance');
     await evaluation.getByRole('button', { name: 'Submit interview evaluation' }).click();
     await expect(reviewer.getByRole('heading', { name: 'Submitted evaluation' })).toBeVisible();
-    await run.click();
-    await expect(results.getByRole('alert')).toHaveText('Interview unavailable');
-    await expect(source).toHaveValue(correct);
     await applicant.reload();
     await expect(applicant.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
     await applicant.goto(review(coding));

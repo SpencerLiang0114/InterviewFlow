@@ -72,3 +72,14 @@ assert.deepEqual(passed.cases[39], { kind: 'private', index: 20, verdict: 'pass'
 console.log(
   'PASS pinned C++ sandbox, isolation, verdicts, bounded output, private results and recovery',
 );
+
+const imported = await judge(
+  'class Solution { public: vector<int> pairValues(vector<int>& a, int n) { return {n,a[0]}; } };',
+  'submit',
+  [{ input: '[[5,2],3]', output: '[5,3]' }],
+  [{ input: '[[7,1],9]', output: '[7,9]' }],
+  'int main() { return interview::run(&Solution::pairValues); }',
+  'unordered',
+);
+assert.equal(imported.verdict, 'pass', JSON.stringify(imported));
+assert.deepEqual(imported.cases[1], { kind: 'private', index: 1, verdict: 'pass' });

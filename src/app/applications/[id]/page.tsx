@@ -60,14 +60,11 @@ export default async function Application({ params }: { params: Promise<{ id: st
                 </p>
               </div>
             </div>
-            {app.codingQuestion && (
+            {app.roomId && (
               <section className="cycle-section" aria-labelledby="coding-heading">
-                <h2 id="coding-heading">Coding interview</h2>
-                <p>
-                  {app.codingQuestion.title} · Version {app.codingQuestion.question_revision}
-                </p>
+                <h2 id="coding-heading">Interview room</h2>
                 <Button asChild className="mt-3">
-                  <Link href={`/applications/${id}/coding`}>Open coding workspace</Link>
+                  <Link href={`/applications/${id}/coding`}>Enter interview room</Link>
                 </Button>
               </section>
             )}

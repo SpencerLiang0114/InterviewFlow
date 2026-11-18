@@ -24,7 +24,7 @@ export async function testCodingRuns(
     await tx`delete from private.coding_worker`;
     const source = '#include <cstdio>\nint main(){int n; scanf("%d",&n); printf("%d",2*n);}';
     const start = (mode: string, text = source) =>
-      tx`select public.start_coding_run(${assignment},${mode},${text}) as id`;
+      tx`select public.start_coding_run(${assignment},${mode},${text},${questionId}) as id`;
     const read = (id: string) => tx`select * from public.read_coding_run(p_id => ${id})`;
     const neighbors = (id: string) => tx`select * from public.coding_submission_neighbors(${id})`;
     async function as(user: string) {
@@ -71,8 +71,8 @@ export async function testCodingRuns(
     assert.equal(await pulse(tx, replacement), true);
     assert.equal(await processNext(tx, instance), false);
     const [{ id: older }] = await tx`insert into private.coding_runs
-      (assignment_id,worker_id,mode,source,created_at,expires_at,status)
-      values(${assignment},${instance},'submit',${source},now()-interval '1 minute',now(),'unavailable') returning id`;
+      (assignment_id,question_id,worker_id,mode,source,created_at,expires_at,status)
+      values(${assignment},${questionId},${instance},'submit',${source},now()-interval '1 minute',now(),'unavailable') returning id`;
     await as(actors.applicant);
     const [{ id: submission }] = await start('submit');
     const record = (await read(submission))[0];

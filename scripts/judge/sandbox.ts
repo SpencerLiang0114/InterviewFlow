@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { matchesOutput } from '../../public/coding-kit/compare.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -174,24 +176,16 @@ function display(bytes: Buffer) {
   return characters.length > 4096 ? characters.slice(0, 4096).join('') + '…' : text;
 }
 
-function normalize(text: string) {
-  return text
-    .replace(/\r\n/g, '\n')
-    .split('\n')
-    .map((line) => line.trimEnd())
-    .join('\n')
-    .trimEnd();
-}
-
 function caseVerdict(
   run: Awaited<ReturnType<typeof execute>>,
   expected: string,
+  comparison: string,
 ): JudgeResult['verdict'] {
   if (run.timedOut) return 'timeout';
   if (run.code !== 0 || run.exceeded) return 'runtime_error';
   const output = run.stdout.toString('utf8');
   if (!Buffer.from(output).equals(run.stdout)) return 'wrong_answer';
-  return normalize(output) === normalize(expected) ? 'pass' : 'wrong_answer';
+  return matchesOutput(output, expected, comparison) ? 'pass' : 'wrong_answer';
 }
 
 export async function judge(
@@ -199,9 +193,26 @@ export async function judge(
   mode: CodingMode,
   examples: TestCase[],
   privateCases: TestCase[],
+  driver = '',
+  comparison = 'text',
 ): Promise<JudgeResult> {
   const host = await localDockerHost();
   const batchDeadline = Date.now() + 180_000;
+  if (driver) {
+    const headers = await Promise.all(
+      ['picojson.h', 'adapter.hpp'].map((name) =>
+        readFile(new URL('../../public/coding-kit/' + name, import.meta.url), 'utf8'),
+      ),
+    );
+    source = [
+      '#define PICOJSON_USE_INT64',
+      ...headers,
+      '#line 1 "solution.cpp"',
+      source,
+      '#line 1 "driver.cpp"',
+      driver,
+    ].join('\n');
+  }
   const compiled = await execute(
     host,
     'compile',
@@ -233,7 +244,7 @@ export async function judge(
         [String(compiled.stdout.length)],
         Buffer.concat([compiled.stdout, Buffer.from(test.input)]),
       );
-      const verdict = caseVerdict(run, test.output);
+      const verdict = caseVerdict(run, test.output, comparison);
       if (kind === 'private') cases.push({ kind, index: index + 1, verdict });
       else
         cases.push({

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import { CodingQuestionEditor } from './coding-question-editor';
 import { attachCodingQuestion } from '@/modules/coding/actions';
 import { Button } from '@/components/ui/button';
@@ -21,9 +21,15 @@ export function AssignCodingQuestion({
   const [choice, setChoice] = useState('');
   const [error, setError] = useState('');
   const [pending, startTransition] = useTransition();
+  const panel = useRef<HTMLDetailsElement>(null);
+  function added() {
+    setChoice('');
+    setError('');
+    if (panel.current) panel.current.open = false;
+  }
   const saved = bank.find((q) => q.id === choice);
   return (
-    <details className="coding-assignment">
+    <details ref={panel} className="coding-assignment">
       <summary>Add a coding question</summary>
       <div className="field">
         <label htmlFor="interview-coding-question">Question</label>
@@ -66,6 +72,7 @@ export function AssignCodingQuestion({
                 }).catch(() => null);
                 if (!result?.ok)
                   setError(result?.error ?? 'Unable to assign this question. Please try again.');
+                else added();
               })
             }
           >
@@ -76,7 +83,11 @@ export function AssignCodingQuestion({
       {choice === 'new' && (
         <CodingQuestionEditor
           buttonLabel="Save and assign question"
-          onSave={(question) => attachCodingQuestion(assignmentId, { question })}
+          onSave={async (question) => {
+            const result = await attachCodingQuestion(assignmentId, { question });
+            if (result.ok) added();
+            return result;
+          }}
         />
       )}
       {error && (

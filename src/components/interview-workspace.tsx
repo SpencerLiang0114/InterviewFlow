@@ -11,6 +11,8 @@ import type { readInterview } from '@/modules/interviews/service';
 import { emptyReview, recommendations, type Criterion } from '@/lib/domain';
 import { InterviewSubmissions } from '@/components/interview-submissions';
 import { CodingPromptDetails } from '@/components/coding-prompt';
+import { RoomUpdates } from './room-updates';
+import { releaseCodingQuestion } from '@/modules/coding/actions';
 import { AssignCodingQuestion } from '@/components/assign-coding-question';
 import { CloseAssignment } from '@/components/close-assignment';
 import { RubricFields } from '@/components/cycle-definitions';
@@ -164,24 +166,65 @@ export function InterviewWorkspace({
             {assignment.name} ·{' '}
             {assignment.submittedAt ? 'Evaluation submitted' : 'Evaluation pending'}
           </p>
-          {data.assignedQuestion ? (
-            <details className="coding-assignment">
-              <summary>
-                Coding question · {data.assignedQuestion.title} · v
-                {data.assignedQuestion.question_revision}
-              </summary>
-              <CodingPromptDetails question={data.assignedQuestion} />
-            </details>
-          ) : own && !assignment.submittedAt && stage === 'interview' ? (
+          {!assignment.submittedAt && stage === 'interview' && (
+            <>
+              <RoomUpdates
+                staff
+                id={assignment.id}
+                version={[
+                  assignment.id,
+                  assignment.joinedAt,
+                  ...data.assignedQuestions.map((q) => q.question_id + (q.released_at ?? '')),
+                ].join('|')}
+              />
+              <p aria-live="polite">
+                {assignment.joinedAt
+                  ? 'Applicant has joined the room'
+                  : 'Waiting for applicant to join'}
+              </p>
+            </>
+          )}
+          {data.assignedQuestions.map((q) => (
+            <section key={q.question_id} aria-label={q.title} className="room-question">
+              <details className="coding-assignment">
+                <summary>
+                  {q.title} · v{q.question_revision}
+                </summary>
+                <CodingPromptDetails question={q} />
+              </details>
+              {q.released_at ? (
+                <>
+                  <p className="small muted">Released to applicant</p>
+                  <InterviewSubmissions
+                    assignmentId={assignment.id}
+                    questionId={q.question_id}
+                    initial={q.submission}
+                  />
+                </>
+              ) : (
+                !assignment.submittedAt &&
+                stage === 'interview' && (
+                  <Button
+                    disabled={pending}
+                    type="button"
+                    onClick={() => run(() => releaseCodingQuestion(assignment.id, q.question_id))}
+                  >
+                    Release question
+                  </Button>
+                )
+              )}
+            </section>
+          ))}
+          {(own || canManage) && !assignment.submittedAt && stage === 'interview' && (
             <AssignCodingQuestion
+              key={assignment.id}
               assignmentId={assignment.id}
               organizationId={data.organizationId}
               cycleId={data.cycleId}
-              bank={data.questionBank}
+              bank={data.questionBank.filter(
+                (q) => !data.assignedQuestions.some((assigned) => assigned.question_id === q.id),
+              )}
             />
-          ) : null}
-          {data.assignedQuestion && (
-            <InterviewSubmissions assignmentId={assignment.id} initial={data.submission} />
           )}
           {canManage && !assignment.submittedAt && (
             <CloseAssignment

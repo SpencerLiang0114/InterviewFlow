@@ -1,23 +1,69 @@
 'use client';
 
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from 'react';
+import { defaultStarter } from '@/modules/coding/model';
+import type { ReleasedQuestion } from '@/modules/coding/offline-kit';
 import { Code2, Play, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CodingFeedback } from '@/components/coding-feedback';
 import { getCodingRun, startCodingRun } from '@/modules/coding/judge-actions';
 import type { CodingMode, CodingRun } from '@/modules/coding/judge-model';
 
-const starter = '#include <iostream>\n\nint main() {\n    \n    return 0;\n}\n';
 type Watch = Pick<CodingRun, 'id' | 'mode'>;
 
+function subscribeStorage(notify: () => void) {
+  window.addEventListener('storage', notify);
+  return () => window.removeEventListener('storage', notify);
+}
+function subscribeConnection(notify: () => void) {
+  window.addEventListener('online', notify);
+  window.addEventListener('offline', notify);
+  return () => {
+    window.removeEventListener('online', notify);
+    window.removeEventListener('offline', notify);
+  };
+}
+
 export function ApplicantCodeEditor({
-  assignmentId,
+  userId,
+  question,
   latest,
 }: {
-  assignmentId: string;
+  userId: string;
+  question: ReleasedQuestion;
   latest: CodingRun | null;
 }) {
-  const [source, setSource] = useState(latest?.source ?? starter);
+  const draftKey = ['interview-code', userId, question.assignment_id, question.question_id].join(
+    '/',
+  );
+  const [edited, setSource] = useState<string | null>(null);
+  const stored = useSyncExternalStore(
+    subscribeStorage,
+    () => {
+      try {
+        return localStorage.getItem(draftKey);
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+  const source = edited ?? stored ?? latest?.source ?? (question.starter_code || defaultStarter);
+  const [draftWarning, setDraftWarning] = useState('');
+  const offline = useSyncExternalStore(
+    subscribeConnection,
+    () => !navigator.onLine,
+    () => false,
+  );
+  const fileInput = useRef<HTMLInputElement>(null);
+  function edit(value: string) {
+    setSource(value);
+    try {
+      localStorage.setItem(draftKey, value);
+    } catch {
+      setDraftWarning('Local draft storage is unavailable.');
+    }
+  }
   const gutter = useRef<HTMLPreElement>(null);
   const [run, setRun] = useState(latest);
   const [watch, setWatch] = useState<Watch | null>(
@@ -57,7 +103,12 @@ export function ApplicantCodeEditor({
   function start(mode: CodingMode) {
     setError('');
     startTransition(async () => {
-      const response = await startCodingRun(assignmentId, mode, source).catch(() => null);
+      const response = await startCodingRun(
+        question.assignment_id,
+        question.question_id,
+        mode,
+        source,
+      ).catch(() => null);
       if (!response?.ok) {
         setError(
           response?.error ?? 'Could not confirm the run. Check your connection and try again.',
@@ -70,7 +121,7 @@ export function ApplicantCodeEditor({
     });
   }
 
-  const blocked = pending || Boolean(watch) || !source.trim();
+  const blocked = offline || pending || Boolean(watch) || !source.trim();
   const lines = source.split('\n').length;
   return (
     <div className="coding-desk">
@@ -95,7 +146,7 @@ export function ApplicantCodeEditor({
             autoComplete="off"
             maxLength={65536}
             value={source}
-            onChange={(event) => setSource(event.target.value)}
+            onChange={(event) => edit(event.target.value)}
             onScroll={(event) => {
               if (gutter.current)
                 gutter.current.style.transform = `translateY(-${event.currentTarget.scrollTop}px)`;
@@ -117,6 +168,70 @@ export function ApplicantCodeEditor({
             Submit solution
           </Button>
         </div>
+        <details className="offline-tools">
+          <summary>Work offline</summary>
+          <p className="small">
+            Download your code and examples before disconnecting. Run <code>node check.mjs</code>{' '}
+            with Node.js 22+ and a C++20 compiler.
+          </p>
+          <div className="cycle-actions">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={offline}
+              onClick={async () => {
+                try {
+                  const { downloadKit } = await import('@/modules/coding/offline-kit');
+                  await downloadKit(question, source);
+                } catch {
+                  setError('Could not download the offline kit. Try again while connected.');
+                }
+              }}
+            >
+              Download offline kit
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => fileInput.current?.click()}
+            >
+              Load C++ file
+            </Button>
+            <input
+              hidden
+              type="file"
+              ref={fileInput}
+              accept=".cpp,.cc,.cxx,.c++"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                if (file.size > 65536) {
+                  setError('Choose a source file under 64 KiB.');
+                  return;
+                }
+                try {
+                  edit(await file.text());
+                  setError('');
+                } catch {
+                  setError('Unable to read the source file.');
+                }
+              }}
+            />
+          </div>
+        </details>
+        {offline && (
+          <p className="small" role="status">
+            Offline · Reconnect to submit to the interviewer.
+          </p>
+        )}
+        {draftWarning && (
+          <p className="small" role="status">
+            {draftWarning}
+          </p>
+        )}
       </section>
       <section className="coding-console" aria-labelledby="results-heading">
         <h2 id="results-heading">Results</h2>

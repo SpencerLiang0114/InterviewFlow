@@ -11,9 +11,11 @@ type Submission = Awaited<ReturnType<typeof readSubmission>>;
 
 export function InterviewSubmissions({
   assignmentId,
+  questionId,
   initial,
 }: {
   assignmentId: string;
+  questionId: string;
   initial: Submission;
 }) {
   const [submission, setSubmission] = useState(initial);
@@ -22,7 +24,7 @@ export function InterviewSubmissions({
   function load(id?: string) {
     setError('');
     startTransition(async () => {
-      const response = await getCodingSubmission(assignmentId, id).catch(() => null);
+      const response = await getCodingSubmission(assignmentId, questionId, id).catch(() => null);
       if (!response?.ok) {
         setError(response?.error ?? 'Unable to load submissions. Please try again.');
         return;
@@ -31,9 +33,9 @@ export function InterviewSubmissions({
     });
   }
   return (
-    <section className="interview-submissions" aria-labelledby="submissions-heading">
+    <section className="interview-submissions" aria-labelledby={'submissions-' + questionId}>
       <header className="coding-panel-header">
-        <h3 id="submissions-heading">Submitted code</h3>
+        <h3 id={'submissions-' + questionId}>Submitted code</h3>
         <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => load()}>
           Refresh latest
         </Button>

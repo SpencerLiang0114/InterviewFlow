@@ -19,14 +19,14 @@ export async function readInterview(
     db.from('interview_rubrics').select('definition').eq('cycle_id', app.cycle_id).maybeSingle(),
     db
       .from('interview_assignments')
-      .select('id,interviewer_id,state,submitted_at,memberships!inner(display_name)')
+      .select('id,interviewer_id,state,submitted_at,joined_at,memberships!inner(display_name)')
       .eq('application_id', app.id),
   ]);
   if (rubric.error || assignments.error) throw new Error('Unable to load the interview.');
   const current = assignments.data.find((a) => a.state === 'active' || a.submitted_at);
   const own = current?.interviewer_id === userId && current?.state === 'active';
   if (!canManage && !own) return null;
-  const [evaluation, members, assignedQuestion] = await Promise.all([
+  const [evaluation, members, assignedQuestions] = await Promise.all([
     current
       ? db
           .from('interview_evaluations')
@@ -46,12 +46,15 @@ export async function readInterview(
     current
       ? db
           .from('interview_coding_questions')
-          .select('title,prompt,input_format,output_format,examples,question_revision')
+          .select(
+            'title,prompt,input_format,output_format,examples,question_revision,question_id,released_at',
+          )
           .eq('assignment_id', current.id)
-          .maybeSingle()
-      : { data: null, error: null },
+          .order('added_at')
+          .order('question_id')
+      : { data: [], error: null },
   ]);
-  if (evaluation.error || members.error || assignedQuestion.error)
+  if (evaluation.error || members.error || assignedQuestions.error)
     throw new Error('Unable to load the interview.');
   const used = new Set(assignments.data.map((a) => a.interviewer_id));
   return {
@@ -59,15 +62,16 @@ export async function readInterview(
     own,
     organizationId: app.organization_id,
     cycleId: app.cycle_id,
-    submission: current && assignedQuestion.data ? await readSubmission(db, current.id) : null,
-    assignedQuestion: assignedQuestion.data
-      ? {
-          ...assignedQuestion.data,
-          examples: assignedQuestion.data.examples as CodingPrompt['examples'],
-        }
-      : null,
+    assignedQuestions: await Promise.all(
+      assignedQuestions.data.map(async (q) => ({
+        ...q,
+        examples: q.examples as CodingPrompt['examples'],
+        submission:
+          q.released_at && current ? await readSubmission(db, current.id, q.question_id) : null,
+      })),
+    ),
     questionBank:
-      own && !current?.submitted_at && !assignedQuestion.data && stage === 'interview'
+      (own || canManage) && current && !current.submitted_at && stage === 'interview'
         ? await listCodingQuestions(db, app.organization_id)
         : [],
     rubric: rubric.data?.definition as Criterion[] | undefined,
@@ -76,6 +80,7 @@ export async function readInterview(
           id: current.id,
           name: current.memberships.display_name,
           submittedAt: current.submitted_at,
+          joinedAt: current.joined_at,
         }
       : null,
     evaluation: evaluation.data

@@ -86,10 +86,16 @@ export async function testCodingQuestions(
       p_new_question: question,
     });
   assert.deepEqual(ok(await prompt(applicant, a.app)), []);
-  for (const actor of [second, lead, foreign, applicant])
+  for (const actor of [second, foreign, applicant])
     assert.ok((await add(actor, a.assignment)).error);
-  const raced = await Promise.all([add(first, a.assignment), add(first, a.assignment)]);
-  assert.equal(raced.filter((result) => !result.error).length, 1);
+  ok(await add(lead, a.assignment));
+  assert.equal(
+    ok(await applicant.client.rpc('join_interview_room', { p_application_id: a.app })),
+    a.assignment,
+  );
+  assert.ok(
+    (await otherApplicant.client.rpc('join_interview_room', { p_application_id: a.app })).error,
+  );
   const questions = ok(await bank(second));
   assert.equal(questions.length, 1);
   const saved = questions[0];
@@ -119,7 +125,23 @@ export async function testCodingQuestions(
   );
   assert.ok((await select(second, b.assignment, foreignId)).error);
   assert.ok((await select(second, b.assignment, saved.id, 2)).error);
-  ok(await select(second, b.assignment));
+  const raced = await Promise.all([select(second, b.assignment), select(lead, b.assignment)]);
+  assert.equal(raced.filter((result) => !result.error).length, 1);
+  const release = (actor: Session, assignment: string, id: string) =>
+    actor.client.rpc('release_coding_question', { p_assignment_id: assignment, p_question_id: id });
+  for (const actor of [second, foreign, applicant])
+    assert.ok((await release(actor, a.assignment, saved.id)).error);
+  assert.deepEqual(ok(await prompt(applicant, a.app)), []);
+  const held = await applicant.client.rpc('start_coding_run', {
+    p_assignment_id: a.assignment,
+    p_question_id: saved.id,
+    p_source: 'int main(){}',
+    p_mode: 'examples',
+  });
+  assert.match(held.error!.message, /Interview unavailable/);
+  ok(await release(first, a.assignment, saved.id));
+  ok(await release(lead, a.assignment, saved.id));
+  ok(await release(lead, b.assignment, saved.id));
 
   const edit = {
     ...question,
@@ -148,6 +170,9 @@ export async function testCodingQuestions(
       question_id: saved.id,
       question_revision: 1,
       ...visible,
+      starter_code: '',
+      driver_code: '',
+      comparison: 'text',
     },
   ]);
   for (const actor of [foreign, otherApplicant, applicant]) {
@@ -178,6 +203,21 @@ export async function testCodingQuestions(
       })
     ).error,
   );
+  ok(
+    await first.client.rpc('assign_coding_question', {
+      p_assignment_id: a.assignment,
+      p_new_question: {
+        ...question,
+        title: 'Second question',
+        starter_code: '// second',
+        private_cases: [],
+      },
+    }),
+  );
+  const extra = ok(await bank(first)).find((q) => q.title === 'Second question')!;
+  assert.equal(ok(await prompt(applicant, a.app)).length, 1);
+  ok(await release(lead, a.assignment, extra.id));
+  assert.equal(ok(await prompt(applicant, a.app))[1].starter_code, '// second');
   await testCodingRuns(sql, a.app, a.assignment, saved.id, org, {
     applicant: applicant.user.id,
     interviewer: first.user.id,

@@ -6,9 +6,15 @@ import { identity } from '@/modules/identity/service';
 import { codingMode, type CodingMode } from './judge-model';
 import { readCodingRun, readSubmission } from './judge-service';
 
-export async function startCodingRun(assignmentId: string, mode: CodingMode, source: string) {
+export async function startCodingRun(
+  assignmentId: string,
+  questionId: string,
+  mode: CodingMode,
+  source: string,
+) {
   if (
     !z.uuid().safeParse(assignmentId).success ||
+    !z.uuid().safeParse(questionId).success ||
     !codingMode.safeParse(mode).success ||
     typeof source !== 'string' ||
     !source.trim() ||
@@ -21,6 +27,7 @@ export async function startCodingRun(assignmentId: string, mode: CodingMode, sou
   if (!user) return failure({ message: 'Sign in again to run your code.' });
   const { data, error } = await db.rpc('start_coding_run', {
     p_assignment_id: assignmentId,
+    p_question_id: questionId,
     p_mode: mode,
     p_source: source,
   });
@@ -41,9 +48,10 @@ export async function getCodingRun(runId: string) {
   return failure({ message: 'Coding run unavailable.' });
 }
 
-export async function getCodingSubmission(assignmentId: string, id?: string) {
+export async function getCodingSubmission(assignmentId: string, questionId: string, id?: string) {
   if (
     !z.uuid().safeParse(assignmentId).success ||
+    !z.uuid().safeParse(questionId).success ||
     (id !== undefined && !z.uuid().safeParse(id).success)
   ) {
     return failure({ message: 'Coding submission unavailable.' });
@@ -51,7 +59,10 @@ export async function getCodingSubmission(assignmentId: string, id?: string) {
   const { db, user } = await identity();
   if (!user) return failure({ message: 'Sign in again to view the submission.' });
   try {
-    return { ok: true as const, submission: await readSubmission(db, assignmentId, id) };
+    return {
+      ok: true as const,
+      submission: await readSubmission(db, assignmentId, questionId, id),
+    };
   } catch {
     return failure({ message: 'Coding results unavailable. Try again.' });
   }

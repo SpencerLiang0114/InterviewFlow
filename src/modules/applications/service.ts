@@ -1,6 +1,5 @@
 import 'server-only';
 import { requireIdentity } from '@/modules/identity/service';
-import { ownCodingQuestion } from '@/modules/coding/service';
 import type { ApplicationDraft, Submission } from '@/lib/domain';
 import { identity } from '@/modules/identity/service';
 export async function ownCycleApplication(cycleId: string) {
@@ -64,15 +63,18 @@ export async function ownApplication(id: string) {
     .eq('id', data.cycle_id)
     .single();
   if (!cycle) return null;
-  const [{ data: org }, decision, codingQuestion] = await Promise.all([
+  const [{ data: org }, decision, room] = await Promise.all([
     db
       .from('organizations')
       .select('name,slug,contact_email')
       .eq('id', cycle.organization_id)
       .single(),
     db.rpc('own_published_decisions', { p_application_id: id }).maybeSingle(),
-    data.lifecycle === 'submitted' ? ownCodingQuestion(db, id) : null,
+    data.lifecycle === 'submitted'
+      ? db.rpc('own_interview_room', { p_application_id: id })
+      : { data: null, error: null },
   ]);
+  if (room.error) throw new Error('Unable to load your interview room.');
   if (decision.error) throw new Error('Unable to load your published decision. Please try again.');
   return {
     ...data,
@@ -81,7 +83,7 @@ export async function ownApplication(id: string) {
     cycle,
     org,
     decision: decision.data,
-    codingQuestion,
+    roomId: room.data,
     email: user.email!,
   };
 }

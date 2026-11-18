@@ -6,20 +6,26 @@ type DB = Awaited<ReturnType<typeof database>>;
 
 export async function readCodingRun(
   db: DB,
-  filters: { p_id?: string; p_assignment_id?: string; p_mode?: CodingMode },
+  filters: { p_id?: string; p_assignment_id?: string; p_question_id?: string; p_mode?: CodingMode },
 ) {
   const { data, error } = await db.rpc('read_coding_run', filters).maybeSingle();
   if (error) throw new Error('Coding results unavailable. Try again.');
   return data ? codingRun.parse(data) : null;
 }
 
-export function latestCodingRun(db: DB, assignmentId: string, mode?: CodingMode) {
-  return readCodingRun(db, { p_assignment_id: assignmentId, p_mode: mode });
+export function latestCodingRun(db: DB, assignmentId: string, questionId: string) {
+  return readCodingRun(db, { p_assignment_id: assignmentId, p_question_id: questionId });
 }
 
-export async function readSubmission(db: DB, assignmentId: string, id?: string) {
+export async function readSubmission(
+  db: DB,
+  assignmentId: string,
+  questionId: string,
+  id?: string,
+) {
   const run = await readCodingRun(db, {
     p_assignment_id: assignmentId,
+    p_question_id: questionId,
     p_mode: 'submit',
     p_id: id,
   });

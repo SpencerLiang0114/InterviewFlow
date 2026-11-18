@@ -7,11 +7,28 @@ docker pull gcc:14.2.0@sha256:b99b86a28812b1e6453a231a947dc43d76fe192788a12f344a
 pnpm judge:start
 ```
 
-Wait for **C++20 coding judge online**. The worker uses the local PostgreSQL connection from `.env.local` and a local Docker socket. The image supports Apple Silicon and x86-64 Linux containers. Its compiler is G++ 14.2.0. Candidate programs supply `int main()`, read standard input and write UTF-8 text to standard output.
+Wait for **C++20 coding judge online**. The worker uses the local PostgreSQL connection from `.env.local` and a local Docker socket. The image supports Apple Silicon and x86-64 Linux containers. Its compiler is G++ 14.2.0. Questions can use a standalone program or a C++ `Solution` method.
+
+## Running an interview
+
+1. In the application's **Interview** section, the lead or assigned reviewer opens **Add a coding question**. Select a bank version or create a question in the room. Each assignment freezes its statement, starter, driver and cases.
+2. The applicant signs in, opens the application, and selects **Enter interview room**. Staff see when the applicant first joins.
+3. Select **Release question** beside each prepared question when it is time to start. The applicant's room updates automatically. Staff can add and release more questions during the interview.
+4. The applicant can switch questions, run examples, and submit. Local drafts are scoped to the account, interview and question. Staff can review each question's submissions alongside the evaluation.
+
+### Import from LeetCode
+
+In the bank or room editor, open **Import from LeetCode**. Paste problem text beginning with its title and numbered examples, and paste the C++ starter. The file picker also accepts this text or LeetCode question JSON containing `title`, HTML `content` and a C++ entry in `codeSnippets`. Import into the editor, review the test cases and grading settings, then save. Staff supply any private grading cases.
+
+The generated driver calls a single `Solution` method with a JSON array of arguments. It supports numbers, booleans, strings, characters, vectors, linked lists and binary trees. For void methods it reads back the first argument. Questions with a custom interface or special answer rule need a suitable driver and expected outputs. Staff can edit the C++ driver and choose ordered, unordered outer-array or recursively unordered JSON comparison under **Grading settings**.
+
+### Working offline
+
+On the laptop, download **Work offline → Download offline kit** after release. Extract it, edit `solution.cpp`, and run `node check.mjs` with Node.js 22+ and a C++20 compiler (`c++`, or set `CXX`). The download includes the current source, prompt and visible examples. After reconnecting, choose **Load C++ file** and **Submit solution** for the recorded grade.
 
 ## Grading
 
-**Run examples** grades the assigned question’s visible cases. **Submit solution** grades all examples, then all private cases. Final newlines, trailing whitespace on each line, and CRLF versus LF are ignored. Leading whitespace, internal spacing, line order and letter case matter.
+**Run examples** grades the assigned question’s visible cases. **Submit solution** grades all examples, then all private cases. For text questions, final newlines, trailing whitespace on each line, and CRLF versus LF are ignored. Leading whitespace, internal spacing, line order and letter case matter.
 
 | Verdict | Meaning |
 | --- | --- |

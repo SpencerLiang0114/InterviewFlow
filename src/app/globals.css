@@ -2872,3 +2872,17 @@ tbody tr:hover {
   #coding-source { font-size: var(--fs-input); }
   .coding-gutter { font-size: var(--fs-input); }
 }
+
+.room-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-block: 20px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.room-tabs a { padding-block: 8px; }
+.room-tabs [aria-current="page"] { border-bottom: 2px solid var(--primary); font-weight: 600; }
+.room-question { border-top: 1px solid var(--border-soft); padding-block: 8px 16px; }
+.offline-tools { padding: 0 16px 14px; }
+.offline-tools summary { cursor: pointer; }
+.offline-tools p { margin-block: 8px; }

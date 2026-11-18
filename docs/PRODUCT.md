@@ -16,7 +16,7 @@ After screening unlocks discussion, active owners, leads, and assigned reviewers
 
 After screening, owners and leads can require an interview or waive it before an assignment is made. An assigned interview requires a submitted evaluation before the application can advance to decision-ready.
 
-An interviewer can attach a versioned question from the team’s bank. The applicant can open the workspace from their application, run C++20 against examples, and submit against the full set of cases. The reviewer reads the source and verdict alongside the interview rubric. [Local coding judge](coding-judge.md)
+Leads and assigned reviewers prepare versioned questions and release them individually after the applicant enters the room. The question editor imports LeetCode descriptions, examples and C++ starters. Applicants can run C++20 in the browser workspace or download the examples for offline practice, then submit for grading. Staff review each question’s source and verdict alongside the interview rubric. [Local coding judge](coding-judge.md)
 
 Owners and leads can save revisioned drafts for accepted, waitlisted, and rejected outcomes. A draft has a separate internal rationale and applicant message. Owners and leads preview recipients, outcomes, and exact messages before selecting and confirming a publication. Applicants see their own latest published result and message in the portal. Corrections and waitlist promotions require a new publication. Each publication records an audit event and queues a notification intent.
 
