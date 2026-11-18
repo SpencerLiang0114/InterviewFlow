@@ -1,0 +1,16 @@
+**
+!package.json
+!pnpm-lock.yaml
+!scripts/
+!scripts/coding-judge.ts
+!scripts/judge/
+!scripts/judge/*.ts
+!src/
+!src/modules/
+!src/modules/coding/
+!src/modules/coding/judge-model.ts
+!public/
+!public/coding-kit/
+!public/coding-kit/compare.mjs
+!public/coding-kit/picojson.h
+!public/coding-kit/adapter.hpp

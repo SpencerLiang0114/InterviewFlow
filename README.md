@@ -21,7 +21,7 @@ Open the [Fieldwork Collective recruitment page](http://127.0.0.1:3000/teams/fie
 
 For later sessions, start Docker and run `pnpm db:start` and `pnpm dev`. Use `pnpm db:reset` only when you want to replace local data with demo fixtures.
 
-For coding interviews, pull the pinned GCC image once and run `pnpm judge:start` in a second terminal. [Local coding judge setup and verification](docs/coding-judge.md)
+For coding interviews, run the C++ judge as a Docker Compose service on the server. For local development you can also run `pnpm judge:start` in a second terminal. [Judge setup and verification](docs/coding-judge.md)
 
 ## Local pilot roadmap
 

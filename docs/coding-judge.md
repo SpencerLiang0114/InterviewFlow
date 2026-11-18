@@ -1,4 +1,40 @@
-# Local coding judge
+# C++ coding judge
+
+The interview room sends **Run examples** and **Submit solution** to a PostgreSQL queue. A worker compiles and grades the code and writes the verdict back to the same database. The browser talks only to InterviewFlow.
+
+## Run on a server
+
+1. On an always-on Linux host, install Docker Engine with Compose, enable Docker at boot, and check out the same revision as the web app. The worker controls the Docker daemon through its socket. Use a dedicated judge host or VM for production. Applicant programs run in separate containers without access to that socket. [Docker daemon access](https://docs.docker.com/engine/security/protect-access/)
+2. Apply the InterviewFlow migrations through `202611180005_judge_worker.sql` to the app's database. In an administrator's `psql` session on that database, create a login for this worker and set its password when prompted.
+
+   ```sql
+   CREATE ROLE interviewflow_judge_worker LOGIN IN ROLE interviewflow_judge;
+   \password interviewflow_judge_worker
+   ```
+
+3. Create an operator-only file such as `/etc/interviewflow/judge.env` (mode `0600`). Use the database hostname reachable from the container, URL-encode the password, and set the numeric socket group using `stat -c '%g' /var/run/docker.sock` on Linux.
+
+   ```dotenv
+   JUDGE_DATABASE_URL=postgresql://interviewflow_judge_worker:URL_ENCODED_PASSWORD@db.example.org:5432/postgres?sslmode=verify-full
+   DOCKER_SOCKET_GID=123
+   ```
+
+   Verified TLS is the default. If the database uses a private CA, mount its certificate read-only into the worker with a Compose override and add `sslrootcert=/path/in/container/ca.pem` to the connection query. For a database on a trusted, same-host Docker network, set `JUDGE_NETWORK` to the existing network name, use the database container's DNS name, and specify `sslmode=disable` if the database runs without TLS. For a nonstandard socket path, set `JUDGE_DOCKER_SOCKET` to the host path and use its group ID.
+
+4. Stop any existing worker for this database after its current run finishes. From the repository root, start the service and check its status.
+
+   ```sh
+   docker compose --env-file /etc/interviewflow/judge.env -f compose.judge.yaml up -d --build --wait --wait-timeout 660
+   docker compose --env-file /etc/interviewflow/judge.env -f compose.judge.yaml ps
+   ```
+
+   The worker pulls the pinned GCC image on first use and becomes healthy after it acquires the database lease. It publishes no ports. Docker restarts it after a process exit or host reboot unless an operator has stopped it. To inspect startup, use `logs --tail 30 judge` in place of `ps`. Repeat the start command after checking out a new release.
+
+5. Verify from a released interview question. As the applicant, run a correct solution against the examples and submit it. As the assigned reviewer, open the submission and confirm the verdict. Once the web app, database and judge are hosted, this flow works with the developer laptop powered off.
+
+For local Compose testing with Supabase CLI, use its Docker network and database container name in an ignored `.env.judge.local` file and pass `--env-file .env.judge.local` to the same commands. If you reset the local database, recreate the worker login and update its password in the file.
+
+## Run in a local terminal
 
 After starting local Supabase and generating `.env.local` with `pnpm local:env`, pull the compiler image once. An existing database needs the current migrations (`pnpm exec supabase migration up --local`). Keep `pnpm dev` running in the app terminal and start the worker in a second terminal.
 
@@ -42,7 +78,7 @@ The overall verdict uses the first failing case in grading order. At the batch d
 
 ## Execution and recovery
 
-The local worker claims one job at a time from PostgreSQL. It compiles up to 64 KiB of source with `g++ -std=c++20 -O2` in a fresh container, transfers the resulting executable through a pipe and starts a fresh container for every case. Each container has its own writable temporary filesystem, a read-only image, a non-root user, all capabilities dropped, privilege escalation disabled, Docker's default seccomp profile, and networking and Docker logging disabled. The containers receive neither database credentials nor host mounts.
+The worker claims one job at a time from PostgreSQL. It compiles up to 64 KiB of source with `g++ -std=c++20 -O2` in a fresh container, transfers the resulting executable through a pipe and starts a fresh container for every case. Each container has its own writable temporary filesystem, a read-only image, a non-root user, all capabilities dropped, privilege escalation disabled, Docker's default seccomp profile, and networking and Docker logging disabled. The containers receive neither database credentials nor host mounts.
 
 | Limit | Compiler | Each case |
 | --- | --- | --- |

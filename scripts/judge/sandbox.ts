@@ -3,7 +3,7 @@ import { matchesOutput } from '../../public/coding-kit/compare.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
-import type { CodingMode, JudgeResult } from '../../src/modules/coding/judge-model';
+import type { CodingMode, JudgeResult } from '../../src/modules/coding/judge-model.js';
 
 export const compilerImage =
   'gcc:14.2.0@sha256:b99b86a28812b1e6453a231a947dc43d76fe192788a12f344a9b568bf9f5d24c';
@@ -66,11 +66,20 @@ async function localDockerHost() {
   return endpoint;
 }
 
-export async function requireCompiler() {
+export async function requireCompiler(pullIfMissing = false) {
   const host = await localDockerHost();
-  await exec('docker', ['--host', host, 'image', 'inspect', '--format', '{{.Id}}', compilerImage], {
-    timeout: 5000,
-  });
+  try {
+    await exec(
+      'docker',
+      ['--host', host, 'image', 'inspect', '--format', '{{.Id}}', compilerImage],
+      {
+        timeout: 5000,
+      },
+    );
+  } catch (error) {
+    if (!pullIfMissing) throw error;
+    await exec('docker', ['--host', host, 'pull', '--quiet', compilerImage], { timeout: 600_000 });
+  }
 }
 
 // The Docker client carries all bytes through pipes. No host bind, volume or Docker socket enters a sandbox.

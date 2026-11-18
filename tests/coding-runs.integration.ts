@@ -20,6 +20,8 @@ export async function testCodingRuns(
 ) {
   // A rolled-back transaction gives this fixture its own worker lease, including when the real judge is online.
   await sql.begin(async (tx) => {
+    // Supabase's postgres can administer the NOLOGIN role. Enable SET only in this rolled-back fixture.
+    await tx`grant interviewflow_judge to current_user with set true`;
     const instance = randomUUID();
     await tx`delete from private.coding_worker`;
     const source = '#include <cstdio>\nint main(){int n; scanf("%d",&n); printf("%d",2*n);}';
@@ -36,7 +38,32 @@ export async function testCodingRuns(
       tx.savepoint(() => start('examples')),
       /runner unavailable/,
     );
-    await tx`reset role`;
+    for (const role of ['anon', 'authenticated', 'service_role']) {
+      for (const fn of [
+        'judge_pulse(uuid)',
+        'judge_disconnect(uuid)',
+        'judge_claim(uuid)',
+        'judge_finish(uuid,uuid,jsonb)',
+      ]) {
+        const [permission] =
+          await tx`select has_function_privilege(${role}, ${'private.' + fn}, 'EXECUTE') as allowed`;
+        assert.equal(permission.allowed, false, role + ' can execute ' + fn);
+      }
+    }
+    await tx`set local role interviewflow_judge`;
+    const extraFunctions = await tx`select p.proname from pg_proc p
+      where p.pronamespace = 'private'::regnamespace and p.prosecdef
+      and has_function_privilege(p.oid, 'EXECUTE')
+      and p.proname not in ('judge_pulse','judge_disconnect','judge_claim','judge_finish')`;
+    assert.deepEqual([...extraFunctions], []);
+    await assert.rejects(
+      tx.savepoint(() => tx`select source from private.coding_runs`),
+      /permission denied/,
+    );
+    await assert.rejects(
+      tx.savepoint(() => tx`select private_cases from public.coding_questions`),
+      /permission denied/,
+    );
     assert.equal(await pulse(tx, instance), true);
     assert.equal(await pulse(tx, randomUUID()), false);
     await as(actors.otherApplicant);
@@ -95,7 +122,9 @@ export async function testCodingRuns(
     }
     await tx`reset role`;
     if (process.env.CODING_JUDGE_TEST_DOCKER === '1') {
+      await tx`set local role interviewflow_judge`;
       assert.equal(await processNext(tx, replacement), true);
+      await tx`reset role`;
       const [finished] =
         await tx`select result,status from private.coding_runs where id=${submission}`;
       assert.equal(finished.status, 'completed');
