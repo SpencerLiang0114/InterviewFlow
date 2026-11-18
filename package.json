@@ -51,7 +51,7 @@
     "eslint-config-next": "16.4.6",
     "postgres": "^4.1.1",
     "prettier": "3.6.2",
-    "supabase": "3.1.0",
+    "supabase": "3.2.0",
     "svix": "2.10.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
