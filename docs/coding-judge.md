@@ -11,7 +11,7 @@ Wait for **C++20 coding judge online**. The worker uses the local PostgreSQL con
 
 ## Grading
 
-**Run Examples** grades the snapshot's visible cases. **Submit** grades all examples, then all private cases. Final newlines, trailing whitespace on each line, and CRLF versus LF are ignored. Leading whitespace, internal spacing, line order and letter case matter.
+**Run examples** grades the assigned question’s visible cases. **Submit solution** grades all examples, then all private cases. Final newlines, trailing whitespace on each line, and CRLF versus LF are ignored. Leading whitespace, internal spacing, line order and letter case matter.
 
 | Verdict | Meaning |
 | --- | --- |

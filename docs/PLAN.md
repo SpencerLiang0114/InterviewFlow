@@ -2,7 +2,7 @@
 
 ## Current roadmap
 
-M4 targets a complete recruitment cycle on localhost. The team-authored Interview Guide and outcome email lists can ship independently. For coding interviews, build the reviewer question bank and local compiler/test runner first, then connect the applicant editor and reviewer results. The final local acceptance pass covers all three workflows. [M4 issues](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3) · [Local acceptance #21](https://github.com/SpencerLiang0114/InterviewFlow/issues/21)
+M4 targets a complete recruitment cycle on localhost. The team-authored Interview Guide and outcome email lists can ship independently. The coding interview connects the team question bank, applicant editor, local C++ judge, and reviewer evaluation. The final local acceptance pass covers all three workflows. [M4 issues](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3) · [Local acceptance #21](https://github.com/SpencerLiang0114/InterviewFlow/issues/21)
 
 M5 follows local acceptance. It covers live mailbox delivery, the remaining hosted staging and production work, and a database and private-file restore rehearsal. [M5 issues](https://github.com/SpencerLiang0114/InterviewFlow/milestone/4) · [Roadmap #22](https://github.com/SpencerLiang0114/InterviewFlow/issues/22)
 
@@ -44,7 +44,7 @@ The tests revealed and fixed non-RFC fixture UUIDs, a TanStack pagination-reset 
 
 ## Scope
 
-The planned coding interview uses InterviewFlow’s question bank and runs on the local pilot stack. Calendar scheduling, third-party assessment integrations, AI ranking, and marketplace discovery remain outside the roadmap.
+The optional coding interview uses InterviewFlow’s question bank and runs on the local pilot stack. Calendar scheduling, third-party assessment integrations, AI ranking, and marketplace discovery remain outside the roadmap.
 
 ## Milestone 2 — issue #1
 

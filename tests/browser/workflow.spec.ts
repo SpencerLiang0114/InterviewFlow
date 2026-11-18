@@ -172,6 +172,7 @@ test('public page is usable on mobile and reveals only public fields', async ({ 
 });
 test('real email OTP application through screening, staff discussion, and interview', async ({
   browser,
+  baseURL,
 }) => {
   const applicantContext = await browser.newContext();
   const applicant = await applicantContext.newPage();
@@ -351,9 +352,10 @@ test('real email OTP application through screening, staff discussion, and interv
   } finally {
     await sql.end();
   }
+  const appOrigin = new URL(baseURL!).origin;
   const responses: string[] = [];
   second.on('response', async (r) => {
-    if (r.url().includes('127.0.0.1:3000') && r.headers()['content-type']?.match(/text|json/)) {
+    if (new URL(r.url()).origin === appOrigin && r.headers()['content-type']?.match(/text|json/)) {
       try {
         responses.push(await r.text());
       } catch {}

@@ -8,6 +8,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      CODING_JUDGE_TEST_DOCKER: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -16,6 +18,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Verify local C++ judge
+        run: |
+          docker pull gcc:14.2.0@sha256:b99b86a28812b1e6453a231a947dc43d76fe192788a12f344a9b568bf9f5d24c
+          pnpm test:judge
       - run: pnpm db:start > /tmp/interviewflow-supabase-start.log 2>&1
       - run: pnpm local:env
       - run: pnpm db:types && git diff --exit-code src/lib/database.types.ts
@@ -31,7 +37,12 @@ jobs:
               --max-time 4 --output /dev/null --header "apikey: $publishable_key" \
               "http://127.0.0.1:54321/$endpoint"
           done
-      - run: pnpm test:e2e
+      - name: Run browser tests with the local judge
+        run: |
+          pnpm judge:start > /tmp/interviewflow-judge.log 2>&1 &
+          judge_pid=$!
+          trap 'kill "$judge_pid" 2>/dev/null || true' EXIT
+          pnpm test:e2e
       - run: pnpm build
       - run: node --env-file=.env.local scripts/check-client-bundle.mjs
       - uses: actions/upload-artifact@v4
