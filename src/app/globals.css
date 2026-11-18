@@ -2699,3 +2699,35 @@ tbody tr:hover {
 .published-result {
   margin-bottom: 32px;
 }
+
+.coding-editor label.field,
+.coding-assignment label.field {
+  display: grid;
+  gap: 6px;
+}
+.coding-assignment {
+  margin-block: 16px;
+}
+.coding-assignment summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.coding-prompt p,
+.coding-example pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.coding-example dd {
+  margin: 4px 0 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--muted);
+}
+.coding-prompt h4,
+.coding-prompt h3 {
+  margin-block: 18px 6px;
+}
+.coding-cases > legend {
+  padding-top: 20px;
+  font-weight: 600;
+}

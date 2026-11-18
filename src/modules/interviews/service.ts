@@ -1,4 +1,6 @@
 import 'server-only';
+import type { CodingPrompt } from '@/modules/coding/model';
+import { listCodingQuestions } from '@/modules/coding/service';
 import type { staffContext } from '@/modules/reviews/service';
 import type { Criterion, ReviewContent } from '@/lib/domain';
 
@@ -23,7 +25,7 @@ export async function readInterview(
   const current = assignments.data.find((a) => a.state === 'active' || a.submitted_at);
   const own = current?.interviewer_id === userId && current?.state === 'active';
   if (!canManage && !own) return null;
-  const [evaluation, members] = await Promise.all([
+  const [evaluation, members, assignedQuestion] = await Promise.all([
     current
       ? db
           .from('interview_evaluations')
@@ -40,12 +42,32 @@ export async function readInterview(
           .order('display_name')
           .order('user_id')
       : { data: [], error: null },
+    current
+      ? db
+          .from('interview_coding_questions')
+          .select('title,prompt,input_format,output_format,examples,question_revision')
+          .eq('assignment_id', current.id)
+          .maybeSingle()
+      : { data: null, error: null },
   ]);
-  if (evaluation.error || members.error) throw new Error('Unable to load the interview.');
+  if (evaluation.error || members.error || assignedQuestion.error)
+    throw new Error('Unable to load the interview.');
   const used = new Set(assignments.data.map((a) => a.interviewer_id));
   return {
     canManage,
     own,
+    organizationId: app.organization_id,
+    cycleId: app.cycle_id,
+    assignedQuestion: assignedQuestion.data
+      ? {
+          ...assignedQuestion.data,
+          examples: assignedQuestion.data.examples as CodingPrompt['examples'],
+        }
+      : null,
+    questionBank:
+      own && !current?.submitted_at && !assignedQuestion.data && stage === 'interview'
+        ? await listCodingQuestions(db, app.organization_id)
+        : [],
     rubric: rubric.data?.definition as Criterion[] | undefined,
     assignment: current
       ? {

@@ -4,6 +4,7 @@ import { ownApplication } from '@/modules/applications/service';
 import { PublicHeader } from '@/components/public-header';
 import { ApplicationForm } from '@/components/application-form';
 import { ApplicationDocument } from '@/components/application-document';
+import { CodingPromptDetails } from '@/components/coding-prompt';
 import { Denied } from '@/components/states';
 import { Withdraw } from '@/components/withdraw';
 import { formatDate, type Question, type Subteam } from '@/lib/domain';
@@ -59,6 +60,12 @@ export default async function Application({ params }: { params: Promise<{ id: st
                 </p>
               </div>
             </div>
+            {app.codingQuestion && (
+              <section className="cycle-section" aria-labelledby="coding-heading">
+                <h2 id="coding-heading">Coding interview</h2>
+                <CodingPromptDetails question={app.codingQuestion} />
+              </section>
+            )}
             {app.decision && (
               <section className="cycle-section published-result" aria-labelledby="decision-result">
                 <h2 id="decision-result">Decision</h2>

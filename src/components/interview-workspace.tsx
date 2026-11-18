@@ -9,6 +9,8 @@ import {
 } from '@/modules/interviews/actions';
 import type { readInterview } from '@/modules/interviews/service';
 import { emptyReview, recommendations, type Criterion } from '@/lib/domain';
+import { CodingPromptDetails } from '@/components/coding-prompt';
+import { AssignCodingQuestion } from '@/components/assign-coding-question';
 import { CloseAssignment } from '@/components/close-assignment';
 import { RubricFields } from '@/components/cycle-definitions';
 import { ReviewCriterion } from '@/components/review-criterion';
@@ -161,6 +163,22 @@ export function InterviewWorkspace({
             {assignment.name} ·{' '}
             {assignment.submittedAt ? 'Evaluation submitted' : 'Evaluation pending'}
           </p>
+          {data.assignedQuestion ? (
+            <details className="coding-assignment">
+              <summary>
+                Coding question · {data.assignedQuestion.title} · v
+                {data.assignedQuestion.question_revision}
+              </summary>
+              <CodingPromptDetails question={data.assignedQuestion} />
+            </details>
+          ) : own && !assignment.submittedAt && stage === 'interview' ? (
+            <AssignCodingQuestion
+              assignmentId={assignment.id}
+              organizationId={data.organizationId}
+              cycleId={data.cycleId}
+              bank={data.questionBank}
+            />
+          ) : null}
           {canManage && !assignment.submittedAt && (
             <CloseAssignment
               kind="interview"

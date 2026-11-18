@@ -1,5 +1,6 @@
 import 'server-only';
 import { requireIdentity } from '@/modules/identity/service';
+import type { CodingPrompt } from '@/modules/coding/model';
 import type { ApplicationDraft, Submission } from '@/lib/domain';
 import { identity } from '@/modules/identity/service';
 export async function ownCycleApplication(cycleId: string) {
@@ -63,14 +64,18 @@ export async function ownApplication(id: string) {
     .eq('id', data.cycle_id)
     .single();
   if (!cycle) return null;
-  const [{ data: org }, decision] = await Promise.all([
+  const [{ data: org }, decision, codingQuestion] = await Promise.all([
     db
       .from('organizations')
       .select('name,slug,contact_email')
       .eq('id', cycle.organization_id)
       .single(),
     db.rpc('own_published_decisions', { p_application_id: id }).maybeSingle(),
+    data.lifecycle === 'submitted'
+      ? db.rpc('own_coding_question', { p_application_id: id }).maybeSingle()
+      : { data: null, error: null },
   ]);
+  if (codingQuestion.error) throw new Error('Unable to load your coding interview.');
   if (decision.error) throw new Error('Unable to load your published decision. Please try again.');
   return {
     ...data,
@@ -79,6 +84,12 @@ export async function ownApplication(id: string) {
     cycle,
     org,
     decision: decision.data,
+    codingQuestion: codingQuestion.data
+      ? {
+          ...codingQuestion.data,
+          examples: codingQuestion.data.examples as CodingPrompt['examples'],
+        }
+      : null,
     email: user.email!,
   };
 }
