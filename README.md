@@ -4,17 +4,9 @@ InterviewFlow is a recruitment workspace for student teams. Applicants sign in w
 
 The app uses Next.js App Router, React, and TypeScript. Supabase provides PostgreSQL, row-level access policies, private file storage, and email one-time passwords (OTP).
 
-## Current stage
-
-- **M2 — Operate a recruitment cycle.** Teams can configure and publish cycles, manage staff, assign screening reviews, and discuss applications. [M2 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/1)
-- **M3 — Interviews, decisions, and notifications.** Interview evaluations, versioned decision publication, and the Resend notification integration are merged into `main`. Verification with live staging mailboxes is still pending for sign-in codes, receipts, invitations, and decision notices. [M3 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/2) · [Staging email verification](https://github.com/SpencerLiang0114/InterviewFlow/issues/14)
-- **M4 — Pilot-ready release.** Private PDF résumés, application retention, persistent rate limits, and staff activity and operational diagnostics are implemented. Production rollout, backup restoration, and pilot acceptance remain open. [M4 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3)
-
-Staging is deployed on Vercel and passed a smoke test for public pages, authenticated application drafts, and private PDF access. Both hosted Supabase databases have the release migrations applied. GitHub **Verify** runs on pull requests and `main`. [Open staging](https://interviewflow-staging.vercel.app) · [Verify runs](https://github.com/SpencerLiang0114/InterviewFlow/actions/workflows/ci.yml) · [Hosted release runbook](docs/hosted-release.md) · [Issue #19](https://github.com/SpencerLiang0114/InterviewFlow/issues/19)
-
 ## Run locally
 
-Use Node.js 24 or later, pnpm 10.32.1, and a running Docker engine.
+The current pilot runs on your machine. Use Node.js 24 or later, pnpm 10.32.1, and a running Docker engine. These commands start local Supabase and serve InterviewFlow at [127.0.0.1:3000](http://127.0.0.1:3000).
 
 ```sh
 pnpm install --frozen-lockfile
@@ -26,6 +18,18 @@ pnpm dev
 Open the [Fieldwork Collective recruitment page](http://127.0.0.1:3000/teams/fieldwork/fall-2026). Sign in with a fictional `example.test` address and retrieve the one-time code from [Mailpit](http://127.0.0.1:54324). Supabase Auth sends local sign-in codes to Mailpit. The application notification worker captures its emails separately.
 
 `pnpm local:env` generates the ignored `.env.local` and `.env.worker.local` files from the local Supabase stack. Next.js uses the Supabase publishable key and the caller’s session for application data. Server-only credentials protect résumé storage, OTP rate counters, and the notification worker. Fixture tests and explicit administrator commands use `DATABASE_URL`.
+
+For later sessions, start Docker and run `pnpm db:start` and `pnpm dev`. Use `pnpm db:reset` only when you want to replace local data with demo fixtures.
+
+## Local pilot roadmap
+
+You can already run a cycle from application and private PDF upload through screening, interview evaluation, and a published decision. Three more workflows are planned for M4. [M4 backlog](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3) · [Roadmap #22](https://github.com/SpencerLiang0114/InterviewFlow/issues/22)
+
+- **Interview Guide.** Read the team’s published preparation guide from the recruitment page or your application. [Guide #47](https://github.com/SpencerLiang0114/InterviewFlow/issues/47)
+- **Coding interviews.** Reviewers can add or select a question. Applicants can write and compile code in the interview, run examples, and submit against test cases. The reviewer can read the submitted code and verdict. [Question bank #49](https://github.com/SpencerLiang0114/InterviewFlow/issues/49) · [Local judge #50](https://github.com/SpencerLiang0114/InterviewFlow/issues/50) · [Coding workspace #51](https://github.com/SpencerLiang0114/InterviewFlow/issues/51)
+- **Decision email lists.** Owners, leads, and designated reviewers can select Accepted, Waitlisted, or Rejected and copy the cycle’s matching addresses in one click for a Bcc email. Lists use each applicant’s latest published decision. [Email lists #48](https://github.com/SpencerLiang0114/InterviewFlow/issues/48)
+
+M4 ends with a full recruitment and accessibility check on localhost. Live mailbox verification, production deployment, and a hosted restore rehearsal are deferred to M5. Prior staging results are recorded in the release history. [Local acceptance #21](https://github.com/SpencerLiang0114/InterviewFlow/issues/21) · [M5 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/4) · [Staging evidence](docs/PLAN.md#hosted-release-history-19)
 
 ## Try the recruitment workflow
 
@@ -88,7 +92,7 @@ Each run processes up to ten due events. Local capture writes one JSON email per
 
 Owners and leads can open **Notifications** and select a cycle or **Staff invitations**. Resend acceptance is tracked separately from delivery, bounce, delivery failure, and suppression. **Retry email** requeues eligible send failures. Leads can retry reviewer invitations, and owners can retry invitations for any role.
 
-For a hosted environment, apply the Supabase migrations and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in Next.js. The [email delivery runbook](docs/notification-delivery.md) covers the separate worker runtime, Resend sender and signed webhook, Supabase Auth SMTP and OTP templates, and staging verification.
+Hosted worker scheduling, Resend delivery, Supabase Auth SMTP, and live mailbox checks are part of M5. [Email delivery runbook](docs/notification-delivery.md)
 
 ## Bootstrap an organization
 
@@ -125,4 +129,4 @@ Integration tests exercise PostgreSQL permissions, separate email OTP sessions, 
 - [M2 workflow review and screenshots](docs/M2-REVIEW.md)
 - [Staff activity and operational diagnostics](docs/activity-diagnostics.md)
 - [Rate limits and hosted Auth setup](docs/rate-limits.md)
-- [Hosted release and recovery](docs/hosted-release.md)
+- [Hosted release and recovery (deferred to M5)](docs/hosted-release.md)
