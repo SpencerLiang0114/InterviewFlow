@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { CYCLE, draft, review, rubric } from '../scripts/fixtures';
 import type { login } from './auth';
+import { testCodingRuns } from './coding-runs.integration';
 
 type Session = Awaited<ReturnType<typeof login>>;
 const question = {
@@ -177,6 +178,14 @@ export async function testCodingQuestions(
       })
     ).error,
   );
+  await testCodingRuns(sql, a.app, a.assignment, saved.id, org, {
+    applicant: applicant.user.id,
+    interviewer: first.user.id,
+    lead: lead.user.id,
+    otherApplicant: otherApplicant.user.id,
+    otherReviewer: second.user.id,
+    foreign: foreign.user.id,
+  });
   ok(
     await lead.client.rpc('close_interview', { p_assignment_id: a.assignment, p_state: 'revoked' }),
   );

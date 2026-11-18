@@ -21,7 +21,9 @@
     "retention": "tsx --env-file-if-exists=.env.retention.local scripts/retention.ts",
     "resumes:prune": "tsx --env-file-if-exists=.env.local scripts/prune-resumes.ts",
     "worker:once": "tsx --env-file-if-exists=.env.worker.local scripts/outbox.ts once",
-    "worker:retry": "tsx --env-file-if-exists=.env.worker.local scripts/outbox.ts retry"
+    "worker:retry": "tsx --env-file-if-exists=.env.worker.local scripts/outbox.ts retry",
+    "judge:start": "tsx --env-file=.env.local scripts/coding-judge.ts",
+    "test:judge": "tsx tests/coding-judge.sandbox.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",

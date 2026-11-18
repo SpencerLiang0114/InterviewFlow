@@ -21,6 +21,8 @@ Open the [Fieldwork Collective recruitment page](http://127.0.0.1:3000/teams/fie
 
 For later sessions, start Docker and run `pnpm db:start` and `pnpm dev`. Use `pnpm db:reset` only when you want to replace local data with demo fixtures.
 
+For coding interviews, pull the pinned GCC image once and run `pnpm judge:start` in a second terminal. [Local coding judge setup and verification](docs/coding-judge.md)
+
 ## Local pilot roadmap
 
 You can already run a cycle from application and private PDF upload through screening, interview evaluation, and a published decision. Three more workflows are planned for M4. [M4 backlog](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3) · [Roadmap #22](https://github.com/SpencerLiang0114/InterviewFlow/issues/22)

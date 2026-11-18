@@ -1,0 +1,51 @@
+# Local coding judge
+
+After starting local Supabase and generating `.env.local` with `pnpm local:env`, pull the compiler image once. An existing database needs the current migrations (`pnpm exec supabase migration up --local`). Keep `pnpm dev` running in the app terminal and start the worker in a second terminal.
+
+```sh
+docker pull gcc:14.2.0@sha256:b99b86a28812b1e6453a231a947dc43d76fe192788a12f344a9b568bf9f5d24c
+pnpm judge:start
+```
+
+Wait for **C++20 coding judge online**. The worker uses the local PostgreSQL connection from `.env.local` and a local Docker socket. The image supports Apple Silicon and x86-64 Linux containers. Its compiler is G++ 14.2.0. Candidate programs supply `int main()`, read standard input and write UTF-8 text to standard output.
+
+## Grading
+
+**Run Examples** grades the snapshot's visible cases. **Submit** grades all examples, then all private cases. Final newlines, trailing whitespace on each line, and CRLF versus LF are ignored. Leading whitespace, internal spacing, line order and letter case matter.
+
+| Verdict | Meaning |
+| --- | --- |
+| Pass | Every graded output matched. |
+| Wrong answer | The program exited successfully and its output differed. |
+| Compile error | Compilation failed or exceeded the compiler output or file-size limit. |
+| Runtime error | The program failed, was killed by a resource limit, or exceeded the output limit. |
+| Timeout | Compilation, a case, or the run's three-minute budget expired. |
+
+The overall verdict uses the first failing case in grading order. At the batch deadline the judge stops starting new cases and returns a timeout with the cases already graded. Example feedback includes expected and actual output. Actual output and compiler feedback are displayed up to 4,096 characters. Each private case returns its index and verdict. Compiler diagnostics come from compiling the submitted source before any case input is supplied.
+
+## Execution and recovery
+
+The local worker claims one job at a time from PostgreSQL. It compiles up to 64 KiB of source with `g++ -std=c++20 -O2` in a fresh container, transfers the resulting executable through a pipe and starts a fresh container for every case. Each container has its own writable temporary filesystem, a read-only image, a non-root user, all capabilities dropped, privilege escalation disabled, Docker's default seccomp profile, and networking and Docker logging disabled. The containers receive neither database credentials nor host mounts.
+
+| Limit | Compiler | Each case |
+| --- | --- | --- |
+| Wall time inside the container | 12 seconds | 2 seconds |
+| Memory, including tmpfs | 512 MiB | 128 MiB |
+| Writable temporary space | 96 MiB | 16 MiB |
+| CPU / processes / open files | 1 CPU / 32 / 64 | 1 CPU / 32 / 64 |
+| Output | 2 MiB executable, 32 KiB diagnostics | 32 KiB each of stdout and stderr |
+
+Docker removes each finished container. The worker force-removes containers that exceed its outer deadline or output cap. Code, inputs and runtime streams are never written to worker logs.
+
+An active candidate can have one pending attempt per assignment. Repeating the pending request with the same mode and source returns its ID. Each new attempt binds the submitted source and result to the immutable question snapshot. Reads, worker claims and result publication check assignment access. Application erasure cascades through the assignment to its coding attempts.
+
+When the judge goes offline its lease expires within 12 seconds. An unclaimed job expires after 90 seconds. Start the judge again and retry. A completed run remains readable by authorized callers. Candidates can access runs while their interview is editable. The assigned interviewer and authorized team leads and owners can read submissions alongside the evaluation.
+
+## Local verification
+
+```sh
+pnpm test:judge
+CODING_JUDGE_TEST_DOCKER=1 pnpm test:integration
+```
+
+The first command inspects both Docker configurations and grades C++ fixtures for all five verdicts, output limits, private result redaction and recovery after failure. The second runs the database integration suite with a real compilation from an authorized queued submission. It checks retries, access by other applicants and staff, runner outages, assignment closure and application erasure.

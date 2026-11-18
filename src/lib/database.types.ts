@@ -580,6 +580,11 @@ isOneToOne: false
 "publish_decisions":
 { Args: { "p_cycle_id": string,"p_selection": Json }; Returns: number
                            },
+"read_coding_run":
+{ Args: { "p_assignment_id"?: string,"p_id"?: string,"p_mode"?: string }; Returns: {
+              "assignment_id": string,"created_at": string,"id": string,"mode": string,"question_id": string,"question_revision": number,"result": Json,"source": string,"status": string
+            }[]
+                           },
 "record_resend_delivery":
 { Args: { "p_event_id": string,"p_occurred_at": string,"p_outcome": string,"p_provider_email_id": string }; Returns: undefined
                            },
@@ -714,6 +719,9 @@ isOneToOne: false
                            },
 "start_application":
 { Args: { "p_cycle_id": string }; Returns: string
+                           },
+"start_coding_run":
+{ Args: { "p_assignment_id": string,"p_mode": string,"p_source": string }; Returns: string
                            },
 "submit_application":
 { Args: { "p_id": string,"p_resume_id"?: string,"p_revision": number }; Returns: {
