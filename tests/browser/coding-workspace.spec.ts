@@ -106,7 +106,7 @@ test('applicant runs C++ and the interviewer evaluates the submitted version', a
     await expect(results.getByRole('status')).toHaveText('Example run · Wrong answer', {
       timeout: 30000,
     });
-    await expect(results.getByText('Your output')).toBeVisible();
+    await expect(results.getByText('Actual output')).toBeVisible();
     await expect(results.locator('pre')).toHaveText(['6', '0']);
     await expect(source).toHaveValue(wrong);
     await evidence.getByRole('button', { name: 'Refresh latest' }).click();

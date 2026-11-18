@@ -44,7 +44,7 @@ export function CodingFeedback({ run }: { run: CodingRun }) {
                     <dd>
                       <pre>{item.expected || '(empty)'}</pre>
                     </dd>
-                    <dt>Your output</dt>
+                    <dt>Actual output</dt>
                     <dd>
                       <pre>{item.actual || '(empty)'}</pre>
                     </dd>
