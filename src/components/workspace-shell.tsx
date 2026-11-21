@@ -96,6 +96,13 @@ export function WorkspaceShell({
             </Link>
           )}
           <Link
+            aria-current={tab === 'decision-emails' ? 'page' : undefined}
+            href={staffHref('/workspace/decision-emails', scope)}
+          >
+            <Mail size={18} />
+            Decision emails
+          </Link>
+          <Link
             aria-current={tab === 'reviews' ? 'page' : undefined}
             href={staffHref('/workspace', { ...scope, tab: 'reviews' })}
           >
@@ -174,7 +181,7 @@ export function WorkspaceShell({
                       tab === 'activity') &&
                       organization.role !== 'reviewer'
                       ? `/workspace/${tab}`
-                      : tab === 'staff' || tab === 'questions'
+                      : tab === 'staff' || tab === 'questions' || tab === 'decision-emails'
                         ? `/workspace/${tab}`
                         : '/workspace',
                     {

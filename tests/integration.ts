@@ -5,6 +5,7 @@ import { testStaffInvitations } from './invitations.integration';
 import { testCodingQuestions } from './coding-questions.integration';
 import { testInterviews } from './interviews.integration';
 import { testDecisions } from './decisions.integration';
+import { testDecisionEmails } from './decision-emails.integration';
 import { testNotificationOutbox } from './outbox.integration';
 import { testStaffQueue } from './queue.integration';
 import { testRetention } from './retention.integration';
@@ -632,6 +633,7 @@ try {
   await testStaffQueue(sql, lead.client, r1.client, foreign.client, applicant.client);
   await testScreeningAssignments(sql, lead, r1, r2, foreign, unassigned, applicant);
   await testDecisions(sql, lead, r1, foreign);
+  await testDecisionEmails(sql, lead, r1, unassigned, foreign, applicant);
   await testNotificationOutbox(sql, lead, r2, foreign);
   await testRetention(sql, lead);
   await testRateLimits(sql);

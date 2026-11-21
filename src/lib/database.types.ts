@@ -137,6 +137,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"decision_email_exporters": {
+                  Row: {
+                    "cycle_id": string,"organization_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cycle_id": string,"organization_id": string,"user_id": string
+                  }
+                  Update: {
+                    "cycle_id"?: string,"organization_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "decision_email_exporters_cycle_id_organization_id_fkey"
+      columns: ["cycle_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "cycles"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "decision_email_exporters_organization_id_user_id_fkey"
+      columns: ["organization_id","user_id"]
+isOneToOne: false
+      referencedRelation: "memberships"
+      referencedColumns: ["organization_id","user_id"]
+    }
+                  ]
                 },"discussion_posts": {
                   Row: {
                     "application_id": string,"author_id": string,"author_name": string,"body": string,"created_at": string,"id": number,"organization_id": string,"request_id": string
@@ -488,6 +514,9 @@ isOneToOne: false
               "invitation_id": string,"token": string
             }[]
                            },
+"export_decision_emails":
+{ Args: { "p_cycle_id": string,"p_org_id": string,"p_outcome": string }; Returns: Json
+                           },
 "finish_outbox_delivery":
 { Args: { "p_id": string,"p_lease_token": string,"p_provider_email_id"?: string,"p_result": string }; Returns: string
                            },
@@ -752,6 +781,9 @@ isOneToOne: false
                            },
 "set_application_resume":
 { Args: { "p_applicant_id": string,"p_id": string,"p_resume_id"?: string }; Returns: undefined
+                           },
+"set_decision_email_exporter":
+{ Args: { "p_cycle_id": string,"p_enabled": boolean,"p_org_id": string,"p_user_id": string }; Returns: undefined
                            },
 "staff_queue":
 { Args: { "p_application_id"?: string,"p_cycle_id": string,"p_filters"?: Json,"p_my_reviews"?: boolean,"p_org_id": string,"p_page"?: number }; Returns: Json
