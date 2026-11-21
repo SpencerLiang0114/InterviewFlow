@@ -21,15 +21,15 @@ Open the [Fieldwork Collective recruitment page](http://127.0.0.1:3000/teams/fie
 
 For later sessions, start Docker and run `pnpm db:start` and `pnpm dev`. Use `pnpm db:reset` only when you want to replace local data with demo fixtures.
 
-For coding interviews, run the C++ judge as a Docker Compose service on the server. For local development you can also run `pnpm judge:start` in a second terminal. [Judge setup and verification](docs/coding-judge.md)
+For coding interviews, run the C++20, Python 3, and Java judge as a Docker Compose service on the server. For local development you can also run `pnpm judge:start` in a second terminal. [Judge setup and verification](docs/coding-judge.md)
 
 ## Local pilot roadmap
 
-You can already run a cycle from application and private PDF upload through screening, interview evaluation, and a published decision. In the local coding room, staff can prepare or import questions and release them individually. Applicants can run C++20 examples in the room or on their laptop, submit for grading, and have the interviewer review their source and verdict. [Question bank #49](https://github.com/SpencerLiang0114/InterviewFlow/issues/49) · [Local judge #50](https://github.com/SpencerLiang0114/InterviewFlow/issues/50) · [Coding workspace #51](https://github.com/SpencerLiang0114/InterviewFlow/issues/51)
+You can run a cycle from application and private PDF upload through screening, interview evaluation, and a published decision. In the local coding room, staff can prepare or import questions and release them individually. Applicants can run examples in the room or on their laptop, submit for grading, and have the interviewer review their source and verdict. [Question bank #49](https://github.com/SpencerLiang0114/InterviewFlow/issues/49) · [Local judge #50](https://github.com/SpencerLiang0114/InterviewFlow/issues/50) · [Coding workspace #51](https://github.com/SpencerLiang0114/InterviewFlow/issues/51)
 
-### Planned for M4
+### Local pilot features
 
-- **Interview Guide.** Read the team’s published preparation guide from the recruitment page or your application. [Guide #47](https://github.com/SpencerLiang0114/InterviewFlow/issues/47)
+- **Interview Guide.** Applicants can open the same preparation guide from the recruitment page or their application. [Guide source](src/app/interview-guide/page.tsx) · [Guide #47](https://github.com/SpencerLiang0114/InterviewFlow/issues/47)
 - **Live interview notes by question.** The interviewer can prepare an ordered list of spoken questions and take notes beneath each one. A colleague who has access to the same interview sees the notes update as the interviewer types. [#53](https://github.com/SpencerLiang0114/InterviewFlow/issues/53)
 - **Markdown question editor.** Staff can write or paste a whole set of application questions or spoken interview prompts into one Markdown editor. The editor automatically splits the document into questions for staff to preview before saving. Each question then has its own answer or note field. [#54](https://github.com/SpencerLiang0114/InterviewFlow/issues/54)
 - **Python and Java.** Applicants can choose C++20, Python 3, or Java on a question prepared for those languages, run examples, and submit a solution. The interviewer sees the language with the source and verdict. [#55](https://github.com/SpencerLiang0114/InterviewFlow/issues/55)
