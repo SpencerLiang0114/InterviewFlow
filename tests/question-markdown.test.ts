@@ -19,6 +19,16 @@ describe('question Markdown', () => {
     expect(parsed[0].hint).toContain('- a\n  - b');
     expect(splitQuestionMarkdown(questionsMarkdown(parsed))).toEqual(parsed);
   });
+  it('round-trips underlined headings and preserves inline Markdown in both heading styles', () => {
+    const parsed = splitQuestionMarkdown(
+      'Your **first**\nquestion?\n---\n\nContext.\n\n## A `second` question? ##',
+    );
+    expect(parsed).toEqual([
+      { label: 'Your **first** question?', hint: 'Context.' },
+      { label: 'A `second` question?', hint: '' },
+    ]);
+    expect(splitQuestionMarkdown(questionsMarkdown(parsed))).toEqual(parsed);
+  });
   it('splits only top-level numbered items and dedents their supporting content', () => {
     const parsed = splitQuestionMarkdown(
       '1. First?\n\n   Paragraph?\n\n   1. Nested\n   2. Nested two\n\n   ```\n   ## Example\n   ```\n\n2. Second\n\n   Last',

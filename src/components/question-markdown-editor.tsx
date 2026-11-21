@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { MarkdownPrompt } from '@/components/markdown-prompt';
 import {
   questionsMarkdown,
@@ -18,6 +18,7 @@ export function QuestionMarkdownEditor<T extends MarkdownQuestion>({
   onChange: (questions: T[]) => void;
   create: () => T;
 }) {
+  const editorId = useId();
   const history = useRef(new Map(questions.map((q) => [q.id, q])));
   const [source, setSource] = useState(() => questionsMarkdown(questions));
   const [lastQuestions, setLastQuestions] = useState(questions);
@@ -28,9 +29,10 @@ export function QuestionMarkdownEditor<T extends MarkdownQuestion>({
   }
   return (
     <>
-      <label className="field">
-        {label}
+      <div className="field">
+        <label htmlFor={editorId}>{label}</label>
         <textarea
+          id={editorId}
           rows={12}
           value={source}
           onChange={(event) => {
@@ -45,7 +47,7 @@ export function QuestionMarkdownEditor<T extends MarkdownQuestion>({
             onChange(next);
           }}
         />
-      </label>
+      </div>
       <ol aria-label="Question preview" className="question-preview">
         {questions.map((question) => (
           <li key={question.id}>

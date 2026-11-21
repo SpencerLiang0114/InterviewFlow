@@ -34,7 +34,7 @@ test('Markdown questions retain their settings, applicants’ answers and spoken
       await tx`insert into public.cycle_rubrics(cycle_id,definition) values(${cycle},${tx.json(rubric)})`;
     });
     await staff.goto(`/workspace/cycles?org=${org}&cycle=${cycle}`);
-    const markdown = staff.getByLabel('Application questions Markdown');
+    const markdown = staff.getByLabel('Application questions Markdown', { exact: true });
     const question = (index: number) =>
       staff.getByRole('group', { name: `Question ${index}`, exact: true });
     await markdown.fill(`## ${project}\n\n${details}\n\n${result}`);
@@ -92,7 +92,7 @@ test('Markdown questions retain their settings, applicants’ answers and spoken
         select ${org},${app},id from auth.users where email=${ownerEmail}`;
     });
     await staff.goto(`/review/${app}?org=${org}&cycle=${cycle}`);
-    const spoken = staff.getByLabel('Spoken questions Markdown');
+    const spoken = staff.getByLabel('Spoken questions Markdown', { exact: true });
     await spoken.fill(
       '1. Walk through the design.\n   - Describe the first sketch.\n2. What would you change?',
     );

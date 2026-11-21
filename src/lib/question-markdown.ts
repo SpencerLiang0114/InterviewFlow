@@ -20,15 +20,21 @@ export const spokenQuestionsSchema = z
 /** Only document-level headings/items delimit questions; Markdown parsing owns fences and nesting. */
 export function splitQuestionMarkdown(source: string): Omit<MarkdownQuestion, 'id'>[] {
   const tree = unified().use(remarkParse).parse(source);
-  const headings = tree.children.filter((node) => node.type === 'heading' && node.depth === 2);
+  const headings = tree.children.flatMap((node) =>
+    node.type === 'heading' && node.depth === 2 ? [node] : [],
+  );
   if (headings.length) {
     return headings.map((node, index) => {
-      const raw = source.slice(node.position!.start.offset!, node.position!.end.offset!);
+      const first = node.children[0];
+      const last = node.children.at(-1);
       return {
-        label: raw
-          .replace(/^ {0,3}##(?:\s+|$)/, '')
-          .replace(/\s+#+\s*$/, '')
-          .trim(),
+        label:
+          first && last
+            ? source
+                .slice(first.position!.start.offset!, last.position!.end.offset!)
+                .replace(/\r?\n[ \t]*/g, ' ')
+                .trim()
+            : '',
         hint: [
           index === 0 ? source.slice(0, node.position!.start.offset!).trim() : '',
           source
