@@ -2,7 +2,15 @@
 
 ## Current roadmap
 
-M4 targets a complete recruitment cycle on localhost. The team-authored Interview Guide and outcome email lists can ship independently. The coding interview connects the team question bank, applicant editor, local C++ judge, and reviewer evaluation. The final local acceptance pass covers all three workflows. [M4 issues](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3) · [Local acceptance #21](https://github.com/SpencerLiang0114/InterviewFlow/issues/21)
+M4 targets a complete recruitment cycle on localhost. The team question bank, applicant coding room, local C++20 judge, and reviewer submission view are implemented. [Question bank #49](https://github.com/SpencerLiang0114/InterviewFlow/issues/49) · [Local judge #50](https://github.com/SpencerLiang0114/InterviewFlow/issues/50) · [Coding workspace #51](https://github.com/SpencerLiang0114/InterviewFlow/issues/51)
+
+The following work remains in M4.
+
+- Publish the team’s applicant-facing Interview Guide and let authorized staff copy recipient lists by published decision. [Guide #47](https://github.com/SpencerLiang0114/InterviewFlow/issues/47) · [Email lists #48](https://github.com/SpencerLiang0114/InterviewFlow/issues/48)
+- Let the assigned interviewer take notes beneath each spoken question and share those edits live with other staff authorized to view the same interview. [#53](https://github.com/SpencerLiang0114/InterviewFlow/issues/53)
+- Use a Markdown editor in both the application form builder and spoken interview preparation. Split a complete document into ordered questions, preview the split, and display separate answer or note fields. [#54](https://github.com/SpencerLiang0114/InterviewFlow/issues/54)
+- Add Python 3 and Java alongside C++20 across question setup, example runs, offline kits, graded submissions, and the reviewer’s view of each submission. [#55](https://github.com/SpencerLiang0114/InterviewFlow/issues/55)
+- Verify the full local cycle, including Markdown-authored applications, a second staff session seeing notes as the interviewer types, and a graded submission in each language. [Local acceptance #21](https://github.com/SpencerLiang0114/InterviewFlow/issues/21) · [M4 issues](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3)
 
 M5 follows local acceptance. It covers live mailbox delivery, the remaining hosted staging and production work, and a database and private-file restore rehearsal. [M5 issues](https://github.com/SpencerLiang0114/InterviewFlow/milestone/4) · [Roadmap #22](https://github.com/SpencerLiang0114/InterviewFlow/issues/22)
 

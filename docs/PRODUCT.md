@@ -30,3 +30,31 @@ The pilot deletes application data, including drafts and withdrawn applications,
 
 - **Interview Guide.** Applicants will be able to read the team’s published guidance from the public recruitment page and from their application. [#47](https://github.com/SpencerLiang0114/InterviewFlow/issues/47)
 - **Decision email lists.** Owners, leads, and reviewers designated for a cycle will be able to copy the addresses of everyone whose latest published outcome is Accepted, Waitlisted, or Rejected. The export will omit withdrawn applications. The reviewer can paste one group into Bcc and send from their own mail client. [#48](https://github.com/SpencerLiang0114/InterviewFlow/issues/48)
+
+### Live interview notes by question
+
+The assigned interviewer will prepare an ordered list of questions to ask aloud and write observations about each answer directly beneath its question. A colleague authorized to view the same interview, such as a team lead, will see additions, edits, and deletions as the interviewer types. Updates will appear on the colleague’s open page without a manual save, evaluation submission, or refresh. Opening or reconnecting to the interview will show the latest synced notes under the corresponding questions.
+
+Live notes are for staff with current access to that interview. Draft rubric ratings and the recommendation will stay private to the assigned interviewer until submission. Submitting the evaluation will freeze the questions and their notes alongside the rubric, including any prompts the interviewer chose to leave blank. [#53](https://github.com/SpencerLiang0114/InterviewFlow/issues/53)
+
+### Markdown question editor
+
+Owners and leads will write application questions in the cycle editor. Interviewers will write spoken questions in the interview workspace. In either place the author can type or paste one Markdown document, see the proposed questions immediately, and correct the split by editing the source before saving.
+
+For example, this document should produce two questions. The bullets provide context for the first question.
+
+```markdown
+## Tell us about a project you built.
+- What problem were you solving?
+- What did you contribute?
+
+## What would you change if you did it again?
+```
+
+The editor will recognize question headings such as `##`, or top-level numbered items in a document without question headings. Supporting paragraphs, nested lists, and fenced code stay with their question. The application form will display each question with its own answer field, preserving its type, required flag, options, and limits. The interviewer’s view will display each spoken question with its own note field. Existing published forms and submitted records retain their original questions and answers. [#54](https://github.com/SpencerLiang0114/InterviewFlow/issues/54)
+
+### Coding interview languages
+
+The local judge currently runs C++20. Staff will also be able to prepare a question for Python 3 and Java, with suitable starter code and any driver needed to call the solution in each language. An applicant will choose a supported language, run the same visible examples, and submit against the same private cases. Switching languages will preserve the applicant’s separate drafts. Offline kits will use the selected language.
+
+The reviewer will see the submitted language, source, question version, and verdict together. Existing C++ questions, including ones with a custom driver, will still run as C++20. Reviewers will be able to read past C++ submissions. [#55](https://github.com/SpencerLiang0114/InterviewFlow/issues/55)
