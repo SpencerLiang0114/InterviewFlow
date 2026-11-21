@@ -70,6 +70,9 @@ export default async function CyclePage({
           ) : (
             <p className="notice">The deadline for this cycle has passed.</p>
           )}
+          <Link className="guide-link" href="/interview-guide">
+            Interview Guide
+          </Link>
           <div className="contact-block">
             <Mail size={18} />
             <div>

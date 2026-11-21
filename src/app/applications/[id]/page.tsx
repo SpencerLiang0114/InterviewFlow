@@ -29,6 +29,9 @@ export default async function Application({ params }: { params: Promise<{ id: st
         <div className="application-cycle-heading">
           <strong>{app.org?.name}</strong>
           <span className="muted">{app.cycle.title}</span>
+          <Link className="guide-link" href="/interview-guide">
+            Interview Guide
+          </Link>
         </div>
         {app.lifecycle === 'draft' ? (
           <ApplicationForm

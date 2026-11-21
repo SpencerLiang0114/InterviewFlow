@@ -2894,3 +2894,12 @@ tbody tr:hover {
 .markdown-prompt ol, .question-preview { list-style: decimal; padding-left: 1.5rem; }
 .markdown-prompt a { text-decoration: underline; }
 .question-preview > li { margin-block: 1rem; }
+
+.interview-guide {
+  max-width: 44rem;
+  margin: 3rem auto 5rem;
+  padding-inline: 1.25rem;
+}
+.interview-guide section { margin-top: 2rem; }
+.interview-guide p { margin-top: 0.75rem; line-height: 1.7; }
+.guide-link { display: inline-block; padding-block: 0.5rem; text-decoration: underline; }
