@@ -185,14 +185,14 @@ isOneToOne: true
                   ]
                 },"interview_assignments": {
                   Row: {
-                    "application_id": string,"created_at": string,"id": string,"interviewer_id": string,"joined_at": string | null,"organization_id": string,"state": string,"submitted_at": string | null
+                    "application_id": string,"created_at": string,"id": string,"interviewer_id": string,"joined_at": string | null,"organization_id": string,"spoken_questions": NonNullable<Json>,"spoken_questions_revision": number,"state": string,"submitted_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "application_id": string,"created_at"?: string,"id"?: string,"interviewer_id": string,"joined_at"?: string | null,"organization_id": string,"state"?: string,"submitted_at"?: string | null
+                    "application_id": string,"created_at"?: string,"id"?: string,"interviewer_id": string,"joined_at"?: string | null,"organization_id": string,"spoken_questions"?: NonNullable<Json>,"spoken_questions_revision"?: number,"state"?: string,"submitted_at"?: string | null
                   }
                   Update: {
-                    "application_id"?: string,"created_at"?: string,"id"?: string,"interviewer_id"?: string,"joined_at"?: string | null,"organization_id"?: string,"state"?: string,"submitted_at"?: string | null
+                    "application_id"?: string,"created_at"?: string,"id"?: string,"interviewer_id"?: string,"joined_at"?: string | null,"organization_id"?: string,"spoken_questions"?: NonNullable<Json>,"spoken_questions_revision"?: number,"state"?: string,"submitted_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -725,6 +725,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"save_spoken_questions":
+{ Args: { "p_assignment_id": string,"p_questions": Json,"p_revision": number }; Returns: number
+                           },
 "set_application_resume":
 { Args: { "p_applicant_id": string,"p_id": string,"p_resume_id"?: string }; Returns: undefined
                            },

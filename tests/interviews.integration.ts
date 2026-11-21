@@ -98,6 +98,53 @@ export async function testInterviews(
   ]);
   assert.equal(concurrent.filter((result) => !result.error).length, 1);
   const original = concurrent.find((result) => !result.error)!.data!;
+  const spoken = [
+    {
+      id: 'spoken-first',
+      label: 'First **prompt**',
+      hint: 'Paragraph?\n\n- Parent\n  - Child\n\n```text\n## Example\n```',
+    },
+    { id: 'spoken-second', label: 'Second prompt', hint: '' },
+  ];
+  const savePrompts = (
+    actor: Session,
+    assignmentId: string,
+    revision: number,
+    questions = spoken,
+  ) =>
+    actor.client.rpc('save_spoken_questions', {
+      p_assignment_id: assignmentId,
+      p_revision: revision,
+      p_questions: questions,
+    });
+  for (const actor of [lead, first, applicant, outsider])
+    assert.ok((await savePrompts(actor, original, 0)).error);
+  assert.equal(ok(await savePrompts(interviewer, original, 0)), 1);
+  assert.match(
+    (await savePrompts(interviewer, original, 0)).error?.message ?? '',
+    /Revision conflict/,
+  );
+  assert.ok((await savePrompts(interviewer, original, 1, [spoken[0], spoken[0]])).error);
+  assert.deepEqual(
+    ok(
+      await interviewer.client
+        .from('interview_assignments')
+        .select('spoken_questions')
+        .eq('id', original)
+        .single(),
+    ).spoken_questions,
+    spoken,
+  );
+  assert.deepEqual(
+    ok(
+      await applicant.client
+        .from('interview_assignments')
+        .select('spoken_questions')
+        .eq('id', original),
+    ),
+    [],
+  );
+  assert.equal(ok(await savePrompts(interviewer, original, 1, [spoken[1], spoken[0]])), 2);
   const myQueue = await queue(interviewer, true);
   assert.equal(myQueue.rows.length, 1);
   const { completed, required, stage, myOpenInterview } = myQueue.rows[0];
@@ -150,6 +197,7 @@ export async function testInterviews(
   assert.ok((await close(first, original, 'recused')).error);
   assert.ok((await close(interviewer, original, 'revoked')).error);
   ok(await close(interviewer, original, 'recused'));
+  assert.ok((await savePrompts(interviewer, original, 2)).error);
   assert.equal((await queue(interviewer, true)).rows.length, 0);
   assert.deepEqual(ok(await evaluation(interviewer, original)), []);
   assert.ok((await save(interviewer, original, 1, true)).error);
@@ -194,11 +242,23 @@ export async function testInterviews(
   assert.deepEqual(ok(await evaluation(second, deactivated)), []);
 
   const final = ok(await assign(lead, lead));
+  assert.equal(ok(await savePrompts(lead, final, 0)), 1);
   const incomplete = review();
   incomplete.recommendation = '';
   assert.ok((await save(lead, final, 0, true, incomplete)).error);
   const submitted = await Promise.all([save(lead, final, 0, true), save(lead, final, 0, true)]);
   assert.deepEqual(ok(submitted[0]), ok(submitted[1]));
+  assert.ok((await savePrompts(lead, final, 1)).error);
+  assert.deepEqual(
+    ok(
+      await lead.client
+        .from('interview_assignments')
+        .select('spoken_questions')
+        .eq('id', final)
+        .single(),
+    ).spoken_questions,
+    spoken,
+  );
   assert.match((await save(lead, final, 1)).error?.message ?? '', /immutable/);
   assert.ok((await close(lead, final, 'revoked')).error);
   await assert.rejects(

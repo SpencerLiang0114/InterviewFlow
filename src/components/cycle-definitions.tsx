@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { QuestionMarkdownEditor } from '@/components/question-markdown-editor';
 import { ApplicationForm } from '@/components/application-form';
 import { ReviewCriterion } from '@/components/review-criterion';
 import { Button } from '@/components/ui/button';
@@ -40,6 +41,20 @@ export function CycleDefinitions({
   return (
     <>
       <h3>Application questions</h3>
+      <QuestionMarkdownEditor
+        label="Application questions Markdown"
+        questions={questions}
+        onChange={setQuestions}
+        create={() => ({
+          id: `q-${crypto.randomUUID()}`,
+          label: '',
+          hint: '',
+          type: 'short_text' as const,
+          required: false,
+          limit: 200,
+          optionLines: '',
+        })}
+      />
       {questions.map((q, index) => (
         <fieldset className="cycle-subteam" key={q.id}>
           <legend>Question {index + 1}</legend>
@@ -145,7 +160,7 @@ export function CycleDefinitions({
             ...questions,
             {
               id: `q-${crypto.randomUUID()}`,
-              type: 'short_text',
+              type: 'short_text' as const,
               label: '',
               hint: '',
               required: false,

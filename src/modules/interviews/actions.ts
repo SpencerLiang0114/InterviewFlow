@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { identity } from '@/modules/identity/service';
+import { spokenQuestionsSchema } from '@/lib/question-markdown';
 import { failure } from '@/lib/action-error';
 import { reviewSchema, rubricDefinitionSchema, type Criterion } from '@/lib/domain';
 
@@ -102,4 +103,33 @@ export async function waiveInterview(applicationId: string) {
   if (error) return failure(error);
   refreshInterview(applicationId);
   return { ok: true as const };
+}
+
+export async function saveSpokenQuestions(
+  applicationId: string,
+  assignmentId: string,
+  revision: number,
+  input: unknown,
+) {
+  const parsed = spokenQuestionsSchema.safeParse(input);
+  if (
+    !parsed.success ||
+    !z.uuid().safeParse(applicationId).success ||
+    !z.uuid().safeParse(assignmentId).success ||
+    !z.number().int().nonnegative().safeParse(revision).success
+  )
+    return failure({
+      message:
+        'Enter up to 20 spoken questions with titles up to 200 and prompts up to 1000 characters.',
+    });
+  const { db, user } = await identity();
+  if (!user) return failure({ message: 'Sign in again to save spoken questions.' });
+  const { data, error } = await db.rpc('save_spoken_questions', {
+    p_assignment_id: assignmentId,
+    p_revision: revision,
+    p_questions: parsed.data,
+  });
+  if (error) return failure(error);
+  refreshInterview(applicationId);
+  return { ok: true as const, revision: data };
 }

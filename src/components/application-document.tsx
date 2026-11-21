@@ -1,3 +1,4 @@
+import { MarkdownPrompt, MarkdownLabel } from '@/components/markdown-prompt';
 import { ExternalLink } from 'lucide-react';
 import { resumeHref } from '@/lib/resume';
 import type { Submission } from '@/lib/domain';
@@ -38,7 +39,10 @@ export function ApplicationDocument({
           const value = Array.isArray(answer) ? answer.join(', ') : answer;
           return (
             <section key={q.id}>
-              <AnswerHeading>{q.label}</AnswerHeading>
+              <AnswerHeading>
+                <MarkdownLabel>{q.label}</MarkdownLabel>
+              </AnswerHeading>
+              {q.hint && <MarkdownPrompt>{q.hint}</MarkdownPrompt>}
               {q.type === 'url' && value ? (
                 <a href={value} target="_blank" rel="noopener noreferrer" className="document-link">
                   {value}

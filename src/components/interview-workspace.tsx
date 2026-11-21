@@ -1,5 +1,6 @@
 'use client';
 
+import { SpokenQuestions } from '@/components/spoken-questions';
 import { useRef, useState, useTransition } from 'react';
 import {
   assignInterview,
@@ -184,6 +185,14 @@ export function InterviewWorkspace({
               </p>
             </>
           )}
+          <SpokenQuestions
+            key={assignment.id}
+            applicationId={applicationId}
+            assignmentId={assignment.id}
+            initial={assignment.spokenQuestions}
+            initialRevision={assignment.spokenQuestionsRevision}
+            editable={own && !assignment.submittedAt && stage === 'interview'}
+          />
           {data.assignedQuestions.map((q) => (
             <section key={q.question_id} aria-label={q.title} className="room-question">
               <details className="coding-assignment">

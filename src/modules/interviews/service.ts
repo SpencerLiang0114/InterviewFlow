@@ -1,4 +1,5 @@
 import 'server-only';
+import type { MarkdownQuestion } from '@/lib/question-markdown';
 import type { CodingPrompt } from '@/modules/coding/model';
 import { readSubmission } from '@/modules/coding/judge-service';
 import { listCodingQuestions } from '@/modules/coding/service';
@@ -19,7 +20,9 @@ export async function readInterview(
     db.from('interview_rubrics').select('definition').eq('cycle_id', app.cycle_id).maybeSingle(),
     db
       .from('interview_assignments')
-      .select('id,interviewer_id,state,submitted_at,joined_at,memberships!inner(display_name)')
+      .select(
+        'id,interviewer_id,state,submitted_at,joined_at,spoken_questions,spoken_questions_revision,memberships!inner(display_name)',
+      )
       .eq('application_id', app.id),
   ]);
   if (rubric.error || assignments.error) throw new Error('Unable to load the interview.');
@@ -81,6 +84,8 @@ export async function readInterview(
           name: current.memberships.display_name,
           submittedAt: current.submitted_at,
           joinedAt: current.joined_at,
+          spokenQuestions: current.spoken_questions as unknown as MarkdownQuestion[],
+          spokenQuestionsRevision: current.spoken_questions_revision,
         }
       : null,
     evaluation: evaluation.data
