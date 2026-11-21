@@ -16,7 +16,7 @@ WORKDIR /app
 COPY --from=cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=build /out/scripts/ scripts/
 COPY --from=build /out/node_modules/ node_modules/
-COPY public/coding-kit/compare.mjs public/coding-kit/picojson.h public/coding-kit/adapter.hpp public/coding-kit/
+COPY public/coding-kit/compare.mjs public/coding-kit/picojson.h public/coding-kit/adapter.hpp public/coding-kit/InterviewJson.java public/coding-kit/
 RUN echo '{"type":"module"}' > package.json
 USER node
 CMD ["node", "scripts/coding-judge.js"]

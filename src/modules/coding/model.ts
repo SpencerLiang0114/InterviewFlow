@@ -1,6 +1,6 @@
 import { z } from 'zod';
+import { codingLanguage } from './languages';
 
-export const defaultStarter = '#include <iostream>\n\nint main() {\n    \n    return 0;\n}\n';
 const cases = z
   .array(
     z.strictObject({
@@ -19,6 +19,16 @@ export const questionDefinition = z.object({
   private_cases: cases,
   starter_code: z.string().max(65536).default(''),
   driver_code: z.string().max(32768).default(''),
+  languages: z
+    .partialRecord(
+      codingLanguage,
+      z.strictObject({
+        starter_code: z.string().max(65536),
+        driver_code: z.string().max(32768),
+      }),
+    )
+    .refine((value) => Object.keys(value).length > 0)
+    .optional(),
   comparison: z.enum(['text', 'json', 'unordered', 'nested_unordered']).default('text'),
 });
 

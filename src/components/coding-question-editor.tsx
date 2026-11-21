@@ -3,6 +3,13 @@
 import { useState, useTransition } from 'react';
 import { LeetCodeImport } from './leetcode-import';
 import { Button } from '@/components/ui/button';
+import {
+  languageLabels,
+  languageDefaults,
+  languageOptions,
+  type CodingLanguage,
+  type LanguageOptions,
+} from '@/modules/coding/languages';
 import type { CodingQuestion } from '@/modules/coding/model';
 
 type Case = CodingQuestion['examples'][number];
@@ -67,6 +74,61 @@ function CaseFields({ name, initial }: { name: 'examples' | 'private_cases'; ini
   );
 }
 
+function LanguageFields({ values }: { values?: CodingQuestion }) {
+  const initial = values ? languageOptions(values) : { cpp: { starter_code: '', driver_code: '' } };
+  const [offered, setOffered] = useState<CodingLanguage[]>(
+    () => Object.keys(initial) as CodingLanguage[],
+  );
+  return (
+    <fieldset className="plain-fieldset">
+      <legend>Offered languages</legend>
+      {(['cpp', 'python3', 'java'] as const).map((language) => (
+        <div key={language}>
+          <label>
+            <input
+              type="checkbox"
+              name="offered_language"
+              value={language}
+              checked={offered.includes(language)}
+              onChange={(event) =>
+                setOffered(
+                  event.target.checked
+                    ? [...offered, language]
+                    : offered.filter((value) => value !== language),
+                )
+              }
+            />{' '}
+            Offer {languageLabels[language]}
+          </label>
+          <div hidden={!offered.includes(language)}>
+            <label className="field">
+              {languageLabels[language]} starter code
+              <textarea
+                name={`${language}-starter_code`}
+                rows={6}
+                maxLength={65536}
+                spellCheck={false}
+                defaultValue={initial[language]?.starter_code ?? languageDefaults[language]}
+              />
+            </label>
+            <label className="field">
+              {language === 'cpp' ? 'C++' : languageLabels[language]} test driver (included in the
+              offline kit)
+              <textarea
+                name={`${language}-driver_code`}
+                rows={3}
+                maxLength={32768}
+                spellCheck={false}
+                defaultValue={initial[language]?.driver_code ?? ''}
+              />
+            </label>
+          </div>
+        </div>
+      ))}
+    </fieldset>
+  );
+}
+
 function readCases(data: FormData, name: string) {
   const outputs = data.getAll(`${name}-output`);
   return data
@@ -103,9 +165,21 @@ export function CodingQuestionEditor({
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
+          const languages: LanguageOptions = {};
+          for (const language of data.getAll('offered_language') as CodingLanguage[]) {
+            languages[language] = {
+              starter_code: String(data.get(`${language}-starter_code`)),
+              driver_code: String(data.get(`${language}-driver_code`)),
+            };
+          }
+          if (!Object.keys(languages).length) {
+            setError('Offer at least one language.');
+            return;
+          }
           const definition: CodingQuestion = {
-            starter_code: String(data.get('starter_code')),
-            driver_code: String(data.get('driver_code')),
+            languages,
+            starter_code: languages.cpp?.starter_code ?? '',
+            driver_code: languages.cpp?.driver_code ?? '',
             comparison: String(data.get('comparison')) as CodingQuestion['comparison'],
             title: String(data.get('title')),
             prompt: String(data.get('prompt')),
@@ -156,28 +230,9 @@ export function CodingQuestionEditor({
               maxLength={2000}
             />
           </label>
-          <label className="field">
-            C++20 starter code
-            <textarea
-              name="starter_code"
-              rows={6}
-              defaultValue={values?.starter_code}
-              maxLength={65536}
-              spellCheck={false}
-            />
-          </label>
+          <LanguageFields key={imported?.version ?? 0} values={values} />
           <details className="coding-assignment">
             <summary>Grading settings</summary>
-            <label className="field">
-              C++ test driver (included in the offline kit)
-              <textarea
-                name="driver_code"
-                rows={3}
-                defaultValue={values?.driver_code}
-                maxLength={32768}
-                placeholder="Leave empty for programs with main()."
-              />
-            </label>
             <label className="field">
               Compare output
               <select name="comparison" defaultValue={values?.comparison ?? 'text'}>

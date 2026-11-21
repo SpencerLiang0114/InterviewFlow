@@ -6,6 +6,7 @@ import { CodingPromptDetails } from '@/components/coding-prompt';
 import { PublicHeader } from '@/components/public-header';
 import { RoomUpdates } from '@/components/room-updates';
 import { Denied } from '@/components/states';
+import { languageOptions, type CodingLanguage } from '@/modules/coding/languages';
 import { latestCodingRun } from '@/modules/coding/judge-service';
 import { ownCodingQuestions } from '@/modules/coding/service';
 import { requireIdentity } from '@/modules/identity/service';
@@ -30,6 +31,16 @@ export default async function CodingWorkspace({
   if (!room.data) return <Denied message="This coding interview is unavailable." />;
   const q = questions.find((item) => item.question_id === query.question) ?? questions[0];
   const latest = q ? await latestCodingRun(db, q.assignment_id, q.question_id) : null;
+  const latestRuns = q
+    ? Object.fromEntries(
+        await Promise.all(
+          (Object.keys(languageOptions(q)) as CodingLanguage[]).map(async (language) => [
+            language,
+            await latestCodingRun(db, q.assignment_id, q.question_id, language),
+          ]),
+        ),
+      )
+    : {};
   return (
     <>
       <PublicHeader />
@@ -71,6 +82,7 @@ export default async function CodingWorkspace({
                 userId={user.id}
                 question={q}
                 latest={latest}
+                latestRuns={latestRuns}
               />
             </div>
           </>

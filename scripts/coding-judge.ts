@@ -19,7 +19,7 @@ async function main() {
     throw new Error();
   }
 
-  operation = 'initializing the pinned compiler image on the local Docker daemon';
+  operation = 'initializing the pinned runtime images on the local Docker daemon';
   await requireCompiler(Boolean(serviceUrl));
   const db = postgres(url.href, { max: 2, connect_timeout: 5, prepare: false });
   const instance = randomUUID();
@@ -38,7 +38,7 @@ async function main() {
     operation =
       'acquiring the worker lease (check the database, migration, role, and existing worker)';
     await renew();
-    console.log('C++20 coding judge online.');
+    console.log('C++20, Python 3 and Java coding judge online.');
     let renewing: Promise<void> | undefined;
     let lostLease = false;
     const timer = setInterval(() => {

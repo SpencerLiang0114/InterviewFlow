@@ -1,6 +1,7 @@
 'use server';
 
 import { z } from 'zod';
+import { codingLanguage, type CodingLanguage } from './languages';
 import { failure } from '@/lib/action-error';
 import { identity } from '@/modules/identity/service';
 import { codingMode, type CodingMode } from './judge-model';
@@ -11,17 +12,19 @@ export async function startCodingRun(
   questionId: string,
   mode: CodingMode,
   source: string,
+  language: CodingLanguage = 'cpp',
 ) {
   if (
     !z.uuid().safeParse(assignmentId).success ||
     !z.uuid().safeParse(questionId).success ||
     !codingMode.safeParse(mode).success ||
+    !codingLanguage.safeParse(language).success ||
     typeof source !== 'string' ||
     !source.trim() ||
     source.includes('\0') ||
     Buffer.byteLength(source) > 65536
   ) {
-    return failure({ message: 'Invalid coding run. Enter up to 64 KiB of C++ source.' });
+    return failure({ message: 'Invalid coding run. Enter up to 64 KiB of source code.' });
   }
   const { db, user } = await identity();
   if (!user) return failure({ message: 'Sign in again to run your code.' });
@@ -30,6 +33,7 @@ export async function startCodingRun(
     p_question_id: questionId,
     p_mode: mode,
     p_source: source,
+    p_language: language,
   });
   if (error) return failure(error);
   return { ok: true as const, runId: data };

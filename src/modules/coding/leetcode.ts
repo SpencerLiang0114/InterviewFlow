@@ -1,4 +1,5 @@
 import { questionDefinition, type CodingQuestion } from './model';
+import type { CodingLanguage, LanguageOptions } from './languages';
 
 function htmlText(html: string) {
   // Detached template contents are inert. Only plain text leaves this function.
@@ -43,10 +44,70 @@ function argumentArray(input: string) {
   return '[' + args.join(',') + ']';
 }
 
-export function importLeetCode(text: string, pastedStarter: string): CodingQuestion {
+function solutionDriver(starter: string, language: CodingLanguage) {
+  if (language === 'cpp') {
+    const signature =
+      /\bclass\s+Solution\b[\s\S]*?public\s*:\s*([\w:<>,\s*&]+?)\s+(\w+)\s*\(([^()]*)\)/.exec(
+        starter,
+      );
+    if (/\bint\s+main\s*\(/.test(starter))
+      return { driver: '', args: '', main: true, returnsVoid: false };
+    if (!signature)
+      throw new Error('Use a C++ Solution method or a standalone program with main().');
+    return {
+      driver: 'int main() { return interview::run(&Solution::' + signature[2] + '); }',
+      args: signature[3],
+      main: false,
+      returnsVoid: signature[1].trim() === 'void',
+    };
+  }
+  if (language === 'python3') {
+    const signature = /\bdef\s+(\w+)\s*\(self\s*(?:,\s*([^)]*))?\)\s*(?:->\s*([^:]+))?\s*:/.exec(
+      starter,
+    );
+    if (!signature) return { driver: '', args: '', main: true, returnsVoid: false };
+    const returnsVoid = signature[3]?.trim() === 'None';
+    return {
+      driver:
+        'import json, sys\n_args = json.loads(sys.stdin.read())\n_result = Solution().' +
+        signature[1] +
+        '(*_args)\nprint(json.dumps(' +
+        (returnsVoid ? '_args[0] if _args else None' : '_result') +
+        '))',
+      args: signature[2] ?? '',
+      main: false,
+      returnsVoid,
+    };
+  }
+  if (/\bstatic\s+void\s+main\s*\(/.test(starter))
+    return { driver: '', args: '', main: true, returnsVoid: false };
+  const signature = /\bpublic\s+(?:static\s+)?([\w<>?,\[\]\s]+?)\s+(\w+)\s*\(([^()]*)\)/.exec(
+    starter,
+  );
+  if (!signature) return { driver: '', args: '', main: true, returnsVoid: false };
+  // Node/tree and other custom types need a staff-authored driver.
+  const supported = !/\b(?:TreeNode|ListNode|Node)\b/.test(signature[0]);
+  return {
+    driver: supported
+      ? 'public class Main { public static void main(String[] args) throws Exception { InterviewJson.run("' +
+        signature[2] +
+        '"); } }'
+      : '',
+    args: signature[3],
+    main: false,
+    returnsVoid: signature[1].trim() === 'void',
+  };
+}
+
+export function importLeetCode(
+  text: string,
+  pastedStarter: string,
+  pastedLanguage: CodingLanguage = 'cpp',
+): CodingQuestion {
   let statement = text.trim();
   let starter = pastedStarter.trim();
   let title = '';
+  const languages: LanguageOptions = {};
   let rawExamples: string[] = [];
   let privateCases: CodingQuestion['private_cases'] = [];
   if (statement.startsWith('{')) {
@@ -70,12 +131,26 @@ export function importLeetCode(text: string, pastedStarter: string): CodingQuest
       throw new Error('The question file needs a title and problem content.');
     title = q.title;
     statement = htmlText(q.content);
-    if (!starter && Array.isArray(q.codeSnippets)) {
-      const snippet = q.codeSnippets.find(
-        (s: { langSlug?: string; code?: string } | null) => s?.langSlug === 'cpp',
-      );
-      if (typeof snippet?.code === 'string') starter = snippet.code;
+    if (Array.isArray(q.codeSnippets)) {
+      for (const language of ['cpp', 'python3', 'java'] as const) {
+        const snippet = q.codeSnippets.find(
+          (s: { langSlug?: string; code?: string } | null) => s?.langSlug === language,
+        );
+        if (typeof snippet?.code === 'string' && snippet.code.trim()) {
+          languages[language] = {
+            starter_code: snippet.code,
+            driver_code: solutionDriver(snippet.code, language).driver,
+          };
+        }
+      }
     }
+    if (starter)
+      languages[pastedLanguage] = {
+        starter_code: starter,
+        driver_code: solutionDriver(starter, pastedLanguage).driver,
+      };
+    const first = languages.cpp ?? languages.python3 ?? languages.java;
+    starter = first?.starter_code ?? '';
   } else {
     const lines = statement.split(/\r?\n/);
     title = (lines.shift() ?? '').replace(/^\s*\d+\.\s*/, '').trim();
@@ -85,14 +160,15 @@ export function importLeetCode(text: string, pastedStarter: string): CodingQuest
     throw new Error(
       'Paste the question title on the first line, followed by its description and examples.',
     );
-  if (!starter) throw new Error('Include the C++ starter code.');
-  const signature =
-    /\bclass\s+Solution\b[\s\S]*?public\s*:\s*([\w:<>,\s*&]+?)\s+(\w+)\s*\(([^()]*)\)/.exec(
-      starter,
-    );
-  const main = /\bint\s+main\s*\(/.test(starter);
-  if (!signature && !main)
-    throw new Error('Use a C++ Solution method or a standalone program with main().');
+  if (!starter) throw new Error('Include a C++20, Python 3, or Java starter.');
+  if (!Object.keys(languages).length)
+    languages[pastedLanguage] = {
+      starter_code: starter,
+      driver_code: solutionDriver(starter, pastedLanguage).driver,
+    };
+  const primary: CodingLanguage = languages.cpp ? 'cpp' : languages.python3 ? 'python3' : 'java';
+  const signature = solutionDriver(starter, primary);
+  const main = signature.main;
   const examples: CodingQuestion['examples'] = [];
   const sections = statement.split(/(?:^|\n)\s*Example\s+\d+\s*:\s*/i);
   const notes: string[] = [];
@@ -139,20 +215,19 @@ export function importLeetCode(text: string, pastedStarter: string): CodingQuest
   return {
     title,
     prompt,
+    languages,
     starter_code: starter,
     examples,
     private_cases: privateCases,
     input_format: main
       ? 'Standard input, as shown in the examples.'
-      : 'JSON array of arguments in signature order: ' + (signature![3].trim() || '(none)') + '.',
+      : 'JSON array of arguments in signature order: ' + (signature.args.trim() || '(none)') + '.',
     output_format: main
       ? 'Standard output, as shown in the examples.'
-      : signature![1].trim() === 'void'
+      : signature.returnsVoid
         ? 'The updated first argument as JSON.'
         : 'The return value as JSON.',
-    driver_code: main
-      ? ''
-      : 'int main() { return interview::run(&Solution::' + signature![2] + '); }',
+    driver_code: signature.driver,
     comparison: main ? 'text' : /any order/i.test(prompt) ? 'unordered' : 'json',
   };
 }
