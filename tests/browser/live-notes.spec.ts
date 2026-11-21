@@ -110,7 +110,6 @@ test('live spoken notes reach authorized staff during typing and freeze with the
       expect(await response.text()).not.toContain('After access changed.');
     }
     await grantLead(true);
-    await viewer.goto(review);
     await expect(viewB).toHaveValue('After access changed.');
     await evaluation.getByLabel('Assessment', { exact: true }).selectOption('3');
     await evaluation.getByLabel('Interview recommendation').selectOption('advance');

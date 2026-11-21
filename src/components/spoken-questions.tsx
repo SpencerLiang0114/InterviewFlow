@@ -59,11 +59,14 @@ export function SpokenQuestions({
 
   useEffect(() => {
     let mounted = true;
+    let recovering = false;
     async function sync() {
       const response = await fetch(`/api/interviews/${assignmentId}/notes`, { cache: 'no-store' });
       if (response.status === 403) {
         local.current = {};
         synced.current = {};
+        notesRevision.current = -1;
+        questionsRevision.current = -1;
         if (mounted) {
           setUnavailable(true);
           setNotes({});
@@ -124,10 +127,12 @@ export function SpokenQuestions({
         synced.current = saving;
         sent.current = null;
       }
-      if (mounted) {
+      if (mounted && (dirty || recovering)) {
         setFailed(false);
-        setMessage(editable && same(local.current, synced.current) ? 'Notes synced.' : '');
+        const noteStatus = same(local.current, synced.current) ? 'Notes synced.' : 'Syncing notes…';
+        setMessage(dirty ? noteStatus : '');
       }
+      recovering = false;
       return notesRevision.current;
     }
     const run = () => {
@@ -135,6 +140,7 @@ export function SpokenQuestions({
       const task = sync()
         .catch((error: Error) => {
           if (mounted) {
+            recovering = true;
             setFailed(true);
             setMessage(error.message || 'Notes have not synced. Retrying…');
           }
