@@ -185,14 +185,14 @@ isOneToOne: true
                   ]
                 },"interview_assignments": {
                   Row: {
-                    "application_id": string,"created_at": string,"id": string,"interviewer_id": string,"joined_at": string | null,"organization_id": string,"spoken_questions": NonNullable<Json>,"spoken_questions_revision": number,"state": string,"submitted_at": string | null
+                    "application_id": string,"created_at": string,"id": string,"interviewer_id": string,"joined_at": string | null,"organization_id": string,"spoken_notes": NonNullable<Json>,"spoken_notes_revision": number,"spoken_questions": NonNullable<Json>,"spoken_questions_revision": number,"state": string,"submitted_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "application_id": string,"created_at"?: string,"id"?: string,"interviewer_id": string,"joined_at"?: string | null,"organization_id": string,"spoken_questions"?: NonNullable<Json>,"spoken_questions_revision"?: number,"state"?: string,"submitted_at"?: string | null
+                    "application_id": string,"created_at"?: string,"id"?: string,"interviewer_id": string,"joined_at"?: string | null,"organization_id": string,"spoken_notes"?: NonNullable<Json>,"spoken_notes_revision"?: number,"spoken_questions"?: NonNullable<Json>,"spoken_questions_revision"?: number,"state"?: string,"submitted_at"?: string | null
                   }
                   Update: {
-                    "application_id"?: string,"created_at"?: string,"id"?: string,"interviewer_id"?: string,"joined_at"?: string | null,"organization_id"?: string,"spoken_questions"?: NonNullable<Json>,"spoken_questions_revision"?: number,"state"?: string,"submitted_at"?: string | null
+                    "application_id"?: string,"created_at"?: string,"id"?: string,"interviewer_id"?: string,"joined_at"?: string | null,"organization_id"?: string,"spoken_notes"?: NonNullable<Json>,"spoken_notes_revision"?: number,"spoken_questions"?: NonNullable<Json>,"spoken_questions_revision"?: number,"state"?: string,"submitted_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -237,14 +237,14 @@ isOneToOne: false
                   ]
                 },"interview_evaluations": {
                   Row: {
-                    "assignment_id": string,"author_name": string | null,"content": NonNullable<Json>,"revision": number,"status": string,"updated_at": string
+                    "assignment_id": string,"author_name": string | null,"content": NonNullable<Json>,"revision": number,"spoken_notes": NonNullable<Json>,"spoken_questions": NonNullable<Json>,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "assignment_id": string,"author_name"?: string | null,"content": NonNullable<Json>,"revision": number,"status": string,"updated_at": string
+                    "assignment_id": string,"author_name"?: string | null,"content": NonNullable<Json>,"revision": number,"spoken_notes"?: NonNullable<Json>,"spoken_questions"?: NonNullable<Json>,"status": string,"updated_at": string
                   }
                   Update: {
-                    "assignment_id"?: string,"author_name"?: string | null,"content"?: NonNullable<Json>,"revision"?: number,"status"?: string,"updated_at"?: string
+                    "assignment_id"?: string,"author_name"?: string | null,"content"?: NonNullable<Json>,"revision"?: number,"spoken_notes"?: NonNullable<Json>,"spoken_questions"?: NonNullable<Json>,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -681,6 +681,28 @@ isOneToOne: false
 "author_name": string | null,
 "content": NonNullable<Json>,
 "revision": number,
+"spoken_notes": NonNullable<Json>,
+"spoken_questions": NonNullable<Json>,
+"status": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "interview_evaluations"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"save_interview_notes":
+{ Args: { "p_assignment_id": string,"p_notes": Json,"p_questions_revision": number,"p_revision": number }; Returns: number
+                           },
+"save_interview_with_notes":
+{ Args: { "p_assignment_id": string,"p_content": Json,"p_notes_revision": number,"p_revision": number,"p_submit": boolean }; Returns: {
+              "assignment_id": string,
+"author_name": string | null,
+"content": NonNullable<Json>,
+"revision": number,
+"spoken_notes": NonNullable<Json>,
+"spoken_questions": NonNullable<Json>,
 "status": string,
 "updated_at": string
             }

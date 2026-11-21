@@ -1,6 +1,6 @@
 'use client';
 
-import { SpokenQuestions } from '@/components/spoken-questions';
+import { SpokenQuestions, type NotesController } from '@/components/spoken-questions';
 import { useRef, useState, useTransition } from 'react';
 import {
   assignInterview,
@@ -67,6 +67,7 @@ export function InterviewWorkspace({
   const [revision, setRevision] = useState(evaluation?.revision ?? 0);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const notesController = useRef<NotesController | null>(null);
   const alert = useRef<HTMLParagraphElement>(null);
   const [pending, startTransition] = useTransition();
 
@@ -191,6 +192,10 @@ export function InterviewWorkspace({
             assignmentId={assignment.id}
             initial={assignment.spokenQuestions}
             initialRevision={assignment.spokenQuestionsRevision}
+            initialNotes={assignment.spokenNotes}
+            initialNotesRevision={assignment.spokenNotesRevision}
+            controllerRef={notesController}
+            disabled={pending}
             editable={own && !assignment.submittedAt && stage === 'interview'}
           />
           {data.assignedQuestions.map((q) => (
@@ -253,12 +258,14 @@ export function InterviewWorkspace({
                   const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement;
                   const submit = button?.value === 'submit';
                   run(async () => {
+                    const notesRevision = await notesController.current?.flush();
                     const result = await saveInterview(
                       applicationId,
                       assignment.id,
                       revision,
                       content,
                       submit,
+                      notesRevision,
                     );
                     if (result.ok) {
                       setRevision(result.revision);

@@ -1,19 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import postgres from 'postgres';
 import { rubric, subteams } from '../../scripts/fixtures';
-import { inboxCode, localOnly } from '../auth';
-
-async function signIn(page: Page, email: string) {
-  await page.goto('/sign-in');
-  await page.getByLabel('Email address').fill(email);
-  const since = Date.now();
-  await page.getByRole('button', { name: 'Email me a code' }).click();
-  await expect(page.getByLabel('Six-digit code')).toBeVisible();
-  await page.getByLabel('Six-digit code').fill(await inboxCode(email, since));
-  await page.getByRole('button', { name: 'Verify and continue' }).click();
-  await expect(page).toHaveURL('/dashboard');
-}
+import { localOnly } from '../auth';
+import { signIn } from './sign-in';
 
 test('Markdown questions retain their settings, applicants’ answers and spoken prompt order', async ({
   page: staff,
@@ -107,13 +97,11 @@ test('Markdown questions retain their settings, applicants’ answers and spoken
       '1. Walk through the design.\n   - Describe the first sketch.\n2. What would you change?',
     );
     await staff.getByRole('button', { name: 'Save spoken questions' }).click();
-    await expect(
-      staff.getByRole('status').filter({ hasText: 'Spoken questions saved.' }),
-    ).toBeVisible();
+    await expect(staff.getByLabel('Notes for Walk through the design.')).toBeVisible();
     await staff.reload();
     await expect(spoken).toHaveValue(/Walk through the design\.[\s\S]*What would you change\?/);
     await expect(
-      staff.getByText('Describe the first sketch.', { exact: true }).first(),
+      staff.locator('[data-question-id]').getByText('Describe the first sketch.', { exact: true }),
     ).toBeVisible();
   } finally {
     await applicant.close();
