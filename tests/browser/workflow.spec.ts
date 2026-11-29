@@ -76,6 +76,21 @@ test('leads can retry a failed notification from the workspace', async ({ page }
   }
 });
 
+test('an open invitation page can sign in from the complete link', async ({ page }) => {
+  const path = `/invitations/${randomUUID()}`;
+  await page.goto(path);
+  const signInButton = page.getByRole('button', { name: 'Sign in to continue' });
+  await signInButton.click();
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Open the original invitation link' }),
+  ).toBeVisible();
+
+  // Opening the complete link in the same tab changes only the fragment.
+  await page.goto(`${path}#${'a'.repeat(64)}`);
+  await signInButton.click();
+  await expect(page).toHaveURL(`/sign-in?next=${encodeURIComponent(path)}`);
+});
+
 test('staff invitation survives email OTP and opens the invited reviewer workspace', async ({
   page,
   browser,

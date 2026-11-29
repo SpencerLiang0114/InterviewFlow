@@ -141,7 +141,11 @@ test('assignment preview restores focus and recovers from competing commits; emp
   await competing.getByRole('button', { name: /^Commit \d assignments?$/ }).click();
   await expect(competing.getByRole('status').filter({ hasText: /^Committed/ })).toBeVisible();
   await page.getByRole('button', { name: /^Commit \d assignments?$/ }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'Revision conflict: screening assignments changed.' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Refresh preview' }).click();
   await expect(heading).toBeFocused();
   await expect(page.getByRole('button', { name: 'Commit 0 assignments' })).toBeDisabled();
