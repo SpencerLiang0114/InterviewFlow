@@ -1,4 +1,5 @@
 import 'server-only';
+import type { MarkdownQuestion } from '@/lib/question-markdown';
 import type { CodingPrompt } from '@/modules/coding/model';
 import { readSubmission } from '@/modules/coding/judge-service';
 import { listCodingQuestions } from '@/modules/coding/service';
@@ -19,7 +20,9 @@ export async function readInterview(
     db.from('interview_rubrics').select('definition').eq('cycle_id', app.cycle_id).maybeSingle(),
     db
       .from('interview_assignments')
-      .select('id,interviewer_id,state,submitted_at,joined_at,memberships!inner(display_name)')
+      .select(
+        'id,interviewer_id,state,submitted_at,joined_at,spoken_questions,spoken_questions_revision,spoken_notes,spoken_notes_revision,memberships!inner(display_name)',
+      )
       .eq('application_id', app.id),
   ]);
   if (rubric.error || assignments.error) throw new Error('Unable to load the interview.');
@@ -30,7 +33,7 @@ export async function readInterview(
     current
       ? db
           .from('interview_evaluations')
-          .select('revision,content,status,author_name')
+          .select('revision,content,status,author_name,spoken_questions,spoken_notes')
           .eq('assignment_id', current.id)
           .maybeSingle()
       : { data: null, error: null },
@@ -81,6 +84,14 @@ export async function readInterview(
           name: current.memberships.display_name,
           submittedAt: current.submitted_at,
           joinedAt: current.joined_at,
+          spokenQuestions: (evaluation.data?.status === 'submitted'
+            ? evaluation.data.spoken_questions
+            : current.spoken_questions) as unknown as MarkdownQuestion[],
+          spokenQuestionsRevision: current.spoken_questions_revision,
+          spokenNotes: (evaluation.data?.status === 'submitted'
+            ? evaluation.data.spoken_notes
+            : current.spoken_notes) as Record<string, string>,
+          spokenNotesRevision: current.spoken_notes_revision,
         }
       : null,
     evaluation: evaluation.data

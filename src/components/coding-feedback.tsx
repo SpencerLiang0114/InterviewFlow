@@ -1,3 +1,4 @@
+import { languageLabels } from '@/modules/coding/languages';
 import type { CodingRun, JudgeResult } from '@/modules/coding/judge-model';
 
 const verdictLabel: Record<JudgeResult['verdict'], string> = {
@@ -24,6 +25,7 @@ export function CodingFeedback({ run }: { run: CodingRun }) {
           {label} · {status}
         </strong>
       </p>
+      <span className="small muted">{languageLabels[run.language]}</span>
       {run.status === 'unavailable' && <p>The runner could not finish this attempt.</p>}
       {result?.diagnostic && <pre className="coding-output">{result.diagnostic}</pre>}
       {result && result.cases.length > 0 && (
@@ -37,19 +39,22 @@ export function CodingFeedback({ run }: { run: CodingRun }) {
                 <span>{verdictLabel[item.verdict]}</span>
               </div>
               {item.kind === 'example' && (
-                <details open={item.verdict !== 'pass'}>
-                  <summary>Compare output</summary>
-                  <dl className="coding-example">
-                    <dt>Expected output</dt>
-                    <dd>
-                      <pre>{item.expected || '(empty)'}</pre>
-                    </dd>
-                    <dt>Actual output</dt>
-                    <dd>
-                      <pre>{item.actual || '(empty)'}</pre>
-                    </dd>
-                  </dl>
-                </details>
+                <>
+                  {item.diagnostic && <pre className="coding-output">{item.diagnostic}</pre>}
+                  <details open={item.verdict !== 'pass'}>
+                    <summary>Compare output</summary>
+                    <dl className="coding-example">
+                      <dt>Expected output</dt>
+                      <dd>
+                        <pre>{item.expected || '(empty)'}</pre>
+                      </dd>
+                      <dt>Actual output</dt>
+                      <dd>
+                        <pre>{item.actual || '(empty)'}</pre>
+                      </dd>
+                    </dl>
+                  </details>
+                </>
               )}
             </li>
           ))}

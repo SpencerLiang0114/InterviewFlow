@@ -10,6 +10,7 @@ import { resumePdf } from '../resume-fixture';
 import {
   ORG,
   CYCLE,
+  SPRING_CYCLE,
   OTHER_ORG,
   OTHER_CYCLE,
   applicantName,
@@ -76,6 +77,21 @@ test('leads can retry a failed notification from the workspace', async ({ page }
   }
 });
 
+test('an open invitation page can sign in from the complete link', async ({ page }) => {
+  const path = `/invitations/${randomUUID()}`;
+  await page.goto(path);
+  const signInButton = page.getByRole('button', { name: 'Sign in to continue' });
+  await signInButton.click();
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Open the original invitation link' }),
+  ).toBeVisible();
+
+  // Opening the complete link in the same tab changes only the fragment.
+  await page.goto(`${path}#${'a'.repeat(64)}`);
+  await signInButton.click();
+  await expect(page).toHaveURL(`/sign-in?next=${encodeURIComponent(path)}`);
+});
+
 test('staff invitation survives email OTP and opens the invited reviewer workspace', async ({
   page,
   browser,
@@ -117,7 +133,7 @@ test('staff invitation survives email OTP and opens the invited reviewer workspa
     await enterOtp(invitee, email);
     await expect(invitee).toHaveURL(new URL(pathname, link).href);
     await invitee.getByRole('button', { name: 'Accept invitation' }).click();
-    await expect(invitee).toHaveURL(`/workspace?org=${ORG}&cycle=${CYCLE}&tab=reviews`);
+    await expect(invitee).toHaveURL(`/workspace?org=${ORG}&cycle=${SPRING_CYCLE}&tab=reviews`);
     await expect(invitee.getByRole('link', { name: 'My reviews' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -441,7 +457,7 @@ test('real email OTP application through screening, staff discussion, and interv
   expect((await new AxeBuilder({ page: second }).analyze()).violations).toEqual([]);
   const leadContext = await browser.newContext();
   const lead = await leadContext.newPage();
-  await signIn(lead, 'lead@example.test', '/workspace');
+  await signIn(lead, 'lead@example.test', `/workspace?org=${ORG}&cycle=${CYCLE}`);
   await expect(lead.getByRole('heading', { name: 'Applications' })).toBeVisible();
   await lead.screenshot({ path: 'docs/screenshots/applications-desktop.png' });
   expect((await new AxeBuilder({ page: lead }).analyze()).violations).toEqual([]);

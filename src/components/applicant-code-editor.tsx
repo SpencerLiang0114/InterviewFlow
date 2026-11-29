@@ -1,7 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from 'react';
-import { defaultStarter } from '@/modules/coding/model';
+import {
+  codingLanguage,
+  languageLabels,
+  languageDefaults,
+  languageOptions,
+  type CodingLanguage,
+} from '@/modules/coding/languages';
 import type { ReleasedQuestion } from '@/modules/coding/offline-kit';
 import { Code2, Play, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -28,15 +34,27 @@ export function ApplicantCodeEditor({
   userId,
   question,
   latest,
+  latestRuns = {},
 }: {
   userId: string;
   question: ReleasedQuestion;
   latest: CodingRun | null;
+  latestRuns?: Partial<Record<CodingLanguage, CodingRun | null>>;
 }) {
-  const draftKey = ['interview-code', userId, question.assignment_id, question.question_id].join(
-    '/',
+  const options = languageOptions(question);
+  const [language, setLanguage] = useState<CodingLanguage>(() =>
+    latest && options[latest.language]
+      ? latest.language
+      : (Object.keys(options)[0] as CodingLanguage),
   );
-  const [edited, setSource] = useState<string | null>(null);
+  const legacyDraftKey = [
+    'interview-code',
+    userId,
+    question.assignment_id,
+    question.question_id,
+  ].join('/');
+  const draftKey = language === 'cpp' ? legacyDraftKey : `${legacyDraftKey}/${language}`;
+  const [edited, setSource] = useState<Partial<Record<CodingLanguage, string>>>({});
   const stored = useSyncExternalStore(
     subscribeStorage,
     () => {
@@ -48,7 +66,12 @@ export function ApplicantCodeEditor({
     },
     () => null,
   );
-  const source = edited ?? stored ?? latest?.source ?? (question.starter_code || defaultStarter);
+  const source =
+    edited[language] ??
+    stored ??
+    latestRuns[language]?.source ??
+    (latest?.language === language ? latest.source : null) ??
+    (options[language]?.starter_code || languageDefaults[language]);
   const [draftWarning, setDraftWarning] = useState('');
   const offline = useSyncExternalStore(
     subscribeConnection,
@@ -57,7 +80,7 @@ export function ApplicantCodeEditor({
   );
   const fileInput = useRef<HTMLInputElement>(null);
   function edit(value: string) {
-    setSource(value);
+    setSource((previous) => ({ ...previous, [language]: value }));
     try {
       localStorage.setItem(draftKey, value);
     } catch {
@@ -108,6 +131,7 @@ export function ApplicantCodeEditor({
         question.question_id,
         mode,
         source,
+        language,
       ).catch(() => null);
       if (!response?.ok) {
         setError(
@@ -131,7 +155,24 @@ export function ApplicantCodeEditor({
             <Code2 size={18} aria-hidden="true" />{' '}
             <label htmlFor="coding-source">Source code</label>
           </h2>
-          <span className="small">C++20</span>
+          <label className="small">
+            Language{' '}
+            <select
+              name="language"
+              value={language}
+              onChange={(event) => {
+                const selected = codingLanguage.parse(event.target.value);
+                setLanguage(selected);
+                setError('');
+              }}
+            >
+              {(Object.keys(options) as CodingLanguage[]).map((value) => (
+                <option key={value} value={value}>
+                  {languageLabels[value]}
+                </option>
+              ))}
+            </select>
+          </label>
         </header>
         <div className="coding-source-body">
           <div className="coding-gutter" aria-hidden="true">
@@ -172,7 +213,13 @@ export function ApplicantCodeEditor({
           <summary>Work offline</summary>
           <p className="small">
             Download your code and examples before disconnecting. Run <code>node check.mjs</code>{' '}
-            with Node.js 22+ and a C++20 compiler.
+            with Node.js 22+ and{' '}
+            {language === 'cpp'
+              ? 'a C++20 compiler'
+              : language === 'python3'
+                ? 'Python 3'
+                : 'Java 17+'}
+            .
           </p>
           <div className="cycle-actions">
             <Button
@@ -183,7 +230,7 @@ export function ApplicantCodeEditor({
               onClick={async () => {
                 try {
                   const { downloadKit } = await import('@/modules/coding/offline-kit');
-                  await downloadKit(question, source);
+                  await downloadKit(question, source, language);
                 } catch {
                   setError('Could not download the offline kit. Try again while connected.');
                 }
@@ -197,13 +244,15 @@ export function ApplicantCodeEditor({
               variant="outline"
               onClick={() => fileInput.current?.click()}
             >
-              Load C++ file
+              Load {languageLabels[language]} file
             </Button>
             <input
               hidden
               type="file"
               ref={fileInput}
-              accept=".cpp,.cc,.cxx,.c++"
+              accept={
+                language === 'cpp' ? '.cpp,.cc,.cxx,.c++' : language === 'python3' ? '.py' : '.java'
+              }
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 e.target.value = '';
@@ -257,7 +306,7 @@ export function ApplicantCodeEditor({
           (run ? (
             <>
               <CodingFeedback run={run} />
-              {run.source !== source && (
+              {(run.source !== source || run.language !== language) && (
                 <p className="small muted">This result is for an earlier edit.</p>
               )}
             </>

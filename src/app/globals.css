@@ -2886,3 +2886,20 @@ tbody tr:hover {
 .offline-tools { padding: 0 16px 14px; }
 .offline-tools summary { cursor: pointer; }
 .offline-tools p { margin-block: 8px; }
+
+.markdown-prompt { overflow-wrap: anywhere; }
+.markdown-prompt p { white-space: pre-wrap; }
+.markdown-prompt pre { overflow-x: auto; white-space: pre; padding: 1rem; background: var(--surface-muted, #f3f4f6); }
+.markdown-prompt ul { list-style: disc; padding-left: 1.5rem; }
+.markdown-prompt ol, .question-preview { list-style: decimal; padding-left: 1.5rem; }
+.markdown-prompt a { text-decoration: underline; }
+.question-preview > li { margin-block: 1rem; }
+
+.interview-guide {
+  max-width: 44rem;
+  margin: 3rem auto 5rem;
+  padding-inline: 1.25rem;
+}
+.interview-guide section { margin-top: 2rem; }
+.interview-guide p { margin-top: 0.75rem; line-height: 1.7; }
+.guide-link { display: inline-block; padding-block: 0.5rem; text-decoration: underline; }

@@ -1,11 +1,16 @@
 import type postgres from 'postgres';
-import type { CodingMode, JudgeResult } from '../../src/modules/coding/judge-model.js';
+import type {
+  CodingLanguage,
+  CodingMode,
+  JudgeResult,
+} from '../../src/modules/coding/judge-model.js';
 import { judge } from './sandbox.js';
 
 type DB = postgres.Sql | postgres.TransactionSql;
 type Job = {
   id: string;
   source: string;
+  language: CodingLanguage;
   mode: CodingMode;
   driver_code: string;
   comparison: string;
@@ -31,6 +36,7 @@ export async function processNext(db: DB, instance: string) {
       job.private_cases,
       job.driver_code,
       job.comparison,
+      job.language,
     );
   } catch {
     // Infrastructure failures are retryable. Docker and program diagnostics stay out of worker logs.

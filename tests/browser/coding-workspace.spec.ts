@@ -21,11 +21,11 @@ async function signIn(page: Page, email: string) {
   await expect(page).toHaveURL('/dashboard');
 }
 
-test('applicant runs C++ and the interviewer evaluates the submitted version', async ({
+test('applicant runs each offered language and the interviewer reviews the submitted versions', async ({
   page: applicant,
   browser,
 }, testInfo) => {
-  test.setTimeout(150000);
+  test.setTimeout(240000);
   localOnly();
   const reviewer = await browser.newPage();
   const org = randomUUID(),
@@ -177,6 +177,8 @@ test('applicant runs C++ and the interviewer evaluates the submitted version', a
     await reviewer.getByLabel('Question', { exact: true }).selectOption('new');
     await reviewer.getByText('Import from LeetCode', { exact: true }).click();
     const stub = 'class Solution { public: int sum(vector<int>& nums) { return 0; } };';
+    const python = 'class Solution:\n    def sum(self, nums: List[int]) -> int:\n        return 0';
+    const java = 'class Solution { public int sum(int[] nums) { return 0; } }';
     await reviewer.getByLabel('Question file').setInputFiles({
       name: 'pair.json',
       mimeType: 'application/json',
@@ -187,7 +189,11 @@ test('applicant runs C++ and the interviewer evaluates the submitted version', a
               title: 'Sum a pair',
               content:
                 '<p>Return the sum.</p><p>Example 1:</p><pre>Input: nums = [4,8]\nOutput: 12</pre>',
-              codeSnippets: [{ langSlug: 'cpp', code: stub }],
+              codeSnippets: [
+                { langSlug: 'cpp', code: stub },
+                { langSlug: 'python3', code: python },
+                { langSlug: 'java', code: java },
+              ],
               exampleTestcaseList: ['[4,8]'],
               private_cases: [{ input: '[[10399,2]]', output: '10401' }],
             },
@@ -197,6 +203,8 @@ test('applicant runs C++ and the interviewer evaluates the submitted version', a
     });
     await reviewer.getByRole('button', { name: 'Import into editor' }).click();
     await expect(reviewer.getByLabel('C++20 starter code')).toHaveValue(stub);
+    await expect(reviewer.getByLabel('Python 3 starter code')).toHaveValue(python);
+    await expect(reviewer.getByLabel('Java starter code')).toHaveValue(java);
     await reviewer.getByRole('button', { name: 'Save and assign question' }).click();
     const second = reviewer.getByRole('region', { name: 'Sum a pair', exact: true });
     await expect(second.getByRole('button', { name: 'Release question' })).toBeVisible();
@@ -205,38 +213,68 @@ test('applicant runs C++ and the interviewer evaluates the submitted version', a
     await second.getByRole('button', { name: 'Release question' }).click();
     const navigation = applicant.getByRole('navigation', { name: 'Released questions' });
     await navigation.getByRole('link', { name: 'Sum a pair' }).click();
-    await expect(source).toHaveValue(stub);
-    const solved = stub.replace('return 0', 'return nums[0] + nums[1]');
-    await applicant.context().setOffline(true);
-    await source.fill(solved);
-    await expect(submit).toBeDisabled();
-    await applicant.context().setOffline(false);
-    await applicant.reload();
-    await expect(source).toHaveValue(solved);
-    await applicant.getByText('Work offline', { exact: true }).click();
-    const downloaded = applicant.waitForEvent('download');
-    await applicant.getByRole('button', { name: 'Download offline kit' }).click();
-    const archive = unzipSync(readFileSync((await (await downloaded).path())!));
-    expect(Buffer.from(archive['examples.json']).toString()).not.toContain('10399');
-    const folder = mkdtempSync(join(tmpdir(), 'interviewflow-examples-'));
-    try {
-      for (const [name, bytes] of Object.entries(archive)) writeFileSync(join(folder, name), bytes);
-      const offlineSource = solved + '\n// edited on laptop';
-      writeFileSync(join(folder, 'solution.cpp'), offlineSource);
-      expect(
-        execFileSync(process.execPath, [join(folder, 'check.mjs')], { encoding: 'utf8' }),
-      ).toContain('Example 1 passed');
-      const chooser = applicant.waitForEvent('filechooser');
-      await applicant.getByRole('button', { name: 'Load C++ file' }).click();
-      await (await chooser).setFiles(join(folder, 'solution.cpp'));
-      await expect(source).toHaveValue(offlineSource);
-    } finally {
-      rmSync(folder, { recursive: true, force: true });
+    const language = applicant.getByRole('combobox', { name: 'Language', exact: true });
+    const secondEvidence = second.getByRole('region', { name: 'Submitted code' });
+    const offline = applicant.getByText('Work offline', { exact: true });
+    const cppDraft = stub.replace('return 0', 'return nums[0] + nums[1]') + '\n// edited on laptop';
+    for (const [id, name, starter, filename] of [
+      ['cpp', 'C++20', stub, 'solution.cpp'],
+      ['python3', 'Python 3', python, 'solution.py'],
+      ['java', 'Java', java, 'Solution.java'],
+    ]) {
+      await language.selectOption(id);
+      await expect(source).toHaveValue(starter);
+      await run.click();
+      await expect(results.getByRole('status')).toHaveText('Example run · Wrong answer', {
+        timeout: 30000,
+      });
+      const solved = starter.replace('return 0', 'return nums[0] + nums[1]');
+      if (id === 'cpp') {
+        await applicant.context().setOffline(true);
+        await source.fill(solved);
+        await expect(submit).toBeDisabled();
+        await applicant.context().setOffline(false);
+        await applicant.reload();
+      } else {
+        await source.fill(solved);
+        await language.selectOption('cpp');
+        await expect(source).toHaveValue(cppDraft);
+        await language.selectOption(id);
+      }
+      await expect(source).toHaveValue(solved);
+      if (!(await offline.evaluate((summary) => summary.closest('details')!.open)))
+        await offline.click();
+      const download = applicant.waitForEvent('download');
+      await applicant.getByRole('button', { name: 'Download offline kit' }).click();
+      const archive = unzipSync(readFileSync((await (await download).path())!));
+      expect(Buffer.from(archive['examples.json']).toString()).not.toContain('10399');
+      const folder = mkdtempSync(join(tmpdir(), 'interviewflow-examples-'));
+      const offlineSource = solved + (id === 'python3' ? '\n#' : '\n//') + ' edited on laptop';
+      try {
+        for (const [file, bytes] of Object.entries(archive))
+          writeFileSync(join(folder, file), bytes);
+        expect(readFileSync(join(folder, filename), 'utf8')).toBe(solved);
+        writeFileSync(join(folder, filename), offlineSource);
+        expect(
+          execFileSync(process.execPath, [join(folder, 'check.mjs')], { encoding: 'utf8' }),
+        ).toContain('Example 1 passed');
+        const chooser = applicant.waitForEvent('filechooser');
+        await applicant.getByRole('button', { name: /Load .* file/ }).click();
+        await (await chooser).setFiles(join(folder, filename));
+        await expect(source).toHaveValue(offlineSource);
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
+      }
+      await submit.click();
+      await expect(results.getByRole('status')).toHaveText('Submission · Passed', {
+        timeout: 30000,
+      });
+      await expect(results.getByText('Private case 1')).toBeVisible();
+      expect(await applicant.content()).not.toContain('10399');
+      await secondEvidence.getByRole('button', { name: 'Refresh latest' }).click();
+      await expect(secondEvidence.getByText(`View submitted ${name} source`)).toBeVisible();
+      await expect(secondEvidence.locator('.coding-assignment pre')).toHaveText(offlineSource);
     }
-    await submit.click();
-    await expect(results.getByRole('status')).toHaveText('Submission · Passed', { timeout: 30000 });
-    await expect(results.getByText('Private case 1')).toBeVisible();
-    expect(await applicant.content()).not.toContain('10399');
     await navigation.getByRole('link', { name: 'Double the number' }).click();
     await expect(source).toHaveValue(correct + '\n// local draft');
 

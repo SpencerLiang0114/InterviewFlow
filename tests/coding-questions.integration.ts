@@ -173,6 +173,7 @@ export async function testCodingQuestions(
       starter_code: '',
       driver_code: '',
       comparison: 'text',
+      languages: { cpp: { starter_code: '', driver_code: '' } },
     },
   ]);
   for (const actor of [foreign, otherApplicant, applicant]) {
@@ -218,6 +219,125 @@ export async function testCodingQuestions(
   assert.equal(ok(await prompt(applicant, a.app)).length, 1);
   ok(await release(lead, a.assignment, extra.id));
   assert.equal(ok(await prompt(applicant, a.app))[1].starter_code, '// second');
+  const offered = {
+    cpp: { starter_code: '// cpp', driver_code: '// custom cpp driver' },
+    python3: { starter_code: '# python', driver_code: '# custom python driver' },
+    java: { starter_code: '// java', driver_code: '// custom java driver' },
+  };
+  ok(
+    await first.client.rpc('assign_coding_question', {
+      p_assignment_id: a.assignment,
+      p_new_question: { ...question, title: 'All languages', languages: offered },
+    }),
+  );
+  const multi = ok(await bank(first)).find((q) => q.title === 'All languages')!;
+  assert.deepEqual(multi.languages, offered);
+  assert.equal(multi.driver_code, offered.cpp.driver_code);
+  ok(await release(first, a.assignment, multi.id));
+  assert.deepEqual(
+    ok(await prompt(applicant, a.app)).find((q) => q.question_id === multi.id)!.languages,
+    offered,
+  );
+  ok(
+    await first.client.rpc('save_coding_question', {
+      p_org_id: org,
+      p_question_id: multi.id,
+      p_revision: 1,
+      p_definition: {
+        ...question,
+        title: 'All languages edited',
+        languages: { python3: offered.python3 },
+      },
+    }),
+  );
+  assert.deepEqual(
+    ok(await snapshot(first, a.assignment)).find((q) => q.question_id === multi.id)!.languages,
+    offered,
+  );
+  for (const languages of [
+    {},
+    { ruby: offered.cpp },
+    { cpp: { starter_code: 'missing driver' } },
+  ]) {
+    assert.ok(
+      (
+        await first.client.rpc('save_coding_question', {
+          p_org_id: org,
+          p_definition: { ...question, languages },
+        })
+      ).error,
+    );
+  }
+  // Old RPC editors change C++ while retaining the other prepared languages.
+  ok(
+    await first.client.rpc('save_coding_question', {
+      p_org_id: org,
+      p_question_id: multi.id,
+      p_revision: 2,
+      p_definition: {
+        ...question,
+        starter_code: '// legacy edit',
+        driver_code: '// legacy driver',
+      },
+    }),
+  );
+  const legacyEdited = ok(await bank(first)).find((q) => q.id === multi.id)!;
+  assert.deepEqual(legacyEdited.languages, {
+    cpp: { starter_code: '// legacy edit', driver_code: '// legacy driver' },
+    python3: offered.python3,
+  });
+  const [legacyInserted] = await sql`insert into public.coding_questions
+    (organization_id,title,prompt,input_format,output_format,examples,private_cases,starter_code,driver_code)
+    values (${org},'Legacy insert','Prompt','Input','Output',${sql.json(question.examples)},${sql.json(question.private_cases)},'// legacy starter','// custom driver') returning languages`;
+  assert.deepEqual(legacyInserted.languages, {
+    cpp: { starter_code: '// legacy starter', driver_code: '// custom driver' },
+  });
+  await sql.begin(async (tx) => {
+    await tx`grant interviewflow_judge to current_user with set true`;
+    await tx`delete from private.coding_worker`;
+    const instance = randomUUID();
+    await tx`set local role interviewflow_judge`;
+    await tx`select private.judge_pulse(${instance})`;
+    for (const language of ['cpp', 'python3', 'java'] as const) {
+      await tx`set local role authenticated`;
+      await tx`select set_config('request.jwt.claim.sub',${applicant.user.id},true)`;
+      const [{ id }] =
+        await tx`select public.start_coding_run(${a.assignment},'examples','same source',${multi.id},${language}) as id`;
+      assert.equal(
+        (
+          await tx`select public.start_coding_run(${a.assignment},'examples','same source',${multi.id},${language}) as id`
+        )[0].id,
+        id,
+      );
+      await assert.rejects(
+        tx.savepoint(
+          () =>
+            tx`select public.start_coding_run(${a.assignment},'examples','same source',${multi.id},${language === 'cpp' ? 'python3' : 'cpp'})`,
+        ),
+        /current coding run/,
+      );
+      const [read] =
+        await tx`select * from public.read_coding_run(p_id => ${id}, p_language => ${language})`;
+      assert.equal(read.language, language);
+      await tx`set local role interviewflow_judge`;
+      const [claim] = await tx`select * from private.judge_claim(${instance})`;
+      assert.equal(claim.language, language);
+      assert.equal(claim.driver_code, offered[language].driver_code);
+      assert.deepEqual(claim.private_cases, []);
+      await tx`select private.judge_finish(${instance},${id},${tx.json({ verdict: 'pass', cases: [] })})`;
+    }
+    await tx`set local role authenticated`;
+    for (const language of ['ruby', 'python3']) {
+      await assert.rejects(
+        tx.savepoint(
+          () =>
+            tx`select public.start_coding_run(${a.assignment},'examples','source',${saved.id},${language})`,
+        ),
+        /Language unavailable/,
+      );
+    }
+    await tx.rollback();
+  });
   await testCodingRuns(sql, a.app, a.assignment, saved.id, org, {
     applicant: applicant.user.id,
     interviewer: first.user.id,

@@ -13,6 +13,7 @@ export const id = (name: string) => {
 export const ORG = id('org:fieldwork');
 export const OTHER_ORG = id('org:lantern');
 export const CYCLE = id('cycle:fall');
+export const SPRING_CYCLE = id('cycle:spring-2027');
 export const OTHER_CYCLE = id('cycle:lantern');
 export const subteams: Subteam[] = [
   {

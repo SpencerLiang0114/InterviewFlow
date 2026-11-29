@@ -15,6 +15,7 @@
     "test:e2e": "playwright test",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
+    "db:reset:test": "supabase db reset --sql-paths ./seed.sql --sql-paths ./test-seed.sql",
     "db:types": "supabase gen types typescript --local | sed 's/[[:space:]]*$//' > src/lib/database.types.ts",
     "local:env": "node scripts/local-env.mjs",
     "bootstrap": "tsx --env-file=.env.local scripts/bootstrap.ts",
@@ -39,8 +40,11 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "^7.92.0",
+    "react-markdown": "^10.1.0",
+    "remark-parse": "^11.0.0",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.0",
+    "unified": "^11.0.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

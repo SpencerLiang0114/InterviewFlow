@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { CodingFeedback } from '@/components/coding-feedback';
 import { getCodingSubmission } from '@/modules/coding/judge-actions';
 import type { readSubmission } from '@/modules/coding/judge-service';
+import { languageLabels } from '@/modules/coding/languages';
 import { formatDate } from '@/lib/domain';
 
 type Submission = Awaited<ReturnType<typeof readSubmission>>;
@@ -55,7 +56,7 @@ export function InterviewSubmissions({
           </p>
           <CodingFeedback run={submission.run} />
           <details className="coding-assignment">
-            <summary>View submitted C++20 source</summary>
+            <summary>View submitted {languageLabels[submission.run.language]} source</summary>
             <pre className="coding-output" tabIndex={0}>
               {submission.run.source}
             </pre>

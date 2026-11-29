@@ -3,10 +3,22 @@ import { matchesOutput } from '../../public/coding-kit/compare.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
-import type { CodingMode, JudgeResult } from '../../src/modules/coding/judge-model.js';
+import type {
+  CodingLanguage,
+  CodingMode,
+  JudgeResult,
+} from '../../src/modules/coding/judge-model.js';
 
 export const compilerImage =
   'gcc:14.2.0@sha256:b99b86a28812b1e6453a231a947dc43d76fe192788a12f344a9b568bf9f5d24c';
+
+export const runtimeImages = {
+  cpp: compilerImage,
+  python3:
+    'python:3.13-slim-bookworm@sha256:a5a7017efc5969e00ae2b91c8eb0631049a569652aa4ffc4501769049ae45c72',
+  java: 'eclipse-temurin:21-jdk-jammy@sha256:b2711c65970c1227197c29c46e669bfdbb137524e9da0e664703a140ec25a040',
+} as const;
+const javaOptions = '-Xmx48m -Xss256k -XX:ActiveProcessorCount=1 -XX:+UseSerialGC';
 
 type TestCase = { input: string; output: string };
 type Stage = 'compile' | 'run';
@@ -68,22 +80,27 @@ async function localDockerHost() {
 
 export async function requireCompiler(pullIfMissing = false) {
   const host = await localDockerHost();
-  try {
-    await exec(
-      'docker',
-      ['--host', host, 'image', 'inspect', '--format', '{{.Id}}', compilerImage],
-      {
+  for (const image of Object.values(runtimeImages)) {
+    try {
+      await exec('docker', ['--host', host, 'image', 'inspect', '--format', '{{.Id}}', image], {
         timeout: 5000,
-      },
-    );
-  } catch (error) {
-    if (!pullIfMissing) throw error;
-    await exec('docker', ['--host', host, 'pull', '--quiet', compilerImage], { timeout: 600_000 });
+      });
+    } catch (error) {
+      if (!pullIfMissing) throw error;
+      await exec('docker', ['--host', host, 'pull', '--quiet', image], { timeout: 600_000 });
+    }
   }
 }
 
 // The Docker client carries all bytes through pipes. No host bind, volume or Docker socket enters a sandbox.
-async function execute(host: string, stage: Stage, script: string, args: string[], input: Buffer) {
+async function execute(
+  host: string,
+  stage: Stage,
+  script: string,
+  args: string[],
+  input: Buffer,
+  language: CodingLanguage,
+) {
   const compile = stage === 'compile';
   const name = 'interviewflow-judge-' + randomUUID();
   const deadline = compile ? 12 : 2;
@@ -96,7 +113,7 @@ async function execute(host: string, stage: Stage, script: string, args: string[
       '--name',
       name,
       ...sandboxOptions(stage),
-      compilerImage,
+      runtimeImages[language],
       'env',
       '-i',
       'PATH=/usr/local/bin:/usr/bin:/bin',
@@ -137,7 +154,7 @@ async function execute(host: string, stage: Stage, script: string, args: string[
   child.stderr.on('data', (chunk: Buffer) => {
     const room = outputLimit - stderrSize;
     stderrSize += chunk.length;
-    if (compile && room > 0) stderr.push(chunk.subarray(0, room));
+    if (room > 0) stderr.push(chunk.subarray(0, room));
     if (stderrSize > outputLimit) {
       exceeded = true;
       stop();
@@ -204,10 +221,12 @@ export async function judge(
   privateCases: TestCase[],
   driver = '',
   comparison = 'text',
+  language: CodingLanguage = 'cpp',
 ): Promise<JudgeResult> {
+  if (!Object.hasOwn(runtimeImages, language)) throw new Error('Unsupported coding language');
   const host = await localDockerHost();
   const batchDeadline = Date.now() + 180_000;
-  if (driver) {
+  if (driver && language === 'cpp') {
     const headers = await Promise.all(
       ['picojson.h', 'adapter.hpp'].map((name) =>
         readFile(new URL('../../public/coding-kit/' + name, import.meta.url), 'utf8'),
@@ -222,12 +241,49 @@ export async function judge(
       driver,
     ].join('\n');
   }
+  let compileScript =
+    'g++ -std=c++20 -O2 -fdiagnostics-color=never -x c++ -o /tmp/program - && cat /tmp/program';
+  let compileArgs: string[] = [];
+  let compileInput = Buffer.from(source);
+  let runScript =
+    'head -c "$1" > /tmp/program && chmod 500 /tmp/program && { /tmp/program || exit 1; }';
+  if (language === 'python3') {
+    // Compile the submitted module separately so future imports and traceback line numbers work.
+    const prelude = driver
+      ? 'from typing import *\nfrom collections import *\nfrom functools import *\nimport heapq, bisect, math, itertools\n'
+      : '';
+    compileInput = Buffer.from(
+      [
+        'import base64, sys',
+        `_source = compile(base64.b64decode('${Buffer.from(source).toString('base64')}'), 'solution.py', 'exec')`,
+        `_driver = compile(base64.b64decode('${Buffer.from(driver).toString('base64')}'), 'driver.py', 'exec')`,
+        'if len(sys.argv) == 1:',
+        `    exec(${JSON.stringify(prelude)})`,
+        '    exec(_source)',
+        '    exec(_driver)',
+      ].join('\n'),
+    );
+    compileScript =
+      'cat > /tmp/solution.py && python3 -B /tmp/solution.py --check && cat /tmp/solution.py';
+    runScript = 'head -c "$1" > /tmp/solution.py && { python3 -B /tmp/solution.py || exit 1; }';
+  } else if (language === 'java') {
+    const main = Buffer.from(driver || source);
+    const solution = Buffer.from(driver ? 'import java.util.*;\n' + source : '');
+    const helper = driver
+      ? await readFile(new URL('../../public/coding-kit/InterviewJson.java', import.meta.url))
+      : Buffer.alloc(0);
+    compileInput = Buffer.concat([main, solution, helper]);
+    compileArgs = [String(main.length), String(solution.length), String(helper.length)];
+    compileScript = `head -c "$1" > /tmp/Main.java && head -c "$2" > /tmp/Solution.java && head -c "$3" > /tmp/InterviewJson.java && mkdir /tmp/classes && /opt/java/openjdk/bin/javac -J-Xmx128m -J-XX:ActiveProcessorCount=1 -J-XX:+UseSerialGC -encoding UTF-8 -d /tmp/classes /tmp/*.java && /opt/java/openjdk/bin/jar -J-Xmx128m -J-XX:ActiveProcessorCount=1 -J-XX:+UseSerialGC --create --file /tmp/program.jar -C /tmp/classes . && cat /tmp/program.jar`;
+    runScript = `head -c "$1" > /tmp/program.jar && { /opt/java/openjdk/bin/java ${javaOptions} -cp /tmp/program.jar Main || exit 1; }`;
+  }
   const compiled = await execute(
     host,
     'compile',
-    'g++ -std=c++20 -O2 -fdiagnostics-color=never -x c++ -o /tmp/program - && cat /tmp/program',
-    [],
-    Buffer.from(source),
+    compileScript,
+    compileArgs,
+    compileInput,
+    language,
   );
   if (compiled.timedOut) return { verdict: 'timeout', cases: [] };
   if (compiled.code !== 0 || compiled.exceeded)
@@ -245,13 +301,14 @@ export async function judge(
   for (const { kind, tests } of groups) {
     for (const [index, test] of tests.entries()) {
       if (Date.now() >= batchDeadline) return { verdict: 'timeout', cases };
-      // head consumes the exact executable length. The program inherits only the remaining case input.
+      // head consumes the exact prepared artifact length. The program inherits only the remaining case input.
       const run = await execute(
         host,
         'run',
-        'head -c "$1" > /tmp/program && chmod 500 /tmp/program && { /tmp/program || exit 1; }',
+        runScript,
         [String(compiled.stdout.length)],
         Buffer.concat([compiled.stdout, Buffer.from(test.input)]),
+        language,
       );
       const verdict = caseVerdict(run, test.output, comparison);
       if (kind === 'private') cases.push({ kind, index: index + 1, verdict });
@@ -262,6 +319,9 @@ export async function judge(
           verdict,
           expected: test.output,
           actual: display(run.stdout),
+          ...(verdict === 'runtime_error' && run.stderr.length
+            ? { diagnostic: display(run.stderr) }
+            : {}),
         });
     }
   }

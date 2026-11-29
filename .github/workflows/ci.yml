@@ -18,16 +18,19 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Verify local C++ judge
+      - name: Verify local coding judge
         run: |
           docker pull gcc:14.2.0@sha256:b99b86a28812b1e6453a231a947dc43d76fe192788a12f344a9b568bf9f5d24c
+          docker pull python:3.13-slim-bookworm@sha256:a5a7017efc5969e00ae2b91c8eb0631049a569652aa4ffc4501769049ae45c72
+          docker pull eclipse-temurin:21-jdk-jammy@sha256:b2711c65970c1227197c29c46e669bfdbb137524e9da0e664703a140ec25a040
           pnpm test:judge
       - run: pnpm db:start > /tmp/interviewflow-supabase-start.log 2>&1
+      - run: pnpm db:reset:test
       - run: pnpm local:env
       - run: pnpm db:types && git diff --exit-code src/lib/database.types.ts
       - run: pnpm typecheck && pnpm lint && pnpm test
       - run: pnpm test:integration
-      - run: pnpm db:reset
+      - run: pnpm db:reset:test
       - run: pnpm exec playwright install --with-deps chromium
       - name: Wait for local Supabase after reset
         run: |

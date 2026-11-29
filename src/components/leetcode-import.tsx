@@ -4,10 +4,12 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { importLeetCode } from '@/modules/coding/leetcode';
 import type { CodingQuestion } from '@/modules/coding/model';
+import { type CodingLanguage } from '@/modules/coding/languages';
 
 export function LeetCodeImport({ onImport }: { onImport: (q: CodingQuestion) => void }) {
   const [text, setText] = useState('');
   const [starter, setStarter] = useState('');
+  const [language, setLanguage] = useState<CodingLanguage>('cpp');
   const [error, setError] = useState('');
   return (
     <details className="coding-assignment">
@@ -44,13 +46,21 @@ export function LeetCodeImport({ onImport }: { onImport: (q: CodingQuestion) => 
         />
       </label>
       <label className="field">
-        LeetCode C++ starter
+        Pasted starter language
+        <select value={language} onChange={(e) => setLanguage(e.target.value as CodingLanguage)}>
+          <option value="cpp">C++20</option>
+          <option value="python3">Python 3</option>
+          <option value="java">Java</option>
+        </select>
+      </label>
+      <label className="field">
+        LeetCode starter (optional with question JSON)
         <textarea
           rows={4}
           value={starter}
           maxLength={65536}
           onChange={(e) => setStarter(e.target.value)}
-          placeholder="class Solution { … };"
+          placeholder={language === 'python3' ? 'class Solution: …' : 'class Solution { … }'}
         />
       </label>
       <Button
@@ -59,7 +69,7 @@ export function LeetCodeImport({ onImport }: { onImport: (q: CodingQuestion) => 
         disabled={!text.trim()}
         onClick={() => {
           try {
-            const question = importLeetCode(text, starter);
+            const question = importLeetCode(text, starter, language);
             onImport(question);
             setError('');
           } catch (err) {

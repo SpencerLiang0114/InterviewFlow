@@ -15,6 +15,7 @@ import { useAutosave } from '@/hooks/use-autosave';
 import { SaveStatus, Conflict } from '@/components/save-status';
 import { ApplicationDocument } from '@/components/application-document';
 import { ApplicationResume } from '@/components/application-resume';
+import { MarkdownPrompt, MarkdownLabel } from '@/components/markdown-prompt';
 import { Button } from '@/components/ui/button';
 const steps = ['About you', 'Interests', 'Application answers', 'Review and submit'];
 export function ApplicationForm({
@@ -268,15 +269,15 @@ export function ApplicationForm({
                       id={`label-${q.id}`}
                       htmlFor={q.type === 'multi_select' ? undefined : `answers.${q.id}`}
                     >
-                      {q.label}
+                      <MarkdownLabel>{q.label}</MarkdownLabel>
                       <span className={q.required ? 'required' : 'muted'}>
                         {q.required ? 'Required' : 'Optional'}
                       </span>
                     </label>
                     {q.hint ? (
-                      <p id={`hint-${q.id}`} className="field-hint">
-                        {q.hint}
-                      </p>
+                      <div id={`hint-${q.id}`} className="field-hint">
+                        <MarkdownPrompt>{q.hint}</MarkdownPrompt>
+                      </div>
                     ) : null}
                     {q.type === 'long_text' ? (
                       <textarea

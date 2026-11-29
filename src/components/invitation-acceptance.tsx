@@ -7,6 +7,13 @@ import { Button } from '@/components/ui/button';
 
 const tokenPattern = /^[a-f0-9]{64}$/;
 
+function storeInvitationFragment(path: string) {
+  const token = window.location.hash.slice(1);
+  if (!tokenPattern.test(token)) return;
+  sessionStorage.setItem(path, token);
+  window.history.replaceState(null, '', path);
+}
+
 export function InvitationAcceptance({ id, email }: { id: string; email: string | null }) {
   const path = `/invitations/${id}`;
   const router = useRouter();
@@ -14,12 +21,8 @@ export function InvitationAcceptance({ id, email }: { id: string; email: string 
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const token = window.location.hash.slice(1);
-    if (!tokenPattern.test(token)) return;
     try {
-      // Keep the secret in this tab across sign-in and remove it from the address bar.
-      sessionStorage.setItem(path, token);
-      window.history.replaceState(null, '', path);
+      storeInvitationFragment(path);
     } catch {
       // A signed-in invitee can still accept from the original link.
     }
@@ -27,6 +30,7 @@ export function InvitationAcceptance({ id, email }: { id: string; email: string 
 
   function signIn() {
     try {
+      storeInvitationFragment(path);
       if (tokenPattern.test(sessionStorage.getItem(path) ?? '')) {
         router.push(`/sign-in?next=${encodeURIComponent(path)}`);
         return;
