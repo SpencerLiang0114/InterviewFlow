@@ -23,4 +23,14 @@ The disposable project used ports 57321 (API), 57322 (PostgreSQL) and 57324 (Mai
 | Four focused Chromium regressions | Passed, including the full connected recruitment journey. |
 | Full Chromium suite | First run: 25/26. The coding test saw “Sign-in is temporarily unavailable” immediately after the database reset. On a fresh reset with the CI Auth and REST readiness checks, all 26 tests passed in one run, including C++20, Python 3 and Java execution and review. |
 
-The browser run covered keyboard focus, automated axe checks, mobile and desktop layouts, and recovery after a competing assignment. Issue #21 still requires a documented manual screen-reader walkthrough and a README startup check from a clean checkout of the final revision.
+The browser run covered keyboard focus, automated axe checks, mobile and desktop layouts, and recovery after a competing assignment.
+
+## Clean checkout and README startup
+
+On November 29, a clean detached worktree at `9db1f4d` started with no installed dependencies or local environment files. The host had Node 26.13.1, pnpm 10.32.1, Docker Engine 29.9.2, the three pinned judge images and Playwright Chromium. Setting `SUPABASE_PROJECT_ID=iflow21checkout` gave this run fresh Docker volumes while preserving the README ports and tracked configuration.
+
+Ran `pnpm install --frozen-lockfile`, `pnpm db:start`, `pnpm local:env` and `pnpm dev` in order. Supabase applied the migrations and demo seed on first start. The Fieldwork recruitment page loaded on port 3000 and Mailpit responded on port 54324.
+
+With `pnpm judge:start` in a second terminal, all 26 Chromium tests passed on the first run (3.6 minutes). The connected recruitment test signed in a new owner through Mailpit, ran the documented organization bootstrap, published a cycle and accepted three staff invitations. The coding test ran and reviewed submissions in C++20, Python 3 and Java. After the suite, `pnpm worker:once` claimed ten events, wrote five local email captures, skipped five events and reported zero failures.
+
+The clean-checkout startup criterion passed. Manual screen-reader verification remains open for #21.
