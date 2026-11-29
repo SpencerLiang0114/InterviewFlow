@@ -25,11 +25,12 @@ jobs:
           docker pull eclipse-temurin:21-jdk-jammy@sha256:b2711c65970c1227197c29c46e669bfdbb137524e9da0e664703a140ec25a040
           pnpm test:judge
       - run: pnpm db:start > /tmp/interviewflow-supabase-start.log 2>&1
+      - run: pnpm db:reset:test
       - run: pnpm local:env
       - run: pnpm db:types && git diff --exit-code src/lib/database.types.ts
       - run: pnpm typecheck && pnpm lint && pnpm test
       - run: pnpm test:integration
-      - run: pnpm db:reset
+      - run: pnpm db:reset:test
       - run: pnpm exec playwright install --with-deps chromium
       - name: Wait for local Supabase after reset
         run: |

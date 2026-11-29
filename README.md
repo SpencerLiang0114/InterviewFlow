@@ -15,7 +15,7 @@ pnpm local:env
 pnpm dev
 ```
 
-Open the [Fieldwork Collective recruitment page](http://127.0.0.1:3000/teams/fieldwork/fall-2026). Sign in with a fictional `example.test` address and retrieve the one-time code from [Mailpit](http://127.0.0.1:54324). Supabase Auth sends local sign-in codes to Mailpit. The application notification worker captures its emails separately.
+The Fieldwork Collective demo has two recruitment cycles, [Fall 2026](http://127.0.0.1:3000/teams/fieldwork/fall-2026) and [Spring 2027](http://127.0.0.1:3000/teams/fieldwork/spring-2027). Sign in with a fictional `example.test` address and retrieve the one-time code from [Mailpit](http://127.0.0.1:54324). Supabase Auth sends local sign-in codes to Mailpit. The application notification worker captures its emails separately.
 
 `pnpm local:env` generates the ignored `.env.local` and `.env.worker.local` files from the local Supabase stack. Next.js uses the Supabase publishable key and the caller’s session for application data. Server-only credentials protect résumé storage, OTP rate counters, and the notification worker. Fixture tests and explicit administrator commands use `DATABASE_URL`.
 
@@ -42,13 +42,13 @@ M4 ends with a full recruitment and accessibility check on localhost. Live mailb
 Use separate browser profiles for the applicant, owner, and each evaluator, or sign out when changing roles.
 
 1. **Apply.** Sign in as a new address such as `new-applicant@example.test`, complete the Fieldwork form, optionally upload one PDF résumé under **Review and submit**, and choose **Submit application**. The submitted copy and receipt appear in [My applications](http://127.0.0.1:3000/dashboard).
-2. **Assign screening.** Sign in as `lead@example.test`, the seeded Fieldwork owner. In [Applications](http://127.0.0.1:3000/workspace), find the new submission and choose **Preview screening assignments**. Select Nora Ellis and Eli Park, then choose **Commit 2 assignments**.
-3. **Submit two reviews.** Sign in as `reviewer1@example.test` (Nora) and `reviewer2@example.test` (Eli). Each opens the task in [My reviews](http://127.0.0.1:3000/workspace?tab=reviews), completes the rubric, and submits their review. Two distinct submitted evaluations complete screening.
+2. **Assign screening.** Sign in as `lead@example.test`, the seeded Fieldwork owner. In [Applications](http://127.0.0.1:3000/workspace), select the cycle you applied to, find the new submission, and choose **Preview screening assignments**. Select Nora Ellis and Eli Park, then choose **Commit 2 assignments**.
+3. **Submit two reviews.** Sign in as `reviewer1@example.test` (Nora) and `reviewer2@example.test` (Eli). Each selects the cycle in [My reviews](http://127.0.0.1:3000/workspace?tab=reviews), opens the task, completes the rubric, and submits their review. Two distinct submitted evaluations complete screening.
 4. **Evaluate an interview.** As the owner, reopen the application and assign `reviewer3@example.test` (Leah Ortiz) in **Interview**. As Leah, open the interview in **My reviews** and choose **Submit interview evaluation** after completing the form. As the owner, choose **Mark decision-ready**. For an application that has never had an interview assignment, the owner can instead choose **Skip interview and mark ready** after screening.
 5. **Publish a decision.** In **Draft decision**, save an outcome and applicant message. In [Decisions](http://127.0.0.1:3000/workspace/decisions), find the application under **Ready to publish**, check the recipient and message, select its row, and choose **Confirm publication**. Return to **My applications** as the applicant to see the outcome and open the message.
 6. **Inspect the emails.** Run `pnpm worker:once` and find the receipt and decision notice for your fictional address in `.outbox-capture/`. See [Notification worker](#notification-worker) for the staff invitation and retry flows.
 
-The seed includes 200 Fieldwork applications across several stages, eight reviewers, and a second organization administered by `other-lead@example.test`. Sign in as `applicant58@example.test` to see a seeded published waitlist result. `pnpm db:reset` replaces the local database with fixtures and sets the seeded cycle deadlines 90 days ahead. After editing fixture definitions, regenerate the seed with `pnpm exec tsx scripts/generate-seed.ts`.
+Fall 2026 includes 200 sample applications across several stages. Spring 2027 starts with an empty queue. Fieldwork has eight reviewers. Sign in as `applicant58@example.test` to see a published waitlist result. `pnpm db:reset` restores the local demo and sets both deadlines relative to the reset date. After editing fixture definitions, regenerate the SQL with `pnpm exec tsx scripts/generate-seed.ts`.
 
 ## Staff workspace
 
@@ -112,16 +112,18 @@ This creates the organization and its owner membership in one transaction. The o
 
 ## Verify locally
 
-Start with the local Supabase stack and generated environment files. The integration suite changes fixture data. Resetting before browser tests gives them a clean local database.
+Start with the local Supabase stack and generated environment files. `pnpm db:reset:test` loads Lantern Lab for cross-team access tests. Both suites change fixture data, so reset before each suite and use `pnpm db:reset` to restore the demo afterward.
 
 ```sh
 pnpm typecheck
 pnpm lint
 pnpm test
+pnpm db:reset:test
 pnpm test:integration
-pnpm db:reset
+pnpm db:reset:test
 pnpm exec playwright install chromium
 pnpm test:e2e
+pnpm db:reset
 pnpm build
 node --env-file=.env.local scripts/check-client-bundle.mjs
 ```
