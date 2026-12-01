@@ -208,14 +208,28 @@ export function acceptingApplications(cycle: { state: string; deadline: string }
   return cycle.state === 'open' && Date.parse(cycle.deadline) > Date.now();
 }
 
-export function formatDate(value: string, timezone: string) {
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
+export function cycleDateTime(value: string, timezone: string, month: 'short' | 'long' = 'short') {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    month,
     day: 'numeric',
     year: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
+    hour12: true,
     timeZone: timezone,
     timeZoneName: 'short',
-  }).format(new Date(value));
+  });
+  // ICU versions use different separators between the date and time during hydration.
+  const parts = Object.fromEntries(
+    formatter.formatToParts(new Date(value)).map((p) => [p.type, p.value]),
+  );
+  return {
+    date: `${parts.month} ${parts.day}, ${parts.year}`,
+    time: `${parts.hour}:${parts.minute} ${parts.dayPeriod} ${parts.timeZoneName}`,
+  };
+}
+
+export function formatDate(value: string, timezone: string) {
+  const { date, time } = cycleDateTime(value, timezone);
+  return `${date}, ${time}`;
 }

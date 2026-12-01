@@ -1,10 +1,13 @@
 import Link from 'next/link';
-import { CalendarDays, Mail, Sprout } from 'lucide-react';
+import { BookOpen, Mail } from 'lucide-react';
 import { publicCycle } from '@/modules/cycles/service';
 import { ownCycleApplication } from '@/modules/applications/service';
 import { PublicHeader } from '@/components/public-header';
 import { StartApplication } from '@/components/start-application';
-import { acceptingApplications, formatDate } from '@/lib/domain';
+import { acceptingApplications, cycleDateTime } from '@/lib/domain';
+
+export const metadata = { title: 'Team recruitment' };
+
 export default async function CyclePage({
   params,
 }: {
@@ -12,60 +15,32 @@ export default async function CyclePage({
 }) {
   const { org, cycle } = await params;
   const c = await publicCycle(org, cycle);
-  const {
-    signedIn,
-    application: existing,
-    workspaceHref,
-  } = await ownCycleApplication(c.id, c.org.id);
+  const { signedIn, application, workspaceHref } = await ownCycleApplication(c.id, c.org.id);
   const open = acceptingApplications(c);
+  const { date, time } = cycleDateTime(c.deadline, c.timezone, 'long');
+
   return (
     <>
       <PublicHeader />
       <main id="main" className="public-layout">
-        <div className="public-story">
-          <header className="cycle-intro">
-            <div className="team-identity">
-              <span className="team-symbol">
-                <Sprout size={26} />
-              </span>
-              <span className="badge subtle">Fictional pilot team</span>
-            </div>
-            <h1>{c.org.name}</h1>
-            {c.org.description && <p>{c.org.description}</p>}
-            {c.eligibility && (
-              <section>
-                <h2>Who can apply</h2>
-                <p>{c.eligibility}</p>
-              </section>
-            )}
-          </header>
-          <section>
-            <div className="subteam-list">
-              {c.subteams.map((s) => (
-                <div key={s.id}>
-                  <h2 className="subteam-name">{s.name}</h2>
-                  {s.description && <p>{s.description}</p>}
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-        <aside className="application-callout">
+        <header className="cycle-intro">
+          <p className="cycle-edition">{c.title}</p>
+          <h1>{c.org.name}</h1>
+          {c.org.description && <p className="team-description">{c.org.description}</p>}
+        </header>
+        <aside className="application-callout" aria-labelledby="deadline-heading">
           <div className="callout-head">
-            <span className="status-dot" />
-            <span>{open ? 'Applications open' : 'Applications closed'}</span>
+            <span className={open ? 'status-dot open' : 'status-dot'} aria-hidden="true" />
+            {open ? 'Applications open' : 'Applications closed'}
           </div>
-          <h2>{c.title}</h2>
-          <div className="deadline">
-            <CalendarDays size={18} />
-            <div>
-              <span className="muted small">Apply before</span>
-              <strong>{formatDate(c.deadline, c.timezone)}</strong>
-            </div>
-          </div>
-          {existing ? (
-            <Link className="button" href={`/applications/${existing.id}`}>
-              {existing.lifecycle === 'draft'
+          <h2 id="deadline-heading">Application deadline</h2>
+          <time dateTime={c.deadline}>
+            <span>{date}</span>
+            <span>{time}</span>
+          </time>
+          {application ? (
+            <Link className="button" href={`/applications/${application.id}`}>
+              {application.lifecycle === 'draft'
                 ? open
                   ? 'Continue application'
                   : 'View saved draft'
@@ -75,8 +50,9 @@ export default async function CyclePage({
             <Link className="button" href={workspaceHref}>
               Open cycle workspace
             </Link>
-          ) : open ? (
-            signedIn ? (
+          ) : (
+            open &&
+            (signedIn ? (
               <StartApplication cycleId={c.id} />
             ) : (
               <Link
@@ -85,31 +61,56 @@ export default async function CyclePage({
               >
                 Sign in to apply
               </Link>
-            )
-          ) : null}
-          <Link className="guide-link" href="/interview-guide">
-            Interview Guide
+            ))
+          )}
+        </aside>
+        <div className="team-details">
+          {c.eligibility && (
+            <section>
+              <h2>Who can apply</h2>
+              <p>{c.eligibility}</p>
+            </section>
+          )}
+          {c.subteams.length > 0 && (
+            <section>
+              <h2>Subteams</h2>
+              <dl className="subteam-list">
+                {c.subteams.map((s) => (
+                  <div key={s.id}>
+                    <dt>{s.name}</dt>
+                    <dd>{s.description}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+        </div>
+        <aside className="recruitment-resources" aria-label="Applicant resources">
+          <Link className="resource-link" href="/interview-guide">
+            <BookOpen size={19} /> Interview Guide
           </Link>
           <div className="contact-block">
-            <Mail size={18} />
+            <Mail size={19} />
             <div>
-              <strong>Questions or accommodations?</strong>
+              <h2>Questions or accommodations?</h2>
               <a href={`mailto:${c.org.contact_email}`}>{c.org.contact_email}</a>
             </div>
           </div>
-          <p className="small muted">
-            We delete application records, including drafts and withdrawn applications, 12 months
-            after the team closes the cycle. Contact the team to request earlier deletion.
-          </p>
-          <p className="small muted">
-            This is a fictional development cycle. InterviewFlow is an independent product and is
-            not affiliated with Cornell University.
-          </p>
+          <details className="retention-note">
+            <summary>Application privacy</summary>
+            <p>
+              We delete application records, including drafts and withdrawals, 12 months after the
+              team closes the cycle. Contact the team to request earlier deletion.
+            </p>
+          </details>
         </aside>
       </main>
-      <footer className="public-footer">
-        <span>InterviewFlow</span>
-      </footer>
+      {org === 'fieldwork' && (
+        <footer className="public-footer">
+          Fieldwork Collective is a fictional pilot team. InterviewFlow is independent of Cornell
+          University.
+        </footer>
+      )}
     </>
   );
 }

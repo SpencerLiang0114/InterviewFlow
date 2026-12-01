@@ -20,18 +20,23 @@ export default function InterviewGuide() {
         </section>
         <section>
           <h2>Talk through your work</h2>
-          <p>
-            Explain the goal, your contribution, and what you learned. For example, “Our group built
-            a website. I wrote the search feature, tested it with classmates, and simplified the
-            filters after their feedback.” Ask questions when a prompt is unclear.
-          </p>
+          <div>
+            <p>
+              Explain the goal, your contribution, and what you learned. Ask questions when a prompt
+              is unclear.
+            </p>
+            <blockquote>
+              “Our group built a website. I wrote the search feature, tested it with classmates, and
+              simplified the filters after their feedback.”
+            </blockquote>
+          </div>
         </section>
         <section>
           <h2>If there is a coding question</h2>
           <p>
             Open the interview room from your application. Your interviewer releases the questions.
-            Explain your approach, run the examples, and select <strong>Submit solution</strong> when
-            you’re ready.
+            Explain your approach, run the examples, and select <strong>Submit solution</strong>{' '}
+            when you’re ready.
           </p>
         </section>
       </main>

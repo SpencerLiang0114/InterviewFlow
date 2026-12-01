@@ -279,10 +279,12 @@ export function RubricFields({
 }
 
 export function CyclePreview({
+  timezone,
   questions,
   rubric,
   subteams,
 }: {
+  timezone: string;
   questions: Question[];
   rubric: Criterion[];
   subteams: Subteam[];
@@ -297,6 +299,7 @@ export function CyclePreview({
           initial={emptyDraft}
           revision={0}
           updatedAt=""
+          timezone={timezone}
           email="applicant@example.test"
           questions={questions}
           subteams={subteams}

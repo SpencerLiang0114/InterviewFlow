@@ -55,8 +55,7 @@ test('a designated reviewer copies each published outcome to Bcc and loses acces
     });
 
     const outboxCount = async () => {
-      const [row] =
-        await sql`select count(*)::int as n from public.outbox_events`;
+      const [row] = await sql`select count(*)::int as n from public.outbox_events`;
       return row.n;
     };
     const before = await outboxCount();
@@ -85,8 +84,10 @@ test('a designated reviewer copies each published outcome to Bcc and loses acces
     await reviewer
       .context()
       .grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL });
-    await composer.goto(baseURL!);
-    await composer.setContent('<label>Bcc <textarea></textarea></label>');
+    await composer.route('**/test-mail-composer', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<label>Bcc <textarea></textarea></label>' }),
+    );
+    await composer.goto(new URL('/test-mail-composer', baseURL).href);
     const bcc = composer.getByRole('textbox', { name: 'Bcc' });
     for (const [i, group] of results.entries()) {
       await reviewer.bringToFront();

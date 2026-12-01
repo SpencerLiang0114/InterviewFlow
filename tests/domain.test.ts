@@ -1,12 +1,24 @@
 import { describe, it, expect } from 'vitest';
 import {
   applicationSchema,
+  cycleDateTime,
+  formatDate,
   formDefinitionSchema,
   rubricDefinitionSchema,
   safeReturnPath,
   validateReview,
 } from '../src/lib/domain';
 import { questions, subteams, rubric, draft, review } from '../scripts/fixtures';
+
+it('uses the cycle timezone and the same timestamp layout for deadlines and saved work', () => {
+  const instant = '2028-06-30T23:30:00Z';
+  expect(formatDate(instant, 'Asia/Tokyo')).toBe('Jul 1, 2028, 8:30 AM GMT+9');
+  expect(cycleDateTime(instant, 'America/New_York', 'long')).toEqual({
+    date: 'June 30, 2028',
+    time: '7:30 PM EDT',
+  });
+});
+
 describe('validation boundaries', () => {
   it('accepts evidence from fictional schoolwork and missing optional links', () =>
     expect(applicationSchema(questions, subteams).safeParse(draft()).success).toBe(true));

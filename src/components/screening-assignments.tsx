@@ -8,12 +8,12 @@ import type { ScreeningSnapshot } from '@/lib/screening-assignments';
 export function ScreeningAssignments({
   orgId,
   cycleId,
-  hasRows,
+  selectionCount,
   applicationId,
 }: {
   orgId: string;
   cycleId: string;
-  hasRows?: boolean;
+  selectionCount?: number;
   applicationId?: string;
 }) {
   const router = useRouter();
@@ -28,15 +28,17 @@ export function ScreeningAssignments({
   const [status, setStatus] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const confirmation = useRef<HTMLParagraphElement>(null);
   const hadPreview = useRef(false);
   const snapshot = preview?.snapshot;
+  const committed = status.startsWith('Committed');
 
   useEffect(() => {
     if (pending) return;
     if (snapshot) heading.current?.focus();
-    else if (hadPreview.current) trigger.current?.focus();
+    else if (hadPreview.current) (committed ? confirmation : trigger).current?.focus();
     hadPreview.current = Boolean(snapshot);
-  }, [snapshot, pending]);
+  }, [snapshot, pending, committed]);
 
   function loadPreview(applicationIds: string[]) {
     setStatus('');
@@ -82,21 +84,33 @@ export function ScreeningAssignments({
           Preview screening assignments
         </button>
       )}
-      {hasRows && (
+      {selectionCount !== undefined && (
         <form
           id="screening-selection"
+          hidden={selectionCount === 0 && !preview}
           className="screening-toolbar"
           onSubmit={(event) => {
             event.preventDefault();
             loadPreview(new FormData(event.currentTarget).getAll('applicationId').map(String));
           }}
         >
-          <button ref={trigger} type="submit" className="button secondary" disabled={pending}>
+          <span>{selectionCount} selected</span>
+          <button
+            ref={trigger}
+            type="submit"
+            className="button secondary"
+            disabled={pending || !selectionCount}
+          >
             Preview screening assignments
           </button>
         </form>
       )}
-      <p className={pending || status.startsWith('Committed') ? 'notice' : 'sr-only'} role="status">
+      <p
+        className={pending || committed ? 'notice' : 'sr-only'}
+        role="status"
+        ref={confirmation}
+        tabIndex={-1}
+      >
         {pending ? 'Updating screening assignments…' : status}
       </p>
       {error && (

@@ -16,18 +16,18 @@ export function ActivityTimeline({
   return (
     <>
       {events.length ? (
-        <ol className="decision-preview-list cycle-section" role="list">
+        <ol className="activity-list" role="list">
           {events.slice(0, activityPageSize).map((event) => (
             <li key={event.reference}>
-              <strong>{event.event}</strong>
-              <p className="small muted">
-                {event.actor} ·{' '}
-                <time dateTime={event.occurred_at}>{formatDate(event.occurred_at, timezone)}</time>
-              </p>
-              <p className="small">
-                {event.entity_type} · {event.entity_name ?? event.entity_id}
-                {event.entity_version !== null && ` · Version ${event.entity_version}`}
-              </p>
+              <time dateTime={event.occurred_at}>{formatDate(event.occurred_at, timezone)}</time>
+              <div>
+                <strong>{event.event}</strong>
+                <p className="small muted">{event.actor}</p>
+                <p className="small">
+                  {event.entity_type} · {event.entity_name ?? event.entity_id}
+                  {event.entity_version !== null && ` · Version ${event.entity_version}`}
+                </p>
+              </div>
             </li>
           ))}
         </ol>

@@ -1,7 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
-import { createStaffInvitation, revokeStaffInvitation } from '@/modules/identity/invitation-actions';
+import {
+  createStaffInvitation,
+  revokeStaffInvitation,
+} from '@/modules/identity/invitation-actions';
 import { Button } from '@/components/ui/button';
 import type { listStaffInvitations } from '@/modules/identity/invitations';
 
@@ -142,7 +145,7 @@ export function StaffInvitations({
               ? 'Owners manage all staff access and recruitment settings.'
               : role === 'lead'
                 ? 'Leads configure cycles, invite reviewers, and assign screening.'
-                : 'Reviewers complete their assigned reviews and join discussion after screening.'}
+                : 'Reviewers evaluate assigned applications and contribute to staff discussion.'}
           </p>
           <Button type="submit" disabled={pending}>
             Create invitation

@@ -1,5 +1,5 @@
+import { Brand } from '@/components/brand';
 import Link from 'next/link';
-import { LockKeyhole } from 'lucide-react';
 export function Denied({
   message = 'This application is unavailable or you do not have an active assignment.',
 }: {
@@ -7,7 +7,7 @@ export function Denied({
 }) {
   return (
     <main id="main" className="state-page">
-      <LockKeyhole size={28} />
+      <Brand />
       <h1>Access unavailable</h1>
       <p>{message}</p>
       <Link className="button secondary" href="/dashboard">

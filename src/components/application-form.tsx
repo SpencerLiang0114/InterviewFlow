@@ -10,7 +10,11 @@ import {
   type Question,
   type Subteam,
 } from '@/lib/domain';
-import { saveApplication, submitApplication, loadApplicationDraft } from '@/modules/applications/actions';
+import {
+  saveApplication,
+  submitApplication,
+  loadApplicationDraft,
+} from '@/modules/applications/actions';
 import { useAutosave } from '@/hooks/use-autosave';
 import { SaveStatus, Conflict } from '@/components/save-status';
 import { ApplicationDocument } from '@/components/application-document';
@@ -24,6 +28,7 @@ export function ApplicationForm({
   initialResumeId = null,
   revision,
   updatedAt,
+  timezone,
   questions,
   subteams,
   email,
@@ -34,12 +39,19 @@ export function ApplicationForm({
   initialResumeId?: string | null;
   revision: number;
   updatedAt: string;
+  timezone: string;
   questions: Question[];
   subteams: Subteam[];
   email: string;
   accepting?: boolean;
 }) {
   const [step, setStep] = useState(0);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(step);
+  useEffect(() => {
+    if (step !== previousStep.current) headingRef.current?.focus();
+    previousStep.current = step;
+  }, [step]);
   const [busy, setBusy] = useState(false);
   const [resumePending, setResumePending] = useState(false);
   const [resumeId, setResumeId] = useState(initialResumeId);
@@ -99,7 +111,9 @@ export function ApplicationForm({
         )}
         <div className="form-topline">
           <span className="muted small">Step {step + 1} of 4</span>
-          {id && <SaveStatus state={saver.state} retry={() => void saver.flush()} />}
+          {id && (
+            <SaveStatus state={saver.state} timezone={timezone} retry={() => void saver.flush()} />
+          )}
         </div>
         {id && saver.state.kind === 'conflict' && (
           <Conflict
@@ -176,7 +190,7 @@ export function ApplicationForm({
             </div>
           )}
           <fieldset disabled={busy} className="plain-fieldset">
-            <StepHeading id="application-step-heading">
+            <StepHeading id="application-step-heading" ref={headingRef} tabIndex={-1}>
               {!accepting && step === 3 ? 'Review draft' : steps[step]}
             </StepHeading>
             {step === 0 && (
@@ -199,7 +213,6 @@ export function ApplicationForm({
                 <div className="field">
                   <label htmlFor="contact_email">Verified email</label>
                   <input id="contact_email" value={email} readOnly />
-                  <p className="field-hint">Included in your submitted application.</p>
                 </div>
                 <div className="field-grid">
                   <div className="field">
@@ -379,7 +392,7 @@ export function ApplicationForm({
               <>
                 {id && accepting && <p className="notice">Submitted answers cannot be edited.</p>}
                 <ApplicationDocument
-                  preview={!id}
+                  heading={id ? 'h2' : 'h5'}
                   snapshot={{
                     ...data,
                     email,
@@ -408,15 +421,17 @@ export function ApplicationForm({
           )}
           {saver.state.kind === 'error' && <p className="error-text">{saver.state.message}</p>}
           <div className="form-actions">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={step === 0 || busy || resumePending}
-              onClick={() => setStep(step - 1)}
-            >
-              <ArrowLeft size={16} />
-              Back
-            </Button>
+            {step > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || resumePending}
+                onClick={() => setStep(step - 1)}
+              >
+                <ArrowLeft size={16} />
+                Back
+              </Button>
+            )}
             {step < 2 ? (
               <Button type="button" onClick={() => setStep(step + 1)}>
                 Continue

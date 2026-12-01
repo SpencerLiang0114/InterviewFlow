@@ -26,6 +26,18 @@ export function ReviewCriterion({
         <span>{i + 1}</span>
         <Heading>{c.name}</Heading>
       </div>
+      <details className="rating-guide">
+        <summary>Rating guide</summary>
+        <p>{c.description}</p>
+        <dl>
+          {c.levels.map((level) => (
+            <div key={level.value}>
+              <dt>{level.label}</dt>
+              <dd>{level.description}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
       <label className="small" htmlFor={`${idPrefix}level-${c.id}`}>
         Assessment
       </label>

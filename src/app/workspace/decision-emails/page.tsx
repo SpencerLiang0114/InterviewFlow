@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { DecisionEmails, DecisionEmailAccess } from '@/components/decision-emails';
 import { Denied, Empty } from '@/components/states';
 import { WorkspaceShell } from '@/components/workspace-shell';
@@ -7,6 +6,8 @@ import { staffCycleContext } from '@/modules/workspace/context';
 import type { EmailGroup } from '@/modules/decisions/email-actions';
 
 const path = '/workspace/decision-emails';
+export const metadata = { title: 'Decision emails' };
+
 export default async function DecisionEmailsPage({
   searchParams,
 }: {
@@ -69,6 +70,11 @@ export default async function DecisionEmailsPage({
       organizations={ctx.organizations}
       cycle={cycle?.title ?? 'No recruitment cycle'}
       cycleId={cycle?.id}
+      cycleOptions={exportCycles.map((item) => ({
+        value: item.id,
+        label: item.title,
+        href: staffHref(path, { org: ctx.org.id, cycle: item.id }),
+      }))}
       name={ctx.membership.display_name}
       role={ctx.membership.role}
       tab="decision-emails"
@@ -77,17 +83,7 @@ export default async function DecisionEmailsPage({
         <header className="management-heading">
           <h1>Decision emails</h1>
         </header>
-        <nav className="org-switcher" aria-label="Recruitment cycles">
-          {exportCycles.map((item) => (
-            <Link
-              key={item.id}
-              href={staffHref(path, { org: ctx.org.id, cycle: item.id })}
-              aria-current={item.id === cycle?.id ? 'page' : undefined}
-            >
-              {item.title}
-            </Link>
-          ))}
-        </nav>
+
         {available && group ? (
           <>
             <DecisionEmails

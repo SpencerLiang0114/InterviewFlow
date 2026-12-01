@@ -1,12 +1,15 @@
 import Link from 'next/link';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { z } from 'zod';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { BankQuestionForm } from '@/components/bank-question-form';
-import { Denied } from '@/components/states';
+import { Denied, Empty } from '@/components/states';
 import { staffCycleContext } from '@/modules/workspace/context';
 import { listCodingQuestions } from '@/modules/coding/service';
 import { questionDefinition } from '@/modules/coding/model';
 import { staffHref, type SearchParams } from '@/lib/queue';
+
+export const metadata = { title: 'Question bank' };
 
 export default async function QuestionBank({
   searchParams,
@@ -41,7 +44,6 @@ export default async function QuestionBank({
       org={ctx.org.name}
       orgId={ctx.org.id}
       organizations={ctx.organizations}
-      cycle={cycle?.title ?? 'Question bank'}
       cycleId={cycle?.id}
       name={ctx.membership.display_name}
       role={ctx.membership.role}
@@ -51,7 +53,7 @@ export default async function QuestionBank({
         {adding || chosen ? (
           <>
             <Link href={bankHref} className="back-link">
-              Question bank
+              <ArrowLeft size={15} /> Question bank
             </Link>
             <header className="management-heading">
               <h1>{adding ? 'Add question' : 'Edit question'}</h1>
@@ -75,18 +77,21 @@ export default async function QuestionBank({
               </Link>
             </header>
             {questions.length ? (
-              <ul className="staff-list">
+              <ul className="question-list">
                 {questions.map((question) => (
-                  <li className="staff-member management-section-heading" key={question.id}>
+                  <li key={question.id}>
                     <Link href={staffHref(path, { ...scope, question: question.id })}>
-                      {question.title}
+                      <span>{question.title}</span>
+                      <small>Version {question.revision}</small>
+                      <ChevronRight size={16} aria-hidden="true" />
                     </Link>
-                    <span className="small muted">Version {question.revision}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p>No questions yet.</p>
+              <Empty title="No questions yet">
+                Questions saved here can be assigned in an interview.
+              </Empty>
             )}
           </>
         )}

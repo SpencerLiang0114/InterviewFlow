@@ -99,11 +99,12 @@ test('staff management keeps mobile context, account access and confirmation foc
   const row = page
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { name: 'Ada Brooks', exact: true }) });
+  await row.getByText('Manage Ada Brooks').click();
   await row.getByRole('button', { name: 'Deactivate', exact: true }).click();
   await expect(row.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await row.getByRole('button', { name: 'Cancel' }).press('Enter');
   await expect(row.getByRole('button', { name: 'Deactivate', exact: true })).toBeFocused();
-  const account = page.locator('.mobile-account > summary');
+  const account = page.getByText('Menu', { exact: true });
   await account.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
@@ -139,7 +140,7 @@ test('assignment preview restores focus and recovers from competing commits; emp
   await competing.locator(`input[value="${applicationId}"]`).check();
   await competing.getByRole('button', { name: 'Preview screening assignments' }).click();
   await competing.getByRole('button', { name: /^Commit \d assignments?$/ }).click();
-  await expect(competing.getByRole('status').filter({ hasText: /^Committed/ })).toBeVisible();
+  await expect(competing.getByRole('status').filter({ hasText: /^Committed/ })).toBeFocused();
   await page.getByRole('button', { name: /^Commit \d assignments?$/ }).click();
   await expect(
     page
@@ -162,6 +163,10 @@ test('assignment preview restores focus and recovers from competing commits; emp
   await expect(page.getByRole('region', { name: 'Application queue' })).toBeVisible();
   await page.evaluate(() => scrollTo(0, 0));
   await inspect(page, 'queue-after', 390);
+  const firstApplicant = page.getByRole('row').nth(1);
+  await expect(firstApplicant.getByRole('link').first()).toBeInViewport();
+  await expect(firstApplicant.getByRole('link').last()).toBeInViewport();
+  await expect(firstApplicant.getByText(/\d of \d reviews/)).toBeVisible();
 });
 
 test('review reading desk and unlocked discussion fit both layout boundaries', async ({ page }) => {

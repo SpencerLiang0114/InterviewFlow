@@ -57,7 +57,8 @@ export function DecisionEmails({
     });
   }
   return (
-    <section className="cycle-section" aria-label="Copy decision emails">
+    <section className="cycle-section recipients" aria-label="Copy decision emails">
+      <h2>Recipients</h2>
       <div className="field">
         <label htmlFor="email-outcome">Outcome</label>
         <select
@@ -85,7 +86,7 @@ export function DecisionEmails({
             : ''
           : `${count} ${count === 1 ? 'recipient' : 'recipients'}`}
       </p>
-      <Button type="button" disabled={pending} onClick={() => run(outcome, true)}>
+      <Button type="button" disabled={pending || count === 0} onClick={() => run(outcome, true)}>
         Copy emails
       </Button>
       {emails !== null && (
@@ -125,7 +126,7 @@ export function DecisionEmailAccess({
     <section className="cycle-section" aria-labelledby="email-reviewer-access">
       <h2 id="email-reviewer-access">Reviewer access</h2>
       {reviewers.length ? (
-        <ul className="staff-list">
+        <ul className="export-access">
           {reviewers.map((reviewer) => (
             <li key={reviewer.id}>
               <form
