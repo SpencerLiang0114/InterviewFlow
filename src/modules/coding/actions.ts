@@ -80,37 +80,3 @@ export async function enterRoom(applicationId: string) {
   const { data, error } = await db.rpc('join_interview_room', { p_application_id: applicationId });
   return !error && Boolean(data);
 }
-
-export async function roomVersion(id: string, staff: boolean) {
-  if (!z.uuid().safeParse(id).success) return '';
-  const { db, user } = await identity();
-  if (!user) return '';
-  if (staff) {
-    const [assignment, questions] = await Promise.all([
-      db
-        .from('interview_assignments')
-        .select('id,joined_at,state,submitted_at')
-        .eq('id', id)
-        .maybeSingle(),
-      db
-        .from('interview_coding_questions')
-        .select('question_id,released_at')
-        .eq('assignment_id', id)
-        .order('added_at')
-        .order('question_id'),
-    ]);
-    if (assignment.error || questions.error) throw new Error('Interview unavailable');
-    if (assignment.data?.state !== 'active' || assignment.data.submitted_at) return '';
-    return [
-      assignment.data.id,
-      assignment.data.joined_at,
-      ...questions.data.map((q) => q.question_id + (q.released_at ?? '')),
-    ].join('|');
-  }
-  const [room, questions] = await Promise.all([
-    db.rpc('own_interview_room', { p_application_id: id }),
-    db.rpc('own_coding_question', { p_application_id: id }).select('question_id'),
-  ]);
-  if (room.error || questions.error) throw new Error('Interview unavailable');
-  return room.data ? [room.data, ...questions.data.map((q) => q.question_id)].join('|') : '';
-}

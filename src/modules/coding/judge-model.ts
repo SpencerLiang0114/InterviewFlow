@@ -38,3 +38,6 @@ export const codingRun = z.object({
   result: judgeResult.nullable(),
 });
 export type CodingRun = z.infer<typeof codingRun>;
+
+export const codingRunStatus = codingRun.pick({ status: true, result: true });
+export type CodingRunStatus = z.infer<typeof codingRunStatus>;

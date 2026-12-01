@@ -6,7 +6,7 @@ import { WorkspaceShell } from '@/components/workspace-shell';
 import type { Subteam } from '@/lib/domain';
 import { reviewHref, staffHref, type SearchParams } from '@/lib/queue';
 import { decisionOutcomes } from '@/modules/decisions/model';
-import { staffCycleContext } from '@/modules/reviews/service';
+import { staffCycleContext } from '@/modules/workspace/context';
 
 type PreviewRow = {
   application_id: string;

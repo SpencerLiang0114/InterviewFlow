@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { startApplication } from '@/app/actions';
+import { startApplication } from '@/modules/applications/actions';
 import { Button } from '@/components/ui/button';
 export function StartApplication({
   cycleId,

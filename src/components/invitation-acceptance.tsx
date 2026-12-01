@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { acceptStaffInvitation } from '@/app/actions';
+import { acceptStaffInvitation } from '@/modules/identity/invitation-actions';
 import { Button } from '@/components/ui/button';
 
 const tokenPattern = /^[a-f0-9]{64}$/;

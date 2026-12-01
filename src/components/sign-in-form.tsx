@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { sendCode, verifyCode } from '@/app/actions';
+import { sendCode, verifyCode } from '@/modules/identity/actions';
 import { Button } from '@/components/ui/button';
 export function SignInForm({ next }: { next: string }) {
   const [email, setEmail] = useState('');

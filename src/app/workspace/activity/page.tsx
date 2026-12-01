@@ -3,7 +3,7 @@ import { Denied } from '@/components/states';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { staffHref, type SearchParams } from '@/lib/queue';
 import { activityPage, readActivity } from '@/modules/reviews/activity';
-import { staffCycleContext } from '@/modules/reviews/service';
+import { staffCycleContext } from '@/modules/workspace/context';
 
 const path = '/workspace/activity';
 

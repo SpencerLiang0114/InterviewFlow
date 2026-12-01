@@ -3,7 +3,7 @@ import { ArrowUpRight, FileText } from 'lucide-react';
 import { ownDashboard } from '@/modules/applications/service';
 import { PublicHeader } from '@/components/public-header';
 import { Empty } from '@/components/states';
-import { signOut } from '@/app/actions';
+import { signOut } from '@/modules/identity/actions';
 import { decisionLabel } from '@/modules/decisions/model';
 export default async function Dashboard() {
   const data = await ownDashboard();

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { saveCycle, publishCycle, manageCycle, saveOrganizationProfile } from '@/app/actions';
+import { saveCycle, publishCycle, manageCycle, saveOrganizationProfile } from '@/modules/cycles/actions';
 import {
   CycleDefinitions,
   CyclePreview,

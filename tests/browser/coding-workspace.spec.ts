@@ -24,6 +24,7 @@ async function signIn(page: Page, email: string) {
 test('applicant runs each offered language and the interviewer reviews the submitted versions', async ({
   page: applicant,
   browser,
+  request,
 }, testInfo) => {
   test.setTimeout(240000);
   localOnly();
@@ -93,6 +94,15 @@ test('applicant runs each offered language and the interviewer reviews the submi
     ).toBeVisible();
     expect(await applicant.content()).not.toContain('Double the number');
     await expect(reviewer.getByText('Applicant has joined the room')).toBeVisible();
+    const roomUrl = `/api/applications/${coding}/interview-room`;
+    const waiting = await applicant.request.get(roomUrl);
+    expect(waiting.headers()['cache-control']).toContain('no-store');
+    expect(await waiting.json()).toEqual({ version: assignment });
+    expect((await request.get(roomUrl)).status()).toBe(401);
+    expect((await applicant.request.get(`${roomUrl}?view=staff`)).status()).toBe(404);
+    expect(
+      (await applicant.request.get(`/api/applications/${plain}/interview-room`)).status(),
+    ).toBe(404);
     const evidence = reviewer
       .getByRole('region', { name: 'Double the number', exact: true })
       .getByRole('region', { name: 'Submitted code' });
@@ -116,7 +126,16 @@ test('applicant runs each offered language and the interviewer reviews the submi
     await source.focus();
     await applicant.keyboard.press('Tab');
     await expect(run).toBeFocused();
+    const statusRead = applicant.waitForResponse(
+      (r) =>
+        r.request().method() === 'GET' && new URL(r.url()).pathname.startsWith('/api/coding-runs/'),
+    );
     await run.press('Enter');
+    const status = await statusRead;
+    expect(status.status()).toBe(200);
+    expect(status.headers()['cache-control']).toContain('no-store');
+    expect(Object.keys(await status.json()).sort()).toEqual(['result', 'status']);
+    expect((await reviewer.request.get(status.url())).status()).toBe(404);
     await expect(results.getByRole('status')).toHaveText('Example run · Wrong answer', {
       timeout: 30000,
     });
@@ -217,6 +236,7 @@ test('applicant runs each offered language and the interviewer reviews the submi
     const secondEvidence = second.getByRole('region', { name: 'Submitted code' });
     const offline = applicant.getByText('Work offline', { exact: true });
     const cppDraft = stub.replace('return 0', 'return nums[0] + nums[1]') + '\n// edited on laptop';
+    const submittedSources = new Map<string, string>();
     for (const [id, name, starter, filename] of [
       ['cpp', 'C++20', stub, 'solution.cpp'],
       ['python3', 'Python 3', python, 'solution.py'],
@@ -250,6 +270,7 @@ test('applicant runs each offered language and the interviewer reviews the submi
       expect(Buffer.from(archive['examples.json']).toString()).not.toContain('10399');
       const folder = mkdtempSync(join(tmpdir(), 'interviewflow-examples-'));
       const offlineSource = solved + (id === 'python3' ? '\n#' : '\n//') + ' edited on laptop';
+      submittedSources.set(id, offlineSource);
       try {
         for (const [file, bytes] of Object.entries(archive))
           writeFileSync(join(folder, file), bytes);
@@ -275,6 +296,22 @@ test('applicant runs each offered language and the interviewer reviews the submi
       await expect(secondEvidence.getByText(`View submitted ${name} source`)).toBeVisible();
       await expect(secondEvidence.locator('.coding-assignment pre')).toHaveText(offlineSource);
     }
+    const freshEditor = await browser.newPage({
+      storageState: { cookies: await applicant.context().cookies(), origins: [] },
+    });
+    try {
+      await freshEditor.goto(applicant.url());
+      const restoredLanguage = freshEditor.getByRole('combobox', { name: 'Language', exact: true });
+      await expect(restoredLanguage).toHaveValue('java');
+      for (const [id, submitted] of submittedSources) {
+        await restoredLanguage.selectOption(id);
+        await expect(freshEditor.getByRole('textbox', { name: 'Source code' })).toHaveValue(
+          submitted,
+        );
+      }
+    } finally {
+      await freshEditor.close();
+    }
     await navigation.getByRole('link', { name: 'Double the number' }).click();
     await expect(source).toHaveValue(correct + '\n// local draft');
 
@@ -293,7 +330,8 @@ test('applicant runs each offered language and the interviewer reviews the submi
     await evaluation.getByLabel('Interview recommendation').selectOption('advance');
     await evaluation.getByRole('button', { name: 'Submit interview evaluation' }).click();
     await expect(reviewer.getByRole('heading', { name: 'Submitted evaluation' })).toBeVisible();
-    await applicant.reload();
+    expect((await applicant.request.get(roomUrl)).status()).toBe(404);
+    expect((await applicant.request.get(status.url())).status()).toBe(404);
     await expect(applicant.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
     await applicant.goto(review(coding));
     await expect(applicant.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();

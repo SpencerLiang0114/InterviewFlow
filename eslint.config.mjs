@@ -4,6 +4,22 @@ import nextTs from 'eslint-config-next/typescript';
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    files: ['src/{components,hooks,lib,modules}/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(@/|(\\.\\./)+)app(/|$)',
+              message: 'Import shared actions and data from the feature module that owns them.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   // React Compiler is not enabled; RHF and TanStack manage their own subscriptions.
   {
     files: ['src/components/application-form.tsx', 'src/components/application-table.tsx'],

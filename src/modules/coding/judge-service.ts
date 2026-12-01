@@ -1,18 +1,17 @@
 import 'server-only';
-import type { CodingLanguage } from './languages';
+import type { CodingLanguage, LanguageOptions } from './languages';
 import type { database } from '@/lib/supabase/server';
-import { codingRun, type CodingMode } from './judge-model';
+import { codingRun, codingRunStatus, type CodingMode } from './judge-model';
 
 type DB = Awaited<ReturnType<typeof database>>;
 
-export async function readCodingRun(
+async function readCodingRun(
   db: DB,
   filters: {
     p_id?: string;
-    p_assignment_id?: string;
-    p_question_id?: string;
+    p_assignment_id: string;
+    p_question_id: string;
     p_mode?: CodingMode;
-    p_language?: CodingLanguage;
   },
 ) {
   const { data, error } = await db.rpc('read_coding_run', filters).maybeSingle();
@@ -20,17 +19,39 @@ export async function readCodingRun(
   return data ? codingRun.parse(data) : null;
 }
 
-export function latestCodingRun(
+export async function readCodingRunStatus(db: DB, id: string) {
+  const { data, error } = await db
+    .rpc('read_coding_run', { p_id: id })
+    .select('status,result')
+    .maybeSingle();
+  if (error) throw new Error('Coding results unavailable. Try again.');
+  return data ? codingRunStatus.parse(data) : null;
+}
+
+export async function readEditorHistory(
   db: DB,
   assignmentId: string,
   questionId: string,
-  language?: CodingLanguage,
+  languages: LanguageOptions,
 ) {
-  return readCodingRun(db, {
-    p_assignment_id: assignmentId,
-    p_question_id: questionId,
-    p_language: language,
-  });
+  const filters = { p_assignment_id: assignmentId, p_question_id: questionId };
+  const latest = await readCodingRun(db, filters);
+  if (!latest) return { latest, otherSources: {} };
+
+  const others = (Object.keys(languages) as CodingLanguage[]).filter(
+    (language) => language !== latest.language,
+  );
+  const sources = await Promise.all(
+    others.map(async (language) => {
+      const { data, error } = await db
+        .rpc('read_coding_run', { ...filters, p_language: language })
+        .select('source')
+        .maybeSingle();
+      if (error) throw new Error('Coding results unavailable. Try again.');
+      return [language, data?.source] as const;
+    }),
+  );
+  return { latest, otherSources: Object.fromEntries(sources) };
 }
 
 export async function readSubmission(
