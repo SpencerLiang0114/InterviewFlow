@@ -8,6 +8,8 @@ import { Denied, Empty } from '@/components/states';
 import { formatDate, type Subteam } from '@/lib/domain';
 import { staffHref, type SearchParams } from '@/lib/queue';
 
+export const metadata = { title: 'Recruitment workspace' };
+
 export default async function Workspace({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const p = await searchParams;
   const href = staffHref('/workspace', p);
@@ -53,26 +55,15 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
       organizations={ctx.organizations}
       cycle={cycle?.title ?? 'No recruitment cycle'}
       cycleId={cycle?.id}
+      cycleOptions={cycles.map((item) => ({
+        value: item.id,
+        label: `${item.title} (${item.state})`,
+        href: staffHref('/workspace', { org: ctx.org.id, cycle: item.id, tab }),
+      }))}
       name={ctx.membership.display_name}
       role={ctx.membership.role}
       tab={myReviews ? 'reviews' : 'applications'}
     >
-      {cycles.length > 0 && (
-        <nav className="org-switcher" aria-label="Recruitment cycles">
-          {cycles.map((c) => (
-            <Link
-              key={c.id}
-              href={staffHref('/workspace', { org: ctx.org.id, cycle: c.id, tab })}
-              aria-current={c.id === cycle?.id ? 'page' : undefined}
-            >
-              {c.title} · {c.state}
-            </Link>
-          ))}
-        </nav>
-      )}
-      {cycle && (
-        <p className="small muted">Deadline {formatDate(cycle.deadline, cycle.timezone)}</p>
-      )}
       {cycle && queue ? (
         <ApplicationTable
           key={`${cycle.id}:${tab ?? 'applications'}`}
@@ -81,6 +72,7 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
           orgId={ctx.org.id}
           cycleId={cycle.id}
           timezone={cycle.timezone}
+          deadline={formatDate(cycle.deadline, cycle.timezone)}
           myReviews={myReviews}
           emptyMessage={
             myReviews ? (
@@ -99,15 +91,20 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
           }
         />
       ) : (
-        <Empty title={cycle ? 'Draft cycle' : 'No recruitment cycles available'}>
-          {canManage ? (
-            <Link href={managementLink}>
-              {cycle ? 'Edit or publish draft' : 'Create a draft cycle'}
-            </Link>
-          ) : (
-            'Ask your team lead when the next recruitment cycle will open.'
-          )}
-        </Empty>
+        <>
+          <header className="page-heading">
+            <h1>{myReviews ? 'My reviews' : 'Applications'}</h1>
+          </header>
+          <Empty title={cycle ? 'Draft cycle' : 'No recruitment cycles available'}>
+            {canManage ? (
+              <Link href={managementLink}>
+                {cycle ? 'Edit or publish draft' : 'Create a draft cycle'}
+              </Link>
+            ) : (
+              'Ask your team lead when the next recruitment cycle will open.'
+            )}
+          </Empty>
+        </>
       )}
     </WorkspaceShell>
   );

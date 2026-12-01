@@ -1,10 +1,13 @@
 'use client';
 import { Check, CloudUpload, AlertCircle } from 'lucide-react';
+import { cycleDateTime } from '@/lib/domain';
 export function SaveStatus({
   state,
+  timezone,
   retry,
 }: {
   state: { kind: string; at?: string; message?: string };
+  timezone: string;
   retry: () => void;
 }) {
   const failed = state.kind === 'error' || state.kind === 'conflict' || state.kind === 'throttled';
@@ -20,7 +23,7 @@ export function SaveStatus({
       <span>
         {state.kind === 'saved'
           ? state.at
-            ? `Saved at ${new Date(state.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
+            ? `Saved at ${cycleDateTime(state.at, timezone).time}`
             : 'All changes saved'
           : state.kind === 'saving'
             ? 'Saving…'

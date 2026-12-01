@@ -8,6 +8,8 @@ import { CycleEditor, OrganizationEditor } from '@/components/cycle-editor';
 import type { Criterion } from '@/lib/domain';
 import { staffHref, type SearchParams } from '@/lib/queue';
 
+export const metadata = { title: 'Cycles & public profile' };
+
 export default async function CyclesPage({
   searchParams,
 }: {
@@ -42,34 +44,30 @@ export default async function CyclesPage({
       org={ctx.org.name}
       orgId={ctx.org.id}
       organizations={ctx.organizations}
-      cycle={selected?.title ?? 'Cycle management'}
+      cycle={selected?.title ?? (p.cycle === 'new' ? 'New draft' : 'Choose a cycle')}
       cycleId={selected?.id}
+      cycleOptions={cycles.data.map((item) => ({
+        value: item.id,
+        label: `${item.title} (${item.state})`,
+        href: staffHref('/workspace/cycles', { org: ctx.org.id, cycle: item.id }),
+      }))}
       name={ctx.membership.display_name}
       role={ctx.membership.role}
       tab="cycles"
     >
       <div className="cycle-management">
-        <header className="management-heading">
+        <header className="management-heading management-section-heading">
           <h1>Cycles &amp; public profile</h1>
-        </header>
-        <nav className="org-switcher" aria-label="Recruitment cycles">
-          <Link
-            className="button secondary"
-            aria-current={p.cycle === 'new' ? 'page' : undefined}
-            href={`/workspace/cycles?org=${ctx.org.id}&cycle=new`}
-          >
-            Create draft
-          </Link>
-          {cycles.data.map((c) => (
+          {p.cycle !== 'new' && (
             <Link
-              key={c.id}
-              href={`/workspace/cycles?org=${ctx.org.id}&cycle=${c.id}`}
-              aria-current={selected?.id === c.id ? 'page' : undefined}
+              className="button"
+              href={staffHref('/workspace/cycles', { org: ctx.org.id, cycle: 'new' })}
             >
-              {c.title} · {c.state}
+              Create draft
             </Link>
-          ))}
-        </nav>
+          )}
+        </header>
+
         {(selected || p.cycle === 'new') && (
           <CycleEditor
             key={selected?.id ?? 'new'}

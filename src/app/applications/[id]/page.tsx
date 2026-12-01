@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CheckCircle2, ArrowLeft } from 'lucide-react';
+import { ArrowLeft, BookOpen } from 'lucide-react';
 import { ownApplication } from '@/modules/applications/service';
 import { PublicHeader } from '@/components/public-header';
 import { ApplicationForm } from '@/components/application-form';
@@ -10,6 +10,8 @@ import { Withdraw } from '@/components/withdraw';
 import { acceptingApplications, formatDate, type Question, type Subteam } from '@/lib/domain';
 import { decisionLabel } from '@/modules/decisions/model';
 import { z } from 'zod';
+export const metadata = { title: 'My application' };
+
 export default async function Application({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return <Denied />;
@@ -30,7 +32,7 @@ export default async function Application({ params }: { params: Promise<{ id: st
           <strong>{app.org?.name}</strong>
           <span className="muted">{app.cycle.title}</span>
           <Link className="guide-link" href="/interview-guide">
-            Interview Guide
+            <BookOpen size={16} aria-hidden="true" /> Interview Guide
           </Link>
         </div>
         {app.lifecycle === 'draft' ? (
@@ -40,6 +42,7 @@ export default async function Application({ params }: { params: Promise<{ id: st
             initialResumeId={app.resume_id}
             revision={app.revision}
             updatedAt={app.updated_at}
+            timezone={app.cycle.timezone}
             questions={app.cycle.form_definition as unknown as Question[]}
             subteams={app.cycle.subteams as unknown as Subteam[]}
             email={app.email}
@@ -47,44 +50,43 @@ export default async function Application({ params }: { params: Promise<{ id: st
           />
         ) : (
           <>
-            <div className={`receipt-banner ${app.lifecycle === 'withdrawn' ? 'withdrawn' : ''}`}>
-              <CheckCircle2 size={24} />
-              <div>
-                <h1>
-                  {app.lifecycle === 'withdrawn'
-                    ? 'Application withdrawn'
-                    : app.decision
-                      ? 'Your decision is available'
-                      : 'Your application is in'}
-                </h1>
-                {app.lifecycle === 'withdrawn' && (
-                  <p>The team will no longer review this application.</p>
-                )}
-                <p className="small">
-                  Submitted {formatDate(app.submitted_at!, app.cycle.timezone)} · Receipt{' '}
-                  {id.slice(0, 8)}
-                </p>
-              </div>
-            </div>
-            {app.roomId && (
-              <section className="cycle-section" aria-labelledby="coding-heading">
-                <h2 id="coding-heading">Interview room</h2>
-                <Button asChild className="mt-3">
+            <header className="receipt-header">
+              {app.lifecycle === 'withdrawn' && <h1>Application withdrawn</h1>}
+              {app.decision ? (
+                <section className="published-result" aria-label="Decision">
+                  <p className="cycle-edition">Decision</p>
+                  {app.lifecycle === 'withdrawn' ? (
+                    <h2>
+                      {decisionLabel(app.decision.outcome)}
+                      {acceptedSubteam && ` · ${acceptedSubteam.name}`}
+                    </h2>
+                  ) : (
+                    <h1>
+                      {decisionLabel(app.decision.outcome)}
+                      {acceptedSubteam && ` · ${acceptedSubteam.name}`}
+                    </h1>
+                  )}
+                  <p className="decision-preview-message">{app.decision.applicant_message}</p>
+                </section>
+              ) : (
+                app.lifecycle !== 'withdrawn' && (
+                  <h1>{app.roomId ? 'Your interview is open' : 'Your application is in'}</h1>
+                )
+              )}
+              {app.lifecycle === 'withdrawn' && (
+                <p>The team will no longer review this application.</p>
+              )}
+              {app.roomId && (
+                <Button asChild>
                   <Link href={`/applications/${id}/coding`}>Enter interview room</Link>
                 </Button>
-              </section>
-            )}
-            {app.decision && (
-              <section className="cycle-section published-result" aria-labelledby="decision-result">
-                <h2 id="decision-result">Decision</h2>
-                <p>
-                  <strong>{decisionLabel(app.decision.outcome)}</strong>
-                  {acceptedSubteam && ` · ${acceptedSubteam.name}`}
-                </p>
-                <p className="decision-preview-message">{app.decision.applicant_message}</p>
-              </section>
-            )}
-            <ApplicationDocument snapshot={app.snapshot!} applicationId={id} />
+              )}
+              <p className="receipt-reference">
+                Submitted {formatDate(app.submitted_at!, app.cycle.timezone)} · Receipt{' '}
+                {id.slice(0, 8)}
+              </p>
+            </header>
+            <ApplicationDocument snapshot={app.snapshot!} applicationId={id} heading="h2" />
             {app.lifecycle === 'submitted' && <Withdraw id={id} />}
           </>
         )}

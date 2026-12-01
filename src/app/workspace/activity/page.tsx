@@ -7,6 +7,8 @@ import { staffCycleContext } from '@/modules/workspace/context';
 
 const path = '/workspace/activity';
 
+export const metadata = { title: 'Organization activity' };
+
 export default async function OrganizationActivity({
   searchParams,
 }: {
@@ -23,7 +25,6 @@ export default async function OrganizationActivity({
       org={ctx.org.name}
       orgId={ctx.org.id}
       organizations={ctx.organizations}
-      cycle="Organization"
       cycleId={cycle?.id}
       name={ctx.membership.display_name}
       role={ctx.membership.role}

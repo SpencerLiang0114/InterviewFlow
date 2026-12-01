@@ -1,19 +1,12 @@
 'use client';
-import { useEffect, useMemo, useOptimistic, useRef, useTransition } from 'react';
+import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import {
-  Search,
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  SlidersHorizontal,
-  CircleCheck,
-} from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, SlidersHorizontal, ArrowRight } from 'lucide-react';
 import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from '@tanstack/react-table';
 import type { StaffQueue, StaffRow } from '@/modules/reviews/service';
 import { readFilters, reviewHref, staffHref, stageLabel, views } from '@/lib/queue';
-import { formatDate, type Subteam } from '@/lib/domain';
+import { cycleDateTime, type Subteam } from '@/lib/domain';
 import { Empty } from '@/components/states';
 import { ScreeningAssignments } from '@/components/screening-assignments';
 
@@ -56,6 +49,7 @@ export function ApplicationTable({
   orgId,
   cycleId,
   timezone,
+  deadline,
   emptyMessage,
   myReviews = false,
 }: {
@@ -64,6 +58,7 @@ export function ApplicationTable({
   orgId: string;
   cycleId: string;
   timezone: string;
+  deadline: string;
   emptyMessage: React.ReactNode;
   myReviews?: boolean;
 }) {
@@ -72,6 +67,7 @@ export function ApplicationTable({
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const [requested, setRequested] = useOptimistic(params);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(null);
   const f = readFilters(new URLSearchParams(requested));
@@ -109,20 +105,35 @@ export function ApplicationTable({
       {
         accessorKey: 'name',
         header: 'Applicant',
-        cell: ({ row }) => (
-          <Link
-            className="applicant-cell"
-            href={reviewHref(row.original.id, orgId, cycleId, returnTo)}
-          >
-            <span className="avatar">
-              {row.original.name
-                .split(' ')
-                .map((w) => w[0])
-                .join('')}
-            </span>
-            <strong>{row.original.name}</strong>
-          </Link>
-        ),
+        cell: ({ row }) => {
+          const { date, time } = cycleDateTime(row.original.submittedAt, timezone);
+          return (
+            <div className={myReviews ? 'applicant-cell' : 'applicant-cell selectable'}>
+              {row.getCanSelect() && (
+                <label className="screening-select">
+                  <input
+                    type="checkbox"
+                    form="screening-selection"
+                    name="applicationId"
+                    value={row.original.id}
+                    checked={row.getIsSelected()}
+                    onChange={row.getToggleSelectedHandler()}
+                  />
+                  <span className="sr-only">Select {row.original.name} for screening</span>
+                </label>
+              )}
+              <div className="applicant-record">
+                <Link href={reviewHref(row.original.id, orgId, cycleId, returnTo)}>
+                  {row.original.name}
+                </Link>
+                <time dateTime={row.original.submittedAt} title={`${date}, ${time}`}>
+                  {date}
+                  <span className="queue-time">, {time}</span>
+                </time>
+              </div>
+            </div>
+          );
+        },
       },
       {
         accessorKey: 'preferences',
@@ -138,15 +149,8 @@ export function ApplicationTable({
         ),
       },
       {
-        accessorKey: 'submittedAt',
-        header: 'Submitted',
-        cell: ({ getValue }) => (
-          <span className="small muted">{formatDate(getValue<string>(), timezone)}</span>
-        ),
-      },
-      {
         accessorKey: 'stage',
-        header: 'Internal stage',
+        header: 'Stage',
         cell: ({ getValue, row }) => (
           <span className={`badge ${getValue() === 'deliberation' ? 'green' : 'subtle'}`}>
             {stageLabel(row.original.stage, row.original.decisionStatus === 'published')}
@@ -155,36 +159,17 @@ export function ApplicationTable({
       },
       {
         id: 'progress',
-        header: 'Reviews',
-        cell: ({ row }) => (
+        header: 'Screening reviews',
+        cell: ({ row: { original: r } }) => (
           <div className="review-progress">
-            <span
-              className={row.original.completed === row.original.required ? 'complete-text' : ''}
-            >
-              {row.original.completed} / {row.original.required}
+            <span>
+              {r.completed} of {r.required} reviews
             </span>
-            <span className="progress-pips" aria-hidden="true">
-              {Array.from({ length: row.original.required }, (_, i) => (
-                <span key={i} className={i < row.original.completed ? 'filled' : ''} />
-              ))}
+            <span>
+              {r.reviewers.length
+                ? r.reviewers.map((reviewer) => reviewer.name).join(', ')
+                : 'Unassigned'}
             </span>
-          </div>
-        ),
-      },
-      {
-        id: 'reviewers',
-        header: 'Assigned reviewers',
-        cell: ({ row }) => (
-          <div className="reviewer-avatars">
-            {row.original.reviewers.map((r) => (
-              <span key={r.id} className="avatar small-avatar" title={r.name}>
-                {r.name
-                  .split(' ')
-                  .map((w) => w[0])
-                  .join('')}
-              </span>
-            ))}
-            {!row.original.reviewers.length && <span className="muted small">Unassigned</span>}
           </div>
         ),
       },
@@ -211,7 +196,7 @@ export function ApplicationTable({
           return (
             <Link className="row-action" href={action.href}>
               {action.label}
-              <ArrowUpRight size={14} />
+              <ChevronRight size={14} aria-hidden="true" />
             </Link>
           );
         },
@@ -222,12 +207,14 @@ export function ApplicationTable({
   const table = useReactTable({
     data,
     columns,
+    getRowId: (row) => row.id,
+    enableRowSelection: ({ original: row }) =>
+      !myReviews && !row.unlocked && row.stage === 'screening' && row.openSlots > 0,
     state: {
       columnVisibility: {
         task: myReviews,
         status: myReviews,
         progress: !myReviews,
-        reviewers: !myReviews,
         stage: !myReviews,
       },
     },
@@ -236,14 +223,22 @@ export function ApplicationTable({
     autoResetPageIndex: false,
   });
   const outstanding = total - queue.myCompleted;
+  const filterCount = [f.subteam, f.reviewer, f.stage, !myReviews && f.completion].filter(
+    Boolean,
+  ).length;
   return (
     <>
       <div className="page-heading">
         <div>
           <h1>
             {myReviews ? 'My reviews' : 'Applications'}
-            <span className="title-count">{total}</span>
+            <span className="title-count"> {total}</span>
           </h1>
+          <p className="heading-meta">
+            {myReviews
+              ? `${outstanding} remaining · ${queue.myCompleted} submitted`
+              : `Deadline ${deadline}`}
+          </p>
         </div>
         {queue.continueId && (
           <Link
@@ -254,30 +249,35 @@ export function ApplicationTable({
             }
           >
             {queue.continueInterview ? 'Continue interview' : 'Continue reviewing'}
-            <ArrowUpRight size={16} />
+            <ArrowRight size={16} />
           </Link>
         )}
       </div>
-      {myReviews ? (
-        <div className="attention-line">
-          <CircleCheck size={17} />
-          <span>
-            Work submitted for {queue.myCompleted} of {total} applications. {outstanding} remaining.
-          </span>
-        </div>
-      ) : (
-        <div className="view-tabs" role="navigation" aria-label="Application views">
-          {views.map((v) => (
-            <button
-              key={v.id}
-              aria-current={f.view === v.id ? 'page' : undefined}
-              onClick={() => set('view', v.id)}
-            >
-              {v.label}
-              <span>{queue.views[v.id]}</span>
-            </button>
-          ))}
-        </div>
+      {!myReviews && (
+        <>
+          <label className="mobile-view-select">
+            <span>Application view</span>
+            <select value={f.view} onChange={(event) => set('view', event.target.value)}>
+              {views.map((view) => (
+                <option key={view.id} value={view.id}>
+                  {view.label} ({queue.views[view.id]})
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="view-tabs" role="navigation" aria-label="Application views">
+            {views.map((v) => (
+              <button
+                key={v.id}
+                aria-current={f.view === v.id ? 'page' : undefined}
+                onClick={() => set('view', v.id)}
+              >
+                {v.label}
+                <span>{queue.views[v.id]}</span>
+              </button>
+            ))}
+          </div>
+        </>
       )}
       <div className="table-controls">
         <label className="search-input">
@@ -294,38 +294,6 @@ export function ApplicationTable({
             }}
           />
         </label>
-        <label>
-          <span className="sr-only">Subteam</span>
-          <select
-            aria-label="Filter by subteam"
-            value={f.subteam}
-            onChange={(e) => set('subteam', e.target.value)}
-          >
-            <option value="">All subteams</option>
-            {subteams.map((s) => (
-              <option value={s.id} key={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {!myReviews && (
-          <label>
-            <span className="sr-only">Reviewer</span>
-            <select
-              aria-label="Filter by reviewer"
-              value={f.reviewer}
-              onChange={(e) => set('reviewer', e.target.value)}
-            >
-              <option value="">All reviewers</option>
-              {queue.staff.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         {myReviews && (
           <label>
             <span className="sr-only">My progress</span>
@@ -336,93 +304,118 @@ export function ApplicationTable({
             </select>
           </label>
         )}
-        <details className="filter-menu">
-          <summary>
-            <SlidersHorizontal size={16} />
-            More filters
-          </summary>
-          <div className="filter-panel">
-            <label>
-              Internal stage
-              <select value={f.stage} onChange={(e) => set('stage', e.target.value)}>
-                <option value="">All stages</option>
-                <option value="screening">Screening</option>
-                <option value="deliberation">Screening complete</option>
-                <option value="interview">Interview</option>
-                <option value="decision_ready">Decision ready</option>
-                {!myReviews && <option value="published">Published</option>}
-              </select>
-            </label>
-            {!myReviews && (
-              <label>
-                Review completion
-                <select value={f.completion} onChange={(e) => set('completion', e.target.value)}>
-                  <option value="">All reviews</option>
-                  <option value="complete">Complete</option>
-                  <option value="incomplete">Incomplete</option>
-                </select>
-              </label>
-            )}
-          </div>
-        </details>
+        <button
+          className="filter-toggle"
+          type="button"
+          aria-expanded={filtersOpen}
+          aria-controls="queue-filters"
+          onClick={() => setFiltersOpen(!filtersOpen)}
+        >
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          Filters{filterCount > 0 && <span className="filter-count">{filterCount}</span>}
+        </button>
         <label className="sort-control">
           <span className="sr-only">Sort applications</span>
-          <select
-            aria-label="Sort applications"
-            value={f.sort}
-            onChange={(e) => set('sort', e.target.value)}
-          >
+          <select value={f.sort} onChange={(e) => set('sort', e.target.value)}>
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
             <option value="name">Name A–Z</option>
           </select>
         </label>
+        <div id="queue-filters" className="filter-panel" hidden={!filtersOpen}>
+          <label>
+            Subteam
+            <select
+              aria-label="Filter by subteam"
+              value={f.subteam}
+              onChange={(e) => set('subteam', e.target.value)}
+            >
+              <option value="">All subteams</option>
+              {subteams.map((s) => (
+                <option value={s.id} key={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!myReviews && (
+            <label>
+              Reviewer
+              <select
+                aria-label="Filter by reviewer"
+                value={f.reviewer}
+                onChange={(e) => set('reviewer', e.target.value)}
+              >
+                <option value="">All reviewers</option>
+                {queue.staff.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            Internal stage
+            <select value={f.stage} onChange={(e) => set('stage', e.target.value)}>
+              <option value="">All stages</option>
+              <option value="screening">Screening</option>
+              <option value="deliberation">Screening complete</option>
+              <option value="interview">Interview</option>
+              <option value="decision_ready">Decision ready</option>
+              {!myReviews && <option value="published">Published</option>}
+            </select>
+          </label>
+          {!myReviews && (
+            <label>
+              Review completion
+              <select value={f.completion} onChange={(e) => set('completion', e.target.value)}>
+                <option value="">All reviews</option>
+                <option value="complete">Complete</option>
+                <option value="incomplete">Incomplete</option>
+              </select>
+            </label>
+          )}
+        </div>
       </div>
       {!myReviews && total > 0 && (
         <ScreeningAssignments
           key={params}
           orgId={orgId}
           cycleId={cycleId}
-          hasRows={data.length > 0}
+          selectionCount={
+            table.getSelectedRowModel().rows.filter((row) => row.getCanSelect()).length
+          }
         />
       )}
       {data.length ? (
-        <div className="table-scroll" role="region" aria-label="Application queue" tabIndex={0}>
-          <table>
+        <div
+          className="table-scroll queue-table"
+          role="region"
+          aria-label="Application queue"
+          tabIndex={0}
+        >
+          <table role="table">
             {table.getHeaderGroups().map((group) => (
-              <thead key={group.id}>
-                <tr>
-                  {!myReviews && <th scope="col">Select</th>}
+              <thead key={group.id} role="rowgroup">
+                <tr role="row">
                   {group.headers.map((h) => (
-                    <th key={h.id}>{flexRender(h.column.columnDef.header, h.getContext())}</th>
+                    <th key={h.id} data-column={h.id} role="columnheader" scope="col">
+                      {flexRender(h.column.columnDef.header, h.getContext())}
+                    </th>
                   ))}
                 </tr>
               </thead>
             ))}
-            <tbody>
+            <tbody role="rowgroup">
               {table.getRowModel().rows.map((row) => (
-                <tr key={row.original.id}>
-                  {!myReviews && (
-                    <td>
-                      {!row.original.unlocked &&
-                        row.original.stage === 'screening' &&
-                        row.original.openSlots > 0 && (
-                          <label className="screening-select">
-                            <input
-                              type="checkbox"
-                              form="screening-selection"
-                              name="applicationId"
-                              value={row.original.id}
-                            />
-                            <span className="sr-only">
-                              Select {row.original.name} for screening
-                            </span>
-                          </label>
-                        )}
-                    </td>
-                  )}
+                <tr
+                  key={row.original.id}
+                  role="row"
+                  data-selected={(row.getCanSelect() && row.getIsSelected()) || undefined}
+                >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id}>
+                    <td key={cell.id} role="cell" data-column={cell.column.id}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}
@@ -455,34 +448,36 @@ export function ApplicationTable({
           )}
         </Empty>
       )}
-      <div className="table-footer">
-        <span aria-live="polite">
-          {filtered
-            ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, filtered)} of ${filtered} applications`
-            : '0 applications'}
-        </span>
-        <div>
-          <button
-            className="icon-button"
-            aria-label="Previous page"
-            disabled={page === 1 || pending}
-            onClick={() => set('page', String(page - 1))}
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <span>
-            Page {page} of {pages}
+      {filtered > 0 && (
+        <div className="table-footer">
+          <span aria-live="polite">
+            {filtered
+              ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, filtered)} of ${filtered} applications`
+              : '0 applications'}
           </span>
-          <button
-            className="icon-button"
-            aria-label="Next page"
-            disabled={page === pages || pending}
-            onClick={() => set('page', String(page + 1))}
-          >
-            <ChevronRight size={18} />
-          </button>
+          <div>
+            <button
+              className="icon-button"
+              aria-label="Previous page"
+              disabled={page === 1 || pending}
+              onClick={() => set('page', String(page - 1))}
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <span>
+              Page {page} of {pages}
+            </span>
+            <button
+              className="icon-button"
+              aria-label="Next page"
+              disabled={page === pages || pending}
+              onClick={() => set('page', String(page + 1))}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

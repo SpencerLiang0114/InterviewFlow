@@ -5,6 +5,8 @@ import { ownCycleApplication } from '@/modules/applications/service';
 import { acceptingApplications } from '@/lib/domain';
 import { StartApplication } from '@/components/start-application';
 import { PublicHeader } from '@/components/public-header';
+export const metadata = { title: 'Start application' };
+
 export default async function Apply({
   params,
 }: {

@@ -12,6 +12,8 @@ import { ownCodingQuestions } from '@/modules/coding/service';
 import { applicantRoomVersion } from '@/modules/coding/room-version';
 import { requireIdentity } from '@/modules/identity/service';
 
+export const metadata = { title: 'Interview room' };
+
 export default async function CodingWorkspace({
   params,
   searchParams,
@@ -47,7 +49,7 @@ export default async function CodingWorkspace({
           version={applicantRoomVersion(room.data, questions)}
         />
         {!q ? (
-          <section className="cycle-section">
+          <section className="room-waiting">
             <h1>Interview room</h1>
             <p role="status">Waiting for your interviewer to release a question.</p>
           </section>
@@ -66,8 +68,13 @@ export default async function CodingWorkspace({
                 ))}
               </nav>
             )}
+            <nav className="coding-jumps" aria-label="Interview sections">
+              <a href="#interview-question">Question</a>
+              <a href="#source-heading">Source code</a>
+              <a href="#results-heading">Results</a>
+            </nav>
             <div className="coding-layout">
-              <article className="coding-problem">
+              <article className="coding-problem" id="interview-question">
                 <p className="small muted">Interview question · Version {q.question_revision}</p>
                 <CodingPromptDetails question={q} titleAs="h1" />
               </article>

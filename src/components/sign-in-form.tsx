@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { sendCode, verifyCode } from '@/modules/identity/actions';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ export function SignInForm({ next }: { next: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const router = useRouter();
+  const emailField = useRef<HTMLInputElement>(null);
   return (
     <form
       className="auth-form"
@@ -34,21 +35,25 @@ export function SignInForm({ next }: { next: string }) {
         }
       }}
     >
-      <label htmlFor="email">Email address</label>
-      <input
-        id="email"
-        type="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        autoComplete="email"
-        required
-        readOnly={sent}
-        placeholder="you@example.com"
-      />
-      {sent && (
+      <h1>{sent ? 'Check your email' : 'Sign in'}</h1>
+      {!sent ? (
+        <div className="auth-field">
+          <label htmlFor="email">Email address</label>
+          <input
+            ref={emailField}
+            id="email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+            placeholder="you@example.com"
+          />
+        </div>
+      ) : (
         <>
-          <p className="notice" role="status">
-            Check {email} for a sign-in code.
+          <p className="muted" role="status">
+            We sent a six-digit code to <strong>{email}</strong>.
           </p>
           <label htmlFor="code">Six-digit code</label>
           <input
@@ -80,6 +85,7 @@ export function SignInForm({ next }: { next: string }) {
             setSent(false);
             setCode('');
             setError('');
+            requestAnimationFrame(() => emailField.current?.focus());
           }}
         >
           Use a different email

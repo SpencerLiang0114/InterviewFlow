@@ -34,6 +34,8 @@ const failures: Record<string, string> = {
 
 type Notification = Database['public']['Functions']['list_notification_status']['Returns'][number];
 
+export const metadata = { title: 'Notifications' };
+
 export default async function NotificationsPage({
   searchParams,
 }: {
@@ -74,45 +76,45 @@ export default async function NotificationsPage({
       cycleId={cycle?.id}
       name={ctx.membership.display_name}
       role={ctx.membership.role}
+      scopeValue={staff ? 'staff' : cycle?.id}
+      scopeLabel="Notification scope"
+      cycleOptions={[
+        ...cycles
+          .filter((item) => item.state !== 'draft')
+          .map((item) => ({
+            value: item.id,
+            label: item.title,
+            href: staffHref(path, { org: ctx.org.id, cycle: item.id }),
+          })),
+        {
+          value: 'staff',
+          label: 'Staff invitations',
+          href: staffHref(path, { org: ctx.org.id, scope: 'staff' }),
+        },
+      ]}
       tab="notifications"
     >
       <div className="cycle-management">
         <header className="management-heading">
           <h1>Notifications</h1>
         </header>
-        <nav className="org-switcher" aria-label="Notification scope">
-          {cycles
-            .filter((item) => item.state !== 'draft')
-            .map((item) => (
-              <Link
-                key={item.id}
-                href={staffHref(path, { org: ctx.org.id, cycle: item.id })}
-                aria-current={!staff && item.id === cycle?.id ? 'page' : undefined}
-              >
-                {item.title}
-              </Link>
-            ))}
-          <Link
-            href={staffHref(path, { org: ctx.org.id, scope: 'staff' })}
-            aria-current={staff ? 'page' : undefined}
-          >
-            Staff invitations
-          </Link>
-        </nav>
+
         {rows.length ? (
-          <ul className="decision-preview-list cycle-section">
+          <ul className="notification-list">
             {rows.slice(0, pageSize).map((row) => {
               const labelId = `notification-${row.id}`;
               return (
                 <li key={row.id}>
-                  <h2 id={labelId} className="text-base">
-                    {row.recipient}
-                  </h2>
+                  <div className="notification-heading">
+                    <h2 id={labelId}>{row.recipient}</h2>
+                    <span className="badge" role="status">
+                      {statuses[row.status]}
+                    </span>
+                  </div>
                   <p className="small muted">
                     {kinds[row.kind]}
                     {row.decision_version && ` · Version ${row.decision_version}`}
                   </p>
-                  <p aria-live="polite">{statuses[row.status]}</p>
                   <p className="small muted">
                     Event ID <code>{row.id}</code>
                   </p>

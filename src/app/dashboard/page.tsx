@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowUpRight, FileText } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { ownDashboard } from '@/modules/applications/service';
 import { PublicHeader } from '@/components/public-header';
 import { Empty } from '@/components/states';
@@ -15,45 +15,61 @@ function statusLabel(application: DashboardApplication) {
   return application.interviewOpen ? 'Interview open' : 'Received';
 }
 
+function priority(application: DashboardApplication) {
+  if (application.interviewOpen) return 0;
+  if (application.lifecycle === 'draft' && application.accepting) return 1;
+  return 2;
+}
+
+export const metadata = { title: 'My applications' };
+
 export default async function Dashboard() {
   const data = await ownDashboard();
   return (
     <>
-      <PublicHeader />
+      <PublicHeader applicationsCurrent />
       <main id="main" className="dashboard">
-        <div className="page-heading">
+        <header className="page-heading">
           <div>
             <h1>My applications</h1>
+            <p className="heading-meta">{data.email}</p>
           </div>
           <form action={signOut}>
             <button className="text-button">Sign out</button>
           </form>
-        </div>
-        <p className="small muted">Signed in as {data.email}</p>
+        </header>
         <div className="application-list">
           {data.applications.length ? (
-            data.applications.map((a) => (
-              <div key={a.id} className="application-list-row">
-                <Link href={`/applications/${a.id}`} className="application-summary">
-                  <FileText size={22} />
-                  <div>
-                    <h2>{a.title}</h2>
-                    <p className="muted">{a.organization}</p>
-                  </div>
-                  <span
-                    className={`badge ${a.lifecycle === 'submitted' && (!a.outcome || a.outcome === 'accepted') ? 'green' : ''}`}
-                  >
-                    {statusLabel(a)}
-                  </span>
-                  <ArrowUpRight size={18} />
-                </Link>
-                {a.interviewOpen && (
-                  <Link className="button secondary" href={`/applications/${a.id}/coding`}>
-                    Enter interview room
+            data.applications
+              .toSorted((a, b) => priority(a) - priority(b))
+              .map((a) => (
+                <article key={a.id} className="application-list-row">
+                  <Link href={`/applications/${a.id}`} className="application-summary">
+                    <div>
+                      <p>{a.organization}</p>
+                      <h2>{a.title}</h2>
+                    </div>
+                    <span className={`badge ${a.interviewOpen || a.outcome ? 'green' : ''}`}>
+                      {statusLabel(a)}
+                    </span>
+                    <span className="application-action">
+                      {a.lifecycle === 'draft'
+                        ? a.accepting
+                          ? 'Continue draft'
+                          : 'View draft'
+                        : a.outcome
+                          ? 'Read decision'
+                          : 'View submission'}
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </span>
                   </Link>
-                )}
-              </div>
-            ))
+                  {a.interviewOpen && (
+                    <Link className="button" href={`/applications/${a.id}/coding`}>
+                      Enter interview room
+                    </Link>
+                  )}
+                </article>
+              ))
           ) : (
             <Empty title="No applications yet">
               Open your team’s recruitment link to start an application.

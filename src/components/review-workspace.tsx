@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -61,6 +61,15 @@ export function ReviewWorkspace({
   const { queue, myReviews: isMyQueue } = data;
   const missing = Math.max(0, queue.row.required - (data.screening?.length ?? 0));
   const { previousId, nextId, nextReviewId } = queue;
+  const rail = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = rail.current;
+    const current = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (list && current && current.offsetTop + current.offsetHeight > list.clientHeight) {
+      list.scrollTop = current.offsetTop - list.clientHeight / 2;
+    }
+  }, [data.application.id]);
+
   const navigate = async (id: string | null) => {
     if (!id || busy) return;
     if (canReview && !locked && !(await saver.flush())) return;
@@ -93,6 +102,20 @@ export function ReviewWorkspace({
     setContent(v);
     saver.change(v);
   };
+  const manageScreening = data.screening && !data.unlockedAt && queue.row.stage === 'screening';
+  const recordLinks = (
+    <nav className="record-index" aria-label="Application sections">
+      <h2>In this application</h2>
+      <a href="#application-answers">Responses</a>
+      {manageScreening && <a href="#manage-screening">Screening assignments</a>}
+      {data.interview && <a href="#interview-heading">Interview</a>}
+      {data.decision !== undefined && <a href="#decision">Draft decision</a>}
+      <a className="discussion-shortcut" href="#application-discussion">
+        Discussion
+      </a>
+      <a href="#application-activity">Application activity</a>
+    </nav>
+  );
   const evaluation = (
     <section className="evaluation-panel" aria-label="My review">
       <div className="evaluation-heading">
@@ -113,7 +136,7 @@ export function ReviewWorkspace({
               </span>
             </div>
           ) : (
-            <SaveStatus state={saver.state} retry={() => void saver.flush()} />
+            <SaveStatus state={saver.state} timezone={timezone} retry={() => void saver.flush()} />
           )}
           <form
             id="review-form"
@@ -248,10 +271,10 @@ export function ReviewWorkspace({
     </section>
   );
   const discussion = (
-    <section className="discussion-panel" aria-label="Discussion">
+    <section className="discussion-panel" id="application-discussion" aria-label="Discussion">
       <div className="panel-heading">
         <MessageSquare size={18} />
-        <h2>Independent perspectives</h2>
+        <h2>Submitted screening reviews</h2>
       </div>
       {data.peers.length ? (
         <div className="peer-grid">
@@ -348,7 +371,7 @@ export function ReviewWorkspace({
           </select>
         </label>
         {canReview && !locked && (
-          <SaveStatus state={saver.state} retry={() => void saver.flush()} />
+          <SaveStatus state={saver.state} timezone={timezone} retry={() => void saver.flush()} />
         )}
       </section>
       <nav className="focus-tabs" aria-label="Review sections">
@@ -367,14 +390,18 @@ export function ReviewWorkspace({
           </button>
         ))}
       </nav>
-      <main id="main" tabIndex={-1} className={`focus-grid tab-${tab}`}>
+      <main
+        id="main"
+        tabIndex={-1}
+        className={`focus-grid tab-${tab} ${canReview ? 'with-evaluation' : 'with-index'}`}
+      >
         {tab !== 'application' && (
           <h1 className="mobile-section-title sr-only">
             {tab === 'review' ? 'Review' : 'Discussion'} for{' '}
             {data.application.snapshot.preferred_name}
           </h1>
         )}
-        <aside className="assignment-rail">
+        <aside className="assignment-rail" aria-label="Application queue">
           <div className="rail-heading">
             <h2>{isMyQueue ? 'My queue' : 'Applications'}</h2>
             <p>
@@ -383,7 +410,7 @@ export function ReviewWorkspace({
                 : `${queue.row.completed} of ${queue.row.required} screening reviews submitted`}
             </p>
           </div>
-          <div className="rail-list">
+          <div className="rail-list" ref={rail}>
             {queue.rows.map((r) => (
               <button
                 key={r.id}
@@ -414,14 +441,13 @@ export function ReviewWorkspace({
             </span>
             <span>Submitted {formatDate(data.application.submittedAt, timezone)}</span>
           </div>
-          <a className="small" href="#application-activity">
-            Application activity
-          </a>
           <ApplicationDocument
             snapshot={data.application.snapshot}
             applicationId={data.application.id}
-          />
-          {data.screening && !data.unlockedAt && queue.row.stage === 'screening' && (
+          >
+            {recordLinks}
+          </ApplicationDocument>
+          {manageScreening && data.screening && (
             <section className="screening-management" aria-labelledby="manage-screening">
               <h2 id="manage-screening">Manage screening assignments</h2>
               <p role="status">
@@ -484,7 +510,11 @@ export function ReviewWorkspace({
           {activity}
           <div className="discussion-column">{discussion}</div>
         </div>
-        {canReview && <div className="evaluation-column">{evaluation}</div>}
+        {canReview ? (
+          <div className="evaluation-column">{evaluation}</div>
+        ) : (
+          <div className="record-rail">{recordLinks}</div>
+        )}
       </main>
     </div>
   );

@@ -10,6 +10,8 @@ import { staffHref, type SearchParams } from '@/lib/queue';
 
 const scope = z.object({ org: z.uuid(), cycle: z.uuid() });
 
+export const metadata = { title: 'Application review' };
+
 export default async function Review({
   params,
   searchParams,

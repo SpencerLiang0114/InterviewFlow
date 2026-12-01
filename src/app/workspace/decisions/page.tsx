@@ -22,6 +22,8 @@ type PreviewRow = {
   withdrawn: boolean;
 };
 
+export const metadata = { title: 'Decision preview' };
+
 export default async function DecisionsPage({
   searchParams,
 }: {
@@ -64,6 +66,13 @@ export default async function DecisionsPage({
       organizations={ctx.organizations}
       cycle={cycle?.title ?? 'No recruitment cycle'}
       cycleId={cycle?.id}
+      cycleOptions={cycles
+        .filter((item) => item.state !== 'draft')
+        .map((item) => ({
+          value: item.id,
+          label: item.title,
+          href: staffHref(path, { org: ctx.org.id, cycle: item.id }),
+        }))}
       name={ctx.membership.display_name}
       role={ctx.membership.role}
       tab="decisions"
@@ -72,26 +81,14 @@ export default async function DecisionsPage({
         <header className="management-heading">
           <h1>Decision preview</h1>
         </header>
-        <nav className="org-switcher" aria-label="Recruitment cycles">
-          {cycles
-            .filter((item) => item.state !== 'draft')
-            .map((item) => (
-              <Link
-                key={item.id}
-                href={staffHref(path, { org: ctx.org.id, cycle: item.id })}
-                aria-current={item.id === cycle?.id ? 'page' : undefined}
-              >
-                {item.title}
-              </Link>
-            ))}
-        </nav>
+
         {available ? (
           <>
-            <search className="cycle-section" aria-label="Decision filters">
+            <search className="decision-filters" aria-label="Decision filters">
               <form action={path} method="get">
                 <input type="hidden" name="org" value={ctx.org.id} />
                 <input type="hidden" name="cycle" value={cycle.id} />
-                <div className="cycle-metadata">
+                <div className="decision-filter-fields">
                   <div className="field">
                     <label htmlFor="preview-outcome">Outcome</label>
                     <select id="preview-outcome" name="outcome" defaultValue={outcome}>
@@ -120,12 +117,26 @@ export default async function DecisionsPage({
                 </Button>
               </form>
             </search>
+            {rows.length === 0 && (
+              <Empty
+                title={outcome || subteam ? 'No decisions match these filters' : 'No decisions yet'}
+              >
+                {outcome || subteam ? (
+                  <Link className="text-button" href={staffHref(path, scope)}>
+                    Clear filters
+                  </Link>
+                ) : (
+                  'Decision drafts appear here when an application reaches the decision stage.'
+                )}
+              </Empty>
+            )}
             {[
               { heading: 'Ready to publish', rows: ready, selectable: true },
               { heading: 'Needs attention', rows: blocked },
-              ...(published.length ? [{ heading: 'Published', rows: published }] : []),
+              { heading: 'Published', rows: published },
             ].map((group) => {
-              const list = group.rows.length ? (
+              if (!group.selectable && !group.rows.length) return null;
+              const list = (
                 <ul className="decision-preview-list">
                   {group.rows.map((row) => (
                     <li
@@ -182,30 +193,28 @@ export default async function DecisionsPage({
                     </li>
                   ))}
                 </ul>
-              ) : (
-                <p className="muted small">No matching decisions.</p>
               );
+              if (group.selectable)
+                return (
+                  <DecisionPublication
+                    key={`${cycle.id}:${outcome}:${subteam}`}
+                    cycleId={cycle.id}
+                    readyCount={ready.length}
+                    reloadHref={staffHref(path, p)}
+                  >
+                    {list}
+                  </DecisionPublication>
+                );
               return (
                 <section
                   className="cycle-section decision-preview"
                   key={group.heading}
                   aria-label={group.heading}
                 >
-                  <h2 id={group.selectable ? 'ready-decisions-heading' : undefined}>
+                  <h2>
                     {group.heading} ({group.rows.length})
                   </h2>
-                  {group.selectable ? (
-                    <DecisionPublication
-                      key={`${cycle.id}:${outcome}:${subteam}`}
-                      cycleId={cycle.id}
-                      hasReadyDecisions={ready.length > 0}
-                      reloadHref={staffHref(path, p)}
-                    >
-                      {list}
-                    </DecisionPublication>
-                  ) : (
-                    list
-                  )}
+                  {list}
                 </section>
               );
             })}

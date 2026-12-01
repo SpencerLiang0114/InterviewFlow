@@ -63,7 +63,7 @@ test('leads can retry a failed notification from the workspace', async ({ page }
       from public.staff_invitations i where e.invitation_id = i.id and i.email = ${email}`;
     expect(result.count).toBe(1);
     await page.getByRole('link', { name: 'Notifications' }).click();
-    await page.getByRole('link', { name: 'Staff invitations' }).click();
+    await page.getByRole('combobox', { name: 'Notification scope' }).selectOption('staff');
     const notification = page.getByRole('listitem').filter({ hasText: email });
     await expect(notification.getByText(/Event ID [a-f0-9-]{36}/)).toBeVisible();
     await expect(notification.getByText('Send failed', { exact: true })).toBeVisible();
@@ -530,7 +530,7 @@ test('real email OTP application through screening, staff discussion, and interv
   await lead.getByRole('button', { name: 'Back to applications' }).click();
   const decided = lead.getByRole('row', { name: new RegExp(applicantName) });
   await expect(decided.getByText('Decision ready')).toBeVisible();
-  await expect(decided.getByText('2 / 2')).toBeVisible();
+  await expect(decided.getByText('2 of 2 reviews')).toBeVisible();
 
   const receipt = await applicant.reload();
   expect(await receipt?.text()).not.toContain('PRIVATE_INTERVIEW_BROWSER_');
@@ -927,7 +927,9 @@ test('owner maintains the public profile and closes then archives a published cy
     'other-lead@example.test',
     `/workspace/cycles?org=${OTHER_ORG}&cycle=${OTHER_CYCLE}`,
   );
-  await expect(page.getByLabel('Title', { exact: true })).toHaveAttribute('readonly', '');
+  await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);
+  await page.getByText('Published cycle details', { exact: true }).click();
+  await expect(page.getByRole('definition').filter({ hasText: /^fall-2026$/ })).toBeVisible();
   const deadline = page.getByLabel('Deadline (UTC)', { exact: true });
   const extended = new Date(Date.parse(`${await deadline.inputValue()}:00Z`) + 86400000)
     .toISOString()
@@ -1053,11 +1055,12 @@ test('connected M2 journey configures, invites, assigns, replaces, reviews and d
   const projectField = (await page.getByLabel('Project title').getAttribute('id'))!;
   await page.getByText('Reviewer rubric preview', { exact: true }).click();
   await page.getByLabel('Assessment', { exact: true }).selectOption('3');
-  await expect(
-    page
-      .locator('.cycle-preview')
-      .getByText('Explains how feedback shaped the change.', { exact: true }),
-  ).toHaveCount(0);
+  const levelGuide = page
+    .getByRole('region', { name: 'Preview and publish' })
+    .getByText('Explains how feedback shaped the change.', { exact: true });
+  await expect(levelGuide).toBeHidden();
+  await page.getByText('Rating guide', { exact: true }).click();
+  await expect(levelGuide).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
@@ -1067,10 +1070,13 @@ test('connected M2 journey configures, invites, assigns, replaces, reviews and d
   await page.getByRole('button', { name: 'Publish cycle' }).click();
   await expect(page.getByText('Cycle published. Applications are open.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'View public cycle' })).toHaveAttribute('href', path);
-  await expect(page.getByLabel('Title', { exact: true })).toHaveAttribute('readonly', '');
+  await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);
+  await page.getByText('Published cycle details', { exact: true }).click();
+  await expect(page.getByRole('definition').filter({ hasText: slug })).toBeVisible();
   const cycle = new URL(page.url()).searchParams.get('cycle')!;
   const reviewerContexts = await Promise.all(Array.from({ length: 3 }, () => browser.newContext()));
   const reviewers = await Promise.all(reviewerContexts.map((context) => context.newPage()));
+  await page.getByText('Menu', { exact: true }).click();
   await page.getByRole('link', { name: 'Staff', exact: true }).click();
   for (const [index, reviewer] of reviewers.entries()) {
     const email = `reviewer${index + 1}@example.test`;
@@ -1086,7 +1092,8 @@ test('connected M2 journey configures, invites, assigns, replaces, reviews and d
     await expect(reviewer).toHaveURL(`/workspace?org=${organization}&cycle=${cycle}&tab=reviews`);
   }
   await applicant.goto(path);
-  await expect(applicant.getByRole('heading', { name: title })).toBeVisible();
+  await expect(applicant.getByRole('heading', { name: 'M2 Studio' })).toBeVisible();
+  await expect(applicant.getByText(title, { exact: true })).toBeVisible();
   await expect(applicant.getByText('Applications open', { exact: true })).toBeVisible();
   expect(await applicant.content()).not.toContain('Strong iteration');
   const applicantName = 'Sam Studio';
@@ -1220,6 +1227,7 @@ test('staff directory confirms revocation and another owner can restore an owner
     signIn(owner, 'lead@example.test', `/workspace?org=${ORG}`),
     signIn(reviewer, 'reviewer8@example.test', `/review/${app}`),
   ]);
+  await owner.getByText('Menu', { exact: true }).click();
   await owner.getByRole('link', { name: 'Staff', exact: true }).click();
   await expect(owner.getByRole('heading', { name: 'Staff directory' })).toBeVisible();
   expect(
@@ -1234,6 +1242,7 @@ test('staff directory confirms revocation and another owner can restore an owner
   await expect(ownerRow.getByRole('button', { name: 'Deactivate' })).toHaveCount(0);
   const reviewerRow = member(owner, reviewerNames[7]);
   await fillReview(reviewer, 'Saved before staff deactivation');
+  await reviewerRow.locator('summary').click();
   await reviewerRow.getByRole('button', { name: 'Deactivate', exact: true }).click();
   await expect(
     reviewerRow.getByText(/immediately removes workspace access and revokes review assignments/),
@@ -1256,10 +1265,12 @@ test('staff directory confirms revocation and another owner can restore an owner
   ).toHaveCount(0);
 
   const backupRow = member(owner, reviewerNames[6]);
+  await backupRow.locator('summary').click();
   await backupRow.getByRole('combobox').selectOption('owner');
   await backupRow.getByRole('button', { name: 'Save role' }).click();
   await expect(backupRow.getByText('owner · Active')).toBeVisible();
   await signIn(backup, 'reviewer7@example.test', directory);
+  await ownerRow.locator('summary').click();
   await expect(ownerRow.getByText(/another owner can restore your owner access/)).toBeVisible();
   await ownerRow.getByRole('button', { name: 'Deactivate', exact: true }).click();
   await ownerRow.getByRole('button', { name: 'Confirm deactivation' }).click();
@@ -1269,6 +1280,7 @@ test('staff directory confirms revocation and another owner can restore an owner
   await backup.reload();
   const inactiveOwner = member(backup, 'Ellis Morgan');
   await expect(inactiveOwner.getByText('owner · Inactive')).toBeVisible();
+  await inactiveOwner.locator('summary').click();
   await inactiveOwner.getByRole('button', { name: 'Reactivate' }).click();
   await expect(inactiveOwner.getByText('owner · Active')).toBeVisible();
   await owner.reload();
@@ -1339,22 +1351,19 @@ test('staff keeps the selected organization and cycle through queues and Back', 
   }
 
   const workspace = (org: string, cycle: string) => `/workspace?org=${org}&cycle=${cycle}`;
-  const pickOrg = page.getByRole('navigation', { name: 'Your organizations' });
-  const pickCycle = page.getByRole('navigation', { name: 'Recruitment cycles' });
+  const pickOrg = page.getByRole('combobox', { name: 'Organization', exact: true });
+  const pickCycle = page.getByRole('combobox', { name: 'Recruitment cycle', exact: true });
   const rowLink = page.getByRole('table').getByRole('link', { name: new RegExp(name) });
   await signIn(page, 'lead@example.test', workspace(ORG, CYCLE));
-  await expect(pickOrg.getByRole('link', { name: 'Fieldwork Collective' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(pickOrg).toHaveValue(ORG);
   await expect(rowLink).toHaveAttribute('href', new RegExp(`/review/${currentApp}\\?`));
-  await pickOrg.getByRole('link', { name: 'Lantern Lab' }).click();
+  await pickOrg.selectOption(OTHER_ORG);
   await expect(page).toHaveURL(workspace(OTHER_ORG, OTHER_CYCLE));
   await expect(rowLink).toHaveAttribute('href', new RegExp(`/review/${lanternApp}\\?`));
   await page.goBack();
   await expect(page).toHaveURL(workspace(ORG, CYCLE));
 
-  await pickCycle.getByRole('link', { name: /Archived Tokyo cycle/ }).click();
+  await pickCycle.selectOption(archived);
   await expect(page).toHaveURL(workspace(ORG, archived));
   await expect(page.getByText('Deadline Jul 1, 2028, 8:30 AM GMT+9')).toBeVisible();
   await expect(rowLink.locator('../..')).toContainText('Jun 2, 2028, 8:15 AM GMT+9');
@@ -1385,14 +1394,14 @@ test('staff keeps the selected organization and cycle through queues and Back', 
   await expect(page).toHaveURL(filtered);
   await expect(rowLink).toBeVisible();
 
-  await pickCycle.getByRole('link', { name: /Closed Tokyo cycle/ }).click();
+  await pickCycle.selectOption(closed);
   await expect(page).toHaveURL(`${workspace(ORG, closed)}&tab=reviews`);
   await expect(page.getByRole('link', { name: 'View applications for this cycle' })).toBeVisible();
-  await pickCycle.getByRole('link', { name: /Private Tokyo draft/ }).click();
+  await pickCycle.selectOption(unpublished);
   await page.getByRole('link', { name: 'Edit or publish draft' }).click();
   await expect(page).toHaveURL(`/workspace/cycles?org=${ORG}&cycle=${unpublished}`);
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Private Tokyo draft');
-  await pickOrg.getByRole('link', { name: 'Empty Test Team' }).click();
+  await pickOrg.selectOption(emptyOrg);
   await expect(page).toHaveURL(`/workspace/cycles?org=${emptyOrg}`);
   await expect(page.getByRole('link', { name: 'Create draft', exact: true })).toHaveAttribute(
     'href',
@@ -1404,7 +1413,7 @@ test('staff keeps the selected organization and cycle through queues and Back', 
     `/workspace/cycles?org=${emptyOrg}&cycle=new`,
   );
   await page.getByRole('link', { name: 'Cycles & profile' }).click();
-  await pickOrg.getByRole('link', { name: 'Reviewer Only Team' }).click();
+  await pickOrg.selectOption(reviewerOrg);
   await expect(page).toHaveURL(`/workspace?org=${reviewerOrg}&tab=reviews`);
   await expect(page.getByRole('link', { name: 'Cycles & profile' })).toHaveCount(0);
   await expect(
@@ -1458,6 +1467,7 @@ test('deep queue pages retain filters and navigate across page boundaries', asyn
   const workspace = `/workspace?org=${ORG}&cycle=${cycle}`;
   await signIn(page, 'lead@example.test', workspace);
 
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('combobox', { name: 'Filter by subteam' }).selectOption('build');
   await expect(page.getByText('1–50 of 526 applications')).toBeVisible();
   await page.getByRole('combobox', { name: 'Filter by reviewer' }).selectOption(id('reviewer:1'));
