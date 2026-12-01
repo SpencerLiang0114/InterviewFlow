@@ -9,7 +9,11 @@ const verdictLabel: Record<JudgeResult['verdict'], string> = {
   timeout: 'Time limit exceeded',
 };
 
-export function CodingFeedback({ run }: { run: CodingRun }) {
+export function CodingFeedback({
+  run,
+}: {
+  run: Pick<CodingRun, 'mode' | 'status' | 'result' | 'language'>;
+}) {
   const result = run.result;
   const label = run.mode === 'examples' ? 'Example run' : 'Submission';
   const status = {

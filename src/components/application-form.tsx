@@ -10,7 +10,7 @@ import {
   type Question,
   type Subteam,
 } from '@/lib/domain';
-import { saveApplication, submitApplication, loadApplicationDraft } from '@/app/actions';
+import { saveApplication, submitApplication, loadApplicationDraft } from '@/modules/applications/actions';
 import { useAutosave } from '@/hooks/use-autosave';
 import { SaveStatus, Conflict } from '@/components/save-status';
 import { ApplicationDocument } from '@/components/application-document';

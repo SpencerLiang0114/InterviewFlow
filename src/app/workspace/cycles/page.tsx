@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
-import { staffContext } from '@/modules/reviews/service';
+import { staffContext } from '@/modules/workspace/context';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { Denied } from '@/components/states';
 import { CycleEditor, OrganizationEditor } from '@/components/cycle-editor';

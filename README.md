@@ -4,6 +4,14 @@ InterviewFlow is a recruitment workspace for student teams. Applicants sign in w
 
 The app uses Next.js App Router, React, and TypeScript. Supabase provides PostgreSQL, row-level access policies, private file storage, and email one-time passwords (OTP).
 
+## Architecture
+
+InterviewFlow runs as a modular monolith with two background workers. The Next.js app owns the browser-facing workflows. PostgreSQL enforces tenant access and queues receipts, invitations, and decision notices in the same transaction as the change that triggered them. The notification worker claims those events for delivery. The coding judge claims grading jobs and runs them in Docker.
+
+- **Feature modules** in `src/modules` own their Server Actions and shared queries. Pages compose features, and interactive components import actions from the owning module. ESLint checks this dependency direction.
+- **Workspace access** resolves active memberships and recruitment cycles for staff pages. A server render shares its cookie-backed Supabase client and verified identity across features. Each new request checks the caller again.
+- **Live polling** uses authenticated, private GET endpoints. The room updates when an applicant joins or an interviewer assigns or releases a question. Grading polls return the run status and result. These reads can proceed while a form submission is in flight.
+
 ## Run locally
 
 The current pilot runs on your machine. Use Node.js 24 or later, pnpm 10.32.1, and a running Docker engine. These commands start local Supabase and serve InterviewFlow at [127.0.0.1:3000](http://127.0.0.1:3000).

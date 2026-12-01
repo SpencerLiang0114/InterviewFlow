@@ -1,4 +1,5 @@
-import 'server-only';
+'use server';
+
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { identity } from '@/modules/identity/service';

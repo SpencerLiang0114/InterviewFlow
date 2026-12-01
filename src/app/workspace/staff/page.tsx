@@ -1,4 +1,4 @@
-import { staffCycleContext } from '@/modules/reviews/service';
+import { staffCycleContext } from '@/modules/workspace/context';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { MembershipControls } from '@/components/membership-controls';
 import { StaffInvitations } from '@/components/staff-invitations';

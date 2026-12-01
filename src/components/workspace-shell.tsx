@@ -11,7 +11,7 @@ import {
   History,
 } from 'lucide-react';
 import { Brand } from '@/components/brand';
-import { signOut } from '@/app/actions';
+import { signOut } from '@/modules/identity/actions';
 import { staffHref } from '@/lib/queue';
 export function WorkspaceShell({
   children,

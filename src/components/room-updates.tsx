@@ -1,38 +1,48 @@
 'use client';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { enterRoom, roomVersion } from '@/modules/coding/actions';
+import { enterRoom } from '@/modules/coding/actions';
 
 export function RoomUpdates({
-  id,
+  applicationId,
   version,
   staff = false,
 }: {
-  id: string;
+  applicationId: string;
   version: string;
   staff?: boolean;
 }) {
   const router = useRouter();
+  const refreshIfChanged = useEffectEvent((next: string | null) => {
+    if (next !== version) router.refresh();
+  });
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const url = `/api/applications/${applicationId}/interview-room${staff ? '?view=staff' : ''}`;
     let timer: ReturnType<typeof setTimeout>;
     let entered = staff;
     async function poll() {
       try {
         if (!document.hidden && navigator.onLine) {
-          if (!entered) entered = await enterRoom(id);
-          if ((await roomVersion(id, staff)) !== version && active) router.refresh();
+          if (!entered) entered = await enterRoom(applicationId);
+          if (signal.aborted) return;
+          const response = await fetch(url, { cache: 'no-store', signal });
+          if (response.ok || response.status === 401 || response.status === 404) {
+            const next = response.ok ? (await response.json()).version : null;
+            if (!signal.aborted) refreshIfChanged(next);
+          }
         }
       } catch {
         /* Retry after reconnecting. */
       }
-      if (active) timer = setTimeout(poll, 3500);
+      if (!signal.aborted) timer = setTimeout(poll, 3500);
     }
     void poll();
     return () => {
-      active = false;
+      controller.abort();
       clearTimeout(timer);
     };
-  }, [id, version, staff, router]);
+  }, [applicationId, staff]);
   return null;
 }

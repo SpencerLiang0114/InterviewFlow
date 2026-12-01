@@ -22,7 +22,7 @@ import {
   type Subteam,
 } from '@/lib/domain';
 import { reviewHref, staffHref } from '@/lib/queue';
-import { saveReview, loadReviewDraft } from '@/app/actions';
+import { saveReview, loadReviewDraft } from '@/modules/reviews/actions';
 import { useAutosave } from '@/hooks/use-autosave';
 import { SaveStatus, Conflict } from '@/components/save-status';
 import { ReviewCriterion } from '@/components/review-criterion';

@@ -5,7 +5,7 @@ import { codingLanguage, type CodingLanguage } from './languages';
 import { failure } from '@/lib/action-error';
 import { identity } from '@/modules/identity/service';
 import { codingMode, type CodingMode } from './judge-model';
-import { readCodingRun, readSubmission } from './judge-service';
+import { readSubmission } from './judge-service';
 
 export async function startCodingRun(
   assignmentId: string,
@@ -37,19 +37,6 @@ export async function startCodingRun(
   });
   if (error) return failure(error);
   return { ok: true as const, runId: data };
-}
-
-export async function getCodingRun(runId: string) {
-  if (!z.uuid().safeParse(runId).success) return failure({ message: 'Coding run unavailable.' });
-  const { db, user } = await identity();
-  if (!user) return failure({ message: 'Sign in again to view the result.' });
-  try {
-    const run = await readCodingRun(db, { p_id: runId });
-    if (run) return { ok: true as const, run };
-  } catch {
-    return failure({ message: 'Coding results unavailable. Try again.' });
-  }
-  return failure({ message: 'Coding run unavailable.' });
 }
 
 export async function getCodingSubmission(assignmentId: string, questionId: string, id?: string) {

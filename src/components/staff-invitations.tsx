@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
-import { createStaffInvitation, revokeStaffInvitation } from '@/app/actions';
+import { createStaffInvitation, revokeStaffInvitation } from '@/modules/identity/invitation-actions';
 import { Button } from '@/components/ui/button';
 import type { listStaffInvitations } from '@/modules/identity/invitations';
 

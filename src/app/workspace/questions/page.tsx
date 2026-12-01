@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { BankQuestionForm } from '@/components/bank-question-form';
 import { Denied } from '@/components/states';
-import { staffCycleContext } from '@/modules/reviews/service';
+import { staffCycleContext } from '@/modules/workspace/context';
 import { listCodingQuestions } from '@/modules/coding/service';
 import { questionDefinition } from '@/modules/coding/model';
 import { staffHref, type SearchParams } from '@/lib/queue';

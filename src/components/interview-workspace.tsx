@@ -13,6 +13,7 @@ import { emptyReview, recommendations, type Criterion } from '@/lib/domain';
 import { InterviewSubmissions } from '@/components/interview-submissions';
 import { CodingPromptDetails } from '@/components/coding-prompt';
 import { RoomUpdates } from './room-updates';
+import { staffRoomVersion } from '@/modules/coding/room-version';
 import { releaseCodingQuestion } from '@/modules/coding/actions';
 import { AssignCodingQuestion } from '@/components/assign-coding-question';
 import { CloseAssignment } from '@/components/close-assignment';
@@ -172,12 +173,12 @@ export function InterviewWorkspace({
             <>
               <RoomUpdates
                 staff
-                id={assignment.id}
-                version={[
+                applicationId={applicationId}
+                version={staffRoomVersion(
                   assignment.id,
                   assignment.joinedAt,
-                  ...data.assignedQuestions.map((q) => q.question_id + (q.released_at ?? '')),
-                ].join('|')}
+                  data.assignedQuestions,
+                )}
               />
               <p aria-live="polite">
                 {assignment.joinedAt

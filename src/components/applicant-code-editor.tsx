@@ -12,10 +12,10 @@ import type { ReleasedQuestion } from '@/modules/coding/offline-kit';
 import { Code2, Play, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CodingFeedback } from '@/components/coding-feedback';
-import { getCodingRun, startCodingRun } from '@/modules/coding/judge-actions';
-import type { CodingMode, CodingRun } from '@/modules/coding/judge-model';
+import { startCodingRun } from '@/modules/coding/judge-actions';
+import type { CodingMode, CodingRun, CodingRunStatus } from '@/modules/coding/judge-model';
 
-type Watch = Pick<CodingRun, 'id' | 'mode'>;
+type Watch = Pick<CodingRun, 'id' | 'mode' | 'source' | 'language'>;
 
 function subscribeStorage(notify: () => void) {
   window.addEventListener('storage', notify);
@@ -34,12 +34,12 @@ export function ApplicantCodeEditor({
   userId,
   question,
   latest,
-  latestRuns = {},
+  otherSources,
 }: {
   userId: string;
   question: ReleasedQuestion;
   latest: CodingRun | null;
-  latestRuns?: Partial<Record<CodingLanguage, CodingRun | null>>;
+  otherSources: Partial<Record<CodingLanguage, string>>;
 }) {
   const options = languageOptions(question);
   const [language, setLanguage] = useState<CodingLanguage>(() =>
@@ -69,8 +69,7 @@ export function ApplicantCodeEditor({
   const source =
     edited[language] ??
     stored ??
-    latestRuns[language]?.source ??
-    (latest?.language === language ? latest.source : null) ??
+    (latest?.language === language ? latest.source : otherSources[language]) ??
     (options[language]?.starter_code || languageDefaults[language]);
   const [draftWarning, setDraftWarning] = useState('');
   const offline = useSyncExternalStore(
@@ -88,7 +87,7 @@ export function ApplicantCodeEditor({
     }
   }
   const gutter = useRef<HTMLPreElement>(null);
-  const [run, setRun] = useState(latest);
+  const [run, setRun] = useState<(Watch & CodingRunStatus) | null>(latest);
   const [watch, setWatch] = useState<Watch | null>(
     latest && (latest.status === 'queued' || latest.status === 'running') ? latest : null,
   );
@@ -98,27 +97,36 @@ export function ApplicantCodeEditor({
 
   useEffect(() => {
     if (!watch || readError) return;
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     let timer: ReturnType<typeof setTimeout>;
-    async function check(id: string) {
-      const response = await getCodingRun(id).catch(() => null);
-      if (cancelled) return;
-      if (!response?.ok) {
-        setReadError(
-          response?.error ?? 'Could not check the result. Check your connection and try again.',
-        );
-        return;
-      }
-      setRun(response.run);
-      if (response.run.status === 'queued' || response.run.status === 'running') {
-        timer = setTimeout(() => void check(id), 1200);
-      } else {
-        setWatch(null);
+    async function check(attempt: Watch) {
+      try {
+        const response = await fetch(`/api/coding-runs/${attempt.id}`, {
+          cache: 'no-store',
+          signal,
+        });
+        const body = await response.json();
+        if (signal.aborted) return;
+        if (!response.ok) {
+          setReadError(body.error || 'Coding results unavailable. Try again.');
+          return;
+        }
+        const status: CodingRunStatus = body;
+        setRun({ ...attempt, ...status });
+        if (status.status === 'queued' || status.status === 'running') {
+          timer = setTimeout(() => void check(attempt), 1200);
+        } else {
+          setWatch(null);
+        }
+      } catch {
+        if (!signal.aborted)
+          setReadError('Could not check the result. Check your connection and try again.');
       }
     }
-    void check(watch.id);
+    void check(watch);
     return () => {
-      cancelled = true;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [watch, readError]);
@@ -141,7 +149,7 @@ export function ApplicantCodeEditor({
       }
       setRun(null);
       setReadError('');
-      setWatch({ id: response.runId, mode });
+      setWatch({ id: response.runId, mode, source, language });
     });
   }
 

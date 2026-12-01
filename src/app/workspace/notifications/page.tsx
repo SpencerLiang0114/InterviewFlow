@@ -4,7 +4,7 @@ import { Denied, Empty } from '@/components/states';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import type { Database } from '@/lib/database.types';
 import { staffHref, type SearchParams } from '@/lib/queue';
-import { staffCycleContext } from '@/modules/reviews/service';
+import { staffCycleContext } from '@/modules/workspace/context';
 
 const path = '/workspace/notifications';
 const pageSize = 50;

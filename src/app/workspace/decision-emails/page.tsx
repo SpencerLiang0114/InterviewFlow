@@ -3,7 +3,7 @@ import { DecisionEmails, DecisionEmailAccess } from '@/components/decision-email
 import { Denied, Empty } from '@/components/states';
 import { WorkspaceShell } from '@/components/workspace-shell';
 import { staffHref, type SearchParams } from '@/lib/queue';
-import { staffCycleContext } from '@/modules/reviews/service';
+import { staffCycleContext } from '@/modules/workspace/context';
 import type { EmailGroup } from '@/modules/decisions/email-actions';
 
 const path = '/workspace/decision-emails';

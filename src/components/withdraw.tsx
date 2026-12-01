@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { withdrawApplication } from '@/app/actions';
+import { withdrawApplication } from '@/modules/applications/actions';
 import { Button } from '@/components/ui/button';
 export function Withdraw({ id }: { id: string }) {
   const [confirm, setConfirm] = useState(false);

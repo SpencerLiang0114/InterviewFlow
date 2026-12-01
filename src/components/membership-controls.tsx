@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { manageMembership } from '@/app/actions';
+import { manageMembership } from '@/modules/identity/actions';
 import { Button } from '@/components/ui/button';
 import type { Database } from '@/lib/database.types';
 

@@ -6,9 +6,10 @@ import { CodingPromptDetails } from '@/components/coding-prompt';
 import { PublicHeader } from '@/components/public-header';
 import { RoomUpdates } from '@/components/room-updates';
 import { Denied } from '@/components/states';
-import { languageOptions, type CodingLanguage } from '@/modules/coding/languages';
-import { latestCodingRun } from '@/modules/coding/judge-service';
+import { languageOptions } from '@/modules/coding/languages';
+import { readEditorHistory } from '@/modules/coding/judge-service';
 import { ownCodingQuestions } from '@/modules/coding/service';
+import { applicantRoomVersion } from '@/modules/coding/room-version';
 import { requireIdentity } from '@/modules/identity/service';
 
 export default async function CodingWorkspace({
@@ -30,17 +31,9 @@ export default async function CodingWorkspace({
   if (room.error) throw new Error('Unable to load your interview.');
   if (!room.data) return <Denied message="This coding interview is unavailable." />;
   const q = questions.find((item) => item.question_id === query.question) ?? questions[0];
-  const latest = q ? await latestCodingRun(db, q.assignment_id, q.question_id) : null;
-  const latestRuns = q
-    ? Object.fromEntries(
-        await Promise.all(
-          (Object.keys(languageOptions(q)) as CodingLanguage[]).map(async (language) => [
-            language,
-            await latestCodingRun(db, q.assignment_id, q.question_id, language),
-          ]),
-        ),
-      )
-    : {};
+  const { latest, otherSources } = q
+    ? await readEditorHistory(db, q.assignment_id, q.question_id, languageOptions(q))
+    : { latest: null, otherSources: {} };
   return (
     <>
       <PublicHeader />
@@ -49,8 +42,9 @@ export default async function CodingWorkspace({
           <ArrowLeft size={15} /> My application
         </Link>
         <RoomUpdates
-          id={id}
-          version={[room.data, ...questions.map((item) => item.question_id)].join('|')}
+          key={room.data}
+          applicationId={id}
+          version={applicantRoomVersion(room.data, questions)}
         />
         {!q ? (
           <section className="cycle-section">
@@ -82,7 +76,7 @@ export default async function CodingWorkspace({
                 userId={user.id}
                 question={q}
                 latest={latest}
-                latestRuns={latestRuns}
+                otherSources={otherSources}
               />
             </div>
           </>

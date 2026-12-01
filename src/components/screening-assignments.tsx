@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { commitScreening, previewScreening } from '@/app/actions';
+import { commitScreening, previewScreening } from '@/modules/reviews/actions';
 import type { ScreeningSnapshot } from '@/lib/screening-assignments';
 
 export function ScreeningAssignments({

@@ -3,13 +3,11 @@ import type { MarkdownQuestion } from '@/lib/question-markdown';
 import type { CodingPrompt } from '@/modules/coding/model';
 import { readSubmission } from '@/modules/coding/judge-service';
 import { listCodingQuestions } from '@/modules/coding/service';
-import type { staffContext } from '@/modules/reviews/service';
+import type { database } from '@/lib/supabase/server';
 import type { Criterion, ReviewContent } from '@/lib/domain';
 
-type Staff = NonNullable<Awaited<ReturnType<typeof staffContext>>>;
-
 export async function readInterview(
-  db: Staff['db'],
+  db: Awaited<ReturnType<typeof database>>,
   app: { id: string; organization_id: string; cycle_id: string },
   userId: string,
   canManage: boolean,

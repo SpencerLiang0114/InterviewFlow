@@ -1,7 +1,7 @@
 'use client';
 import { useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { postDiscussion } from '@/app/actions';
+import { postDiscussion } from '@/modules/reviews/actions';
 import { Button } from '@/components/ui/button';
 import { DISCUSSION_COMMENT_LIMIT, formatDate } from '@/lib/domain';
 import type { DiscussionPost } from '@/modules/reviews/service';

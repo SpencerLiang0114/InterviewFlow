@@ -3,7 +3,7 @@
 import { useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { closeInterview } from '@/modules/interviews/actions';
-import { closeScreeningAssignment } from '@/app/actions';
+import { closeScreeningAssignment } from '@/modules/reviews/actions';
 import { Button } from '@/components/ui/button';
 
 export function CloseAssignment({
