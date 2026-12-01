@@ -51,7 +51,7 @@ export async function testCycleManagement(
     }
     assert.match((await publish(c.id, 0)).error!.message, /Complete at least one question/);
     await assert.rejects(sql`update public.cycles set state='open' where id=${c.id}`, /Complete/);
-    for (const client of [foreign.client, applicant.client, anon]) {
+    for (const client of [foreign.client, reviewer.client, applicant.client, anon]) {
       assert.equal(ok(await client.from('cycles').select('*').eq('id', c.id)).length, 0);
       assert.equal(
         ok(
@@ -64,7 +64,10 @@ export async function testCycleManagement(
         0,
       );
     }
-    assert.equal(ok(await reviewer.client.from('cycles').select('*').eq('id', c.id)).length, 1);
+    assert.deepEqual(
+      ok(await reviewer.client.from('cycle_rubrics').select('definition').eq('cycle_id', c.id)),
+      [],
+    );
     assert.ok((await lead.client.from('cycles').update({ title: 'Bypass' }).eq('id', c.id)).error);
     assert.ok(
       (await lead.client.from('organizations').update({ description: 'Bypass' }).eq('id', ORG))

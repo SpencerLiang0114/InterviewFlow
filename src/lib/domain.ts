@@ -204,6 +204,10 @@ export function safeReturnPath(value: string | null | undefined, fallback = '/da
     ? value
     : fallback;
 }
+export function acceptingApplications(cycle: { state: string; deadline: string }) {
+  return cycle.state === 'open' && Date.parse(cycle.deadline) > Date.now();
+}
+
 export function formatDate(value: string, timezone: string) {
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',

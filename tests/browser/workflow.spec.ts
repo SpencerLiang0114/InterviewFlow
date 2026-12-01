@@ -178,7 +178,8 @@ test('public page is usable on mobile and reveals only public fields', async ({ 
   await expect(page.getByRole('heading', { name: 'Fieldwork Collective' })).toBeVisible();
   await page.screenshot({ path: 'docs/screenshots/public-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole('link', { name: 'Start application' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Fieldwork Collective' })).toBeInViewport();
+  await expect(page.getByRole('link', { name: 'Sign in to apply' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -483,8 +484,13 @@ test('real email OTP application through screening, staff discussion, and interv
     const interviewer = await interviewerContext.newPage();
     await signIn(interviewer, 'reviewer3@example.test', queue);
     const row = interviewer.getByRole('row', { name: new RegExp(applicantName) });
-    await expect(row.getByText('2 / 2')).toBeVisible();
+    await interviewer.getByRole('combobox', { name: 'My progress' }).selectOption('incomplete');
+    await expect(row.getByRole('cell', { name: 'To do', exact: true })).toBeVisible();
     await row.getByRole('link', { name: 'Open interview' }).click();
+    await expect(interviewer).toHaveURL(/#interview-heading$/);
+    await expect(interviewer.getByRole('button', { name: 'My review', exact: true })).toHaveCount(
+      0,
+    );
     const panel = interviewer.getByRole('region', { name: 'Interview', exact: true });
     await expect(panel.getByRole('heading', { name: 'Technical reasoning' })).toBeVisible();
     const assessment = panel.getByLabel('Assessment', { exact: true });
@@ -645,7 +651,7 @@ test('owner previews and publishes a selected decision to the applicant portal',
   try {
     const applicant = await context.newPage();
     await signIn(applicant, 'applicant24@example.test', '/dashboard');
-    const application = applicant.getByRole('link', { name: new RegExp(applicantName(24)) });
+    const application = applicant.getByRole('link', { name: /Fall 2026 recruitment/ });
     await expect(application).toContainText('Received');
     await application.click();
     await expect(applicant).toHaveURL(`/applications/${id('application:24')}`);
@@ -697,6 +703,13 @@ test('owner previews and publishes a selected decision to the applicant portal',
     ).toEqual([]);
     await applicant.getByRole('main').getByRole('link', { name: 'My applications' }).click();
     await expect(application).toContainText('Accepted');
+    await page.goto(queue + '&view=published');
+    const publishedRow = page.getByRole('row').filter({ hasText: applicantName(24) });
+    await publishedRow.getByRole('link', { name: 'View publication' }).click();
+    await expect(page).toHaveURL(new RegExp('#decision-' + id('application:24') + '$'));
+    await expect(page.getByRole('region', { name: 'Published', exact: true })).toContainText(
+      'applicant24@example.test',
+    );
   } finally {
     await context.close();
   }

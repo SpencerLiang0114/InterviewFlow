@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { createClient } from '@supabase/supabase-js';
-import { CYCLE, ORG, id, review, rubric } from '../scripts/fixtures';
+import { CYCLE, ORG, applicantName, id, review, rubric } from '../scripts/fixtures';
+import type { StaffQueue } from '../src/modules/reviews/service';
 import type { Database } from '../src/lib/database.types';
 import { key, login, url } from './auth';
 
@@ -260,6 +261,14 @@ async function testPublication(
     actor.client.rpc('publish_decisions', { p_cycle_id: CYCLE, p_selection: selection });
   const result = async (actor: Session, applicationId?: string) =>
     ok(await actor.client.rpc('own_published_decisions', { p_application_id: applicationId }));
+  const promotionQueue = async (view: string) =>
+    ok(
+      await lead.client.rpc('staff_queue', {
+        p_org_id: ORG,
+        p_cycle_id: CYCLE,
+        p_filters: { view, q: applicantName(58) },
+      }),
+    ) as StaffQueue;
 
   for (const app of [accepted, withdrawn, rejected]) {
     assert.equal((await lead.client.rpc('waive_interview', { p_application_id: app })).error, null);
@@ -333,7 +342,11 @@ async function testPublication(
 
   const earlier = await result(waitlisted);
   assert.equal(earlier[0].outcome, 'waitlisted');
+  assert.equal((await promotionQueue('pending')).filtered, 0);
+  assert.equal((await promotionQueue('published')).rows[0]?.decisionStatus, 'published');
   ok(await save(promotion, 1, 'accepted', 'A spot opened on Build.'));
+  assert.equal((await promotionQueue('pending')).rows[0]?.decisionStatus, 'ready_to_publish');
+  assert.equal((await promotionQueue('published')).filtered, 0);
   const correction = await preview(promotion);
   assert.equal(correction[0].published_version, 1);
   const previousAcceptance = batch.find((item) => item.application_id === accepted)!;
@@ -343,6 +356,7 @@ async function testPublication(
   );
   assert.deepEqual(await result(waitlisted), earlier);
   assert.equal(ok(await publish(lead, correction)), 1);
+  assert.equal((await promotionQueue('published')).rows[0]?.decisionStatus, 'published');
   assert.equal(
     ok(await publish(lead, [{ application_id: promotion, revision: 1, published_version: 0 }])),
     1,

@@ -1,17 +1,11 @@
 import 'server-only';
 import { z } from 'zod';
-import { requireIdentity } from '@/modules/identity/service';
+import { activeMemberships, requireIdentity } from '@/modules/identity/service';
 
 export async function staffContext(orgId?: string | string[], returnTo = '/workspace') {
   const { db, user } = await requireIdentity(returnTo);
   if (orgId !== undefined && !z.uuid().safeParse(orgId).success) return null;
-  const { data: memberships, error } = await db
-    .from('memberships')
-    .select('organization_id,role,display_name,organizations!inner(id,name,slug)')
-    .eq('user_id', user.id)
-    .eq('active', true)
-    .order('organization_id');
-  if (error) throw new Error('Unable to check your membership.');
+  const memberships = await activeMemberships();
   const membership = orgId
     ? memberships.find((m) => m.organization_id === orgId)
     : memberships[0];
@@ -21,7 +15,11 @@ export async function staffContext(orgId?: string | string[], returnTo = '/works
     user,
     membership,
     org: membership.organizations,
-    organizations: memberships.map((m) => ({ ...m.organizations, role: m.role })),
+    organizations: memberships.map((m) => ({
+      ...m.organizations,
+      role: m.role,
+      exportCycles: m.decision_email_exporters.map((grant) => grant.cycle_id),
+    })),
   };
 }
 
@@ -29,6 +27,7 @@ export async function staffCycleContext(
   orgId?: string | string[],
   cycleId?: string | string[],
   returnTo = '/workspace',
+  personalQueue = false,
 ) {
   const ctx = await staffContext(orgId, returnTo);
   if (!ctx) return null;
@@ -41,11 +40,17 @@ export async function staffCycleContext(
     .order('deadline', { ascending: false })
     .order('id');
   if (ctx.membership.role === 'reviewer') query = query.neq('state', 'draft');
-  const { data: cycles, error } = await query;
-  if (error) throw new Error('Unable to load recruitment cycles.');
+  const [{ data: cycles, error }, assigned] = await Promise.all([
+    query,
+    !cycleId && (ctx.membership.role === 'reviewer' || personalQueue)
+      ? ctx.db.rpc('next_review_cycle', { p_org_id: ctx.org.id })
+      : { data: null, error: null },
+  ]);
+  if (error || assigned.error) throw new Error('Unable to load recruitment cycles.');
   const cycle = cycleId
     ? cycles.find((c) => c.id === cycleId)
-    : (cycles.find((c) => c.state === 'open') ??
+    : (cycles.find((c) => c.id === assigned.data) ??
+      cycles.find((c) => c.state === 'open') ??
       cycles.find((c) => c.state !== 'draft') ??
       cycles[0]);
   if (cycleId && !cycle) return null;

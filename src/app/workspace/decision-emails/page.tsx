@@ -15,26 +15,41 @@ export default async function DecisionEmailsPage({
   const p = await searchParams;
   const context = await staffCycleContext(p.org, p.cycle, staffHref(path, p));
   if (!context) return <Denied />;
-  const { ctx, cycle, cycles } = context;
+  const { ctx, cycles } = context;
   const manage = ctx.membership.role !== 'reviewer';
+  const exportCycles = cycles.filter(
+    (item) =>
+      item.state !== 'draft' &&
+      (manage ||
+        ctx.membership.decision_email_exporters.some((grant) => grant.cycle_id === item.id)),
+  );
+  const cycle = !manage && !p.cycle ? exportCycles[0] : context.cycle;
+  if (!manage && !exportCycles.some((item) => item.id === cycle?.id)) {
+    return <Denied message="Your team lead manages decision email access for this cycle." />;
+  }
   const available = cycle && cycle.state !== 'draft';
-  const grants = available
-    ? await ctx.db
-        .from('decision_email_exporters')
-        .select('user_id')
-        .eq('cycle_id', cycle.id)
-        .eq('organization_id', ctx.org.id)
-    : { data: [], error: null };
+  const grants =
+    available && manage
+      ? await ctx.db
+          .from('decision_email_exporters')
+          .select('user_id')
+          .eq('cycle_id', cycle.id)
+          .eq('organization_id', ctx.org.id)
+      : { data: [], error: null };
   if (grants.error) throw new Error('Unable to load reviewer access.');
-  const canExport = manage || grants.data.some((grant) => grant.user_id === ctx.user.id);
-  const group =
-    available && canExport
-      ? await ctx.db.rpc('export_decision_emails', {
-          p_org_id: ctx.org.id,
-          p_cycle_id: cycle.id,
-          p_outcome: 'accepted',
-        })
-      : null;
+  const group = available
+    ? await ctx.db.rpc('export_decision_emails', {
+        p_org_id: ctx.org.id,
+        p_cycle_id: cycle.id,
+        p_outcome: 'accepted',
+      })
+    : null;
+  if (group?.error) {
+    if (group.error.message === 'Decision email export unavailable') {
+      return <Denied message="Your team lead manages decision email access for this cycle." />;
+    }
+    throw new Error('Unable to load decision email recipients.');
+  }
   const members =
     available && manage
       ? await ctx.db
@@ -63,30 +78,24 @@ export default async function DecisionEmailsPage({
           <h1>Decision emails</h1>
         </header>
         <nav className="org-switcher" aria-label="Recruitment cycles">
-          {cycles
-            .filter((item) => item.state !== 'draft')
-            .map((item) => (
-              <Link
-                key={item.id}
-                href={staffHref(path, { org: ctx.org.id, cycle: item.id })}
-                aria-current={item.id === cycle?.id ? 'page' : undefined}
-              >
-                {item.title}
-              </Link>
-            ))}
+          {exportCycles.map((item) => (
+            <Link
+              key={item.id}
+              href={staffHref(path, { org: ctx.org.id, cycle: item.id })}
+              aria-current={item.id === cycle?.id ? 'page' : undefined}
+            >
+              {item.title}
+            </Link>
+          ))}
         </nav>
-        {available ? (
+        {available && group ? (
           <>
-            {group && !group.error ? (
-              <DecisionEmails
-                key={cycle.id}
-                orgId={ctx.org.id}
-                cycleId={cycle.id}
-                initialCount={(group.data as EmailGroup).count}
-              />
-            ) : (
-              <p role="alert">Email export access has not been granted for this cycle.</p>
-            )}
+            <DecisionEmails
+              key={cycle.id}
+              orgId={ctx.org.id}
+              cycleId={cycle.id}
+              initialCount={(group.data as EmailGroup).count}
+            />
             {manage && (
               <DecisionEmailAccess
                 key={`${cycle.id}:${grants.data

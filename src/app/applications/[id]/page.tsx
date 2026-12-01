@@ -7,7 +7,7 @@ import { ApplicationDocument } from '@/components/application-document';
 import { Button } from '@/components/ui/button';
 import { Denied } from '@/components/states';
 import { Withdraw } from '@/components/withdraw';
-import { formatDate, type Question, type Subteam } from '@/lib/domain';
+import { acceptingApplications, formatDate, type Question, type Subteam } from '@/lib/domain';
 import { decisionLabel } from '@/modules/decisions/model';
 import { z } from 'zod';
 export default async function Application({ params }: { params: Promise<{ id: string }> }) {
@@ -43,6 +43,7 @@ export default async function Application({ params }: { params: Promise<{ id: st
             questions={app.cycle.form_definition as unknown as Question[]}
             subteams={app.cycle.subteams as unknown as Subteam[]}
             email={app.email}
+            accepting={acceptingApplications(app.cycle)}
           />
         ) : (
           <>
@@ -52,7 +53,9 @@ export default async function Application({ params }: { params: Promise<{ id: st
                 <h1>
                   {app.lifecycle === 'withdrawn'
                     ? 'Application withdrawn'
-                    : 'Your application is in'}
+                    : app.decision
+                      ? 'Your decision is available'
+                      : 'Your application is in'}
                 </h1>
                 {app.lifecycle === 'withdrawn' && (
                   <p>The team will no longer review this application.</p>

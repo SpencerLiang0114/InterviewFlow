@@ -27,6 +27,7 @@ export function ApplicationForm({
   questions,
   subteams,
   email,
+  accepting = true,
 }: {
   id: string | null;
   initial: ApplicationDraft;
@@ -36,6 +37,7 @@ export function ApplicationForm({
   questions: Question[];
   subteams: Subteam[];
   email: string;
+  accepting?: boolean;
 }) {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -83,7 +85,7 @@ export function ApplicationForm({
             aria-current={step === i ? 'step' : undefined}
           >
             <span>{i + 1}</span>
-            {label}
+            {!accepting && i === 3 ? 'Review draft' : label}
           </button>
         ))}
         <div className="stepper-note">
@@ -92,6 +94,9 @@ export function ApplicationForm({
         </div>
       </nav>
       <div className="form-body">
+        {!accepting && (
+          <p className="notice">Submissions are closed. Your saved draft is still private.</p>
+        )}
         <div className="form-topline">
           <span className="muted small">Step {step + 1} of 4</span>
           {id && <SaveStatus state={saver.state} retry={() => void saver.flush()} />}
@@ -125,7 +130,7 @@ export function ApplicationForm({
                 setStep(3);
                 return;
               }
-              if (!id || resumePending) return;
+              if (!id || !accepting || resumePending) return;
               setBusy(true);
               setError('');
               if (!(await saver.flush())) {
@@ -171,7 +176,9 @@ export function ApplicationForm({
             </div>
           )}
           <fieldset disabled={busy} className="plain-fieldset">
-            <StepHeading id="application-step-heading">{steps[step]}</StepHeading>
+            <StepHeading id="application-step-heading">
+              {!accepting && step === 3 ? 'Review draft' : steps[step]}
+            </StepHeading>
             {step === 0 && (
               <>
                 <div className="field">
@@ -370,7 +377,7 @@ export function ApplicationForm({
             )}
             {step === 3 && (
               <>
-                {id && <p className="notice">Submitted answers cannot be edited.</p>}
+                {id && accepting && <p className="notice">Submitted answers cannot be edited.</p>}
                 <ApplicationDocument
                   preview={!id}
                   snapshot={{
@@ -416,7 +423,7 @@ export function ApplicationForm({
                 <ArrowRight size={16} />
               </Button>
             ) : (
-              (id || step === 2) && (
+              ((id && accepting) || step === 2) && (
                 <Button
                   type="submit"
                   disabled={busy || resumePending || saver.state.kind === 'conflict'}

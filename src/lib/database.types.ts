@@ -565,6 +565,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"next_review_cycle":
+{ Args: { "p_org_id": string }; Returns: string
+                           },
 "orphaned_application_resumes":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
@@ -575,6 +578,11 @@ isOneToOne: false
                            },
 "own_interview_room":
 { Args: { "p_application_id": string }; Returns: string
+                           },
+"own_open_interviews":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "application_id": string
+            }[]
                            },
 "own_published_decisions":
 { Args: { "p_application_id"?: string }; Returns: {

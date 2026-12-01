@@ -1,10 +1,10 @@
 import Link from 'next/link';
-import { ArrowUpRight, CalendarDays, Mail, Sprout } from 'lucide-react';
+import { CalendarDays, Mail, Sprout } from 'lucide-react';
 import { publicCycle } from '@/modules/cycles/service';
 import { ownCycleApplication } from '@/modules/applications/service';
 import { PublicHeader } from '@/components/public-header';
 import { StartApplication } from '@/components/start-application';
-import { formatDate } from '@/lib/domain';
+import { acceptingApplications, formatDate } from '@/lib/domain';
 export default async function CyclePage({
   params,
 }: {
@@ -12,28 +12,39 @@ export default async function CyclePage({
 }) {
   const { org, cycle } = await params;
   const c = await publicCycle(org, cycle);
-  const { signedIn: user, application: existing } = await ownCycleApplication(c.id);
-  const open = c.state === 'open' && new Date(c.deadline) > new Date();
+  const {
+    signedIn,
+    application: existing,
+    workspaceHref,
+  } = await ownCycleApplication(c.id, c.org.id);
+  const open = acceptingApplications(c);
   return (
     <>
       <PublicHeader />
       <main id="main" className="public-layout">
         <div className="public-story">
-          <div className="team-identity">
-            <span className="team-symbol">
-              <Sprout size={26} />
-            </span>
-            <span className="badge subtle">Fictional pilot team</span>
-          </div>
-          <h1>{c.org.name}</h1>
+          <header className="cycle-intro">
+            <div className="team-identity">
+              <span className="team-symbol">
+                <Sprout size={26} />
+              </span>
+              <span className="badge subtle">Fictional pilot team</span>
+            </div>
+            <h1>{c.org.name}</h1>
+            {c.org.description && <p>{c.org.description}</p>}
+            {c.eligibility && (
+              <section>
+                <h2>Who can apply</h2>
+                <p>{c.eligibility}</p>
+              </section>
+            )}
+          </header>
           <section>
             <div className="subteam-list">
               {c.subteams.map((s) => (
                 <div key={s.id}>
-                  <h2 className="subteam-name">
-                    {s.name}
-                    <ArrowUpRight size={16} aria-hidden="true" />
-                  </h2>
+                  <h2 className="subteam-name">{s.name}</h2>
+                  {s.description && <p>{s.description}</p>}
                 </div>
               ))}
             </div>
@@ -54,22 +65,28 @@ export default async function CyclePage({
           </div>
           {existing ? (
             <Link className="button" href={`/applications/${existing.id}`}>
-              {existing.lifecycle === 'draft' ? 'Continue application' : 'View submission'}
+              {existing.lifecycle === 'draft'
+                ? open
+                  ? 'Continue application'
+                  : 'View saved draft'
+                : 'View submission'}
+            </Link>
+          ) : workspaceHref ? (
+            <Link className="button" href={workspaceHref}>
+              Open cycle workspace
             </Link>
           ) : open ? (
-            user ? (
+            signedIn ? (
               <StartApplication cycleId={c.id} />
             ) : (
               <Link
                 className="button"
                 href={`/sign-in?next=${encodeURIComponent(`/teams/${org}/${cycle}/apply`)}`}
               >
-                Start application
+                Sign in to apply
               </Link>
             )
-          ) : (
-            <p className="notice">The deadline for this cycle has passed.</p>
-          )}
+          ) : null}
           <Link className="guide-link" href="/interview-guide">
             Interview Guide
           </Link>

@@ -12,7 +12,7 @@ export default async function SignIn({
       <Brand />
       <div className="auth-card">
         <h1>Sign in</h1>
-        <SignInForm next={safeReturnPath(next)} />
+        <SignInForm next={safeReturnPath(next, '/')} />
       </div>
     </main>
   );

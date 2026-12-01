@@ -414,7 +414,7 @@ fieldset {
 .team-identity .small {
   margin-top: 6px;
 }
-.public-story > h1 {
+.cycle-intro h1 {
   font-size: clamp(2rem, 1.375rem + 2.5vw, var(--fs-display));
   line-height: var(--lh-display);
   letter-spacing: -0.015em;
@@ -675,28 +675,26 @@ fieldset {
   border-radius: 6px;
   padding: 3px 8px;
 }
-.workspace-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border: 1px solid var(--border);
-  padding: 16px;
-  margin: 24px 0;
-  border-radius: 7px;
-  color: var(--primary);
-}
 .application-list {
   border-top: 1px solid var(--border);
   margin-top: 24px;
 }
 .application-list-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 20px;
   padding: 24px 8px;
   border-bottom: 1px solid var(--border);
 }
-.application-list-row > div {
+.application-summary {
+  display: flex;
+  flex: 1 1 20rem;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.application-summary > div {
   flex: 1;
 }
 .application-list-row h2 {
@@ -1601,6 +1599,12 @@ tbody tr:hover {
   max-width: 72ch;
   margin: auto;
 }
+.reading-column:last-child {
+  grid-column: span 2;
+}
+:is(#manage-screening, #interview-heading, #decision, .decision-preview-list > li) {
+  scroll-margin-top: 8rem;
+}
 .reading-column .application-document .eyeline {
   display: none;
 }
@@ -1932,11 +1936,18 @@ tbody tr:hover {
   }
   .application-callout {
     position: static;
-    grid-row: 1;
+    grid-row: 2;
     margin-bottom: 0;
   }
   .public-story {
-    grid-row: 2;
+    display: contents;
+  }
+  .cycle-intro {
+    grid-row: 1;
+  }
+  .public-story > section {
+    grid-row: 3;
+    margin-top: 0;
   }
   .public-header {
     padding: 0 24px;

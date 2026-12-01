@@ -128,7 +128,10 @@ export default async function DecisionsPage({
               const list = group.rows.length ? (
                 <ul className="decision-preview-list">
                   {group.rows.map((row) => (
-                    <li key={`${row.application_id}:${row.revision}:${row.published_version}`}>
+                    <li
+                      id={`decision-${row.application_id}`}
+                      key={`${row.application_id}:${row.revision}:${row.published_version}`}
+                    >
                       <h3>
                         {row.withdrawn ? (
                           row.name

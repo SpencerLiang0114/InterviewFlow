@@ -11,7 +11,7 @@ import { staffHref, type SearchParams } from '@/lib/queue';
 export default async function Workspace({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const p = await searchParams;
   const href = staffHref('/workspace', p);
-  const context = await staffCycleContext(p.org, p.cycle, href);
+  const context = await staffCycleContext(p.org, p.cycle, href, p.tab === 'reviews');
   if (!context)
     return (
       <Denied message="This organization or cycle is unavailable to you. An active team membership is required to open a workspace." />
@@ -20,8 +20,21 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
   const canManage = ctx.membership.role !== 'reviewer';
   const myReviews = p.tab === 'reviews' || !canManage;
   const tab = myReviews ? 'reviews' : undefined;
-  if (p.org !== ctx.org.id || p.cycle !== cycle?.id || p.tab !== tab) {
-    redirect(staffHref('/workspace', { ...p, org: ctx.org.id, cycle: cycle?.id, tab }));
+  if (
+    p.org !== ctx.org.id ||
+    p.cycle !== cycle?.id ||
+    p.tab !== tab ||
+    (myReviews && (p.reviewer !== undefined || p.view !== undefined))
+  ) {
+    redirect(
+      staffHref('/workspace', {
+        ...p,
+        org: ctx.org.id,
+        cycle: cycle?.id,
+        tab,
+        ...(myReviews && { reviewer: undefined, view: undefined }),
+      }),
+    );
   }
   const queue =
     cycle && cycle.state !== 'draft'

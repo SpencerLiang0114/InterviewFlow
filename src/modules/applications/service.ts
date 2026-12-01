@@ -1,49 +1,58 @@
 import 'server-only';
-import { requireIdentity } from '@/modules/identity/service';
-import type { ApplicationDraft, Submission } from '@/lib/domain';
-import { identity } from '@/modules/identity/service';
-export async function ownCycleApplication(cycleId: string) {
+import { activeMemberships, identity, requireIdentity } from '@/modules/identity/service';
+import { acceptingApplications, type ApplicationDraft, type Submission } from '@/lib/domain';
+import { staffHref } from '@/lib/queue';
+
+export async function ownCycleApplication(cycleId: string, orgId: string) {
   const { db, user } = await identity();
-  if (!user) return { signedIn: false, application: null };
-  const { data, error } = await db
-    .from('applications')
-    .select('id,lifecycle')
-    .eq('cycle_id', cycleId)
-    .eq('applicant_id', user.id)
-    .maybeSingle();
+  if (!user) return { signedIn: false, application: null, workspaceHref: null };
+  const [{ data, error }, memberships] = await Promise.all([
+    db
+      .from('applications')
+      .select('id,lifecycle')
+      .eq('cycle_id', cycleId)
+      .eq('applicant_id', user.id)
+      .maybeSingle(),
+    activeMemberships(),
+  ]);
   if (error) throw new Error('Unable to check your application.');
-  return { signedIn: true, application: data };
+  const member = memberships.find((m) => m.organization_id === orgId);
+  const workspaceHref = member
+    ? staffHref('/workspace', {
+        org: orgId,
+        cycle: cycleId,
+        tab: member.role === 'reviewer' ? 'reviews' : undefined,
+      })
+    : null;
+  return { signedIn: true, application: data, workspaceHref };
 }
 export async function ownDashboard() {
   const { db, user } = await requireIdentity();
-  const [apps, memberships, decisions] = await Promise.all([
+  const [apps, decisions, rooms] = await Promise.all([
     db
       .from('applications')
-      .select('id,cycle_id,lifecycle,snapshot')
+      .select('id,lifecycle,cycles!inner(title,state,deadline,organizations!inner(name))')
       .eq('applicant_id', user.id)
       .order('created_at', { ascending: false }),
-    db.from('memberships').select('organization_id').eq('user_id', user.id).eq('active', true),
     db.rpc('own_published_decisions').select('application_id,outcome'),
+    db.rpc('own_open_interviews'),
   ]);
-  if (apps.error || memberships.error || decisions.error)
+  if (apps.error || decisions.error || rooms.error)
     throw new Error('Unable to load your dashboard.');
   const outcomes = new Map(
     decisions.data.map((decision) => [decision.application_id, decision.outcome]),
   );
-  const ids = [...new Set(apps.data.map((a) => a.cycle_id))];
-  const cycles = ids.length
-    ? await db.from('cycles').select('id,title').in('id', ids)
-    : { data: [], error: null };
-  if (cycles.error) throw new Error('Unable to load application details.');
+  const interviews = new Set(rooms.data.map((room) => room.application_id));
   return {
     email: user.email,
-    hasMembership: memberships.data.length > 0,
     applications: apps.data.map((a) => ({
       id: a.id,
       lifecycle: a.lifecycle,
       outcome: outcomes.get(a.id),
-      name: (a.snapshot as unknown as Submission)?.preferred_name ?? 'Your application',
-      title: cycles.data?.find((c) => c.id === a.cycle_id)?.title ?? 'Recruitment cycle',
+      interviewOpen: a.lifecycle === 'submitted' && interviews.has(a.id),
+      accepting: acceptingApplications(a.cycles),
+      organization: a.cycles.organizations.name,
+      title: a.cycles.title,
     })),
   };
 }
@@ -59,7 +68,7 @@ export async function ownApplication(id: string) {
   if (!data) return null;
   const { data: cycle } = await db
     .from('cycles')
-    .select('id,title,deadline,timezone,subteams,form_definition,organization_id,slug')
+    .select('id,title,state,deadline,timezone,subteams,form_definition,organization_id,slug')
     .eq('id', data.cycle_id)
     .single();
   if (!cycle) return null;

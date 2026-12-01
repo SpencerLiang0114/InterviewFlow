@@ -40,7 +40,7 @@ test('visitors and returning applicants read the same Interview Guide', async ({
       await expect(applicant).toHaveURL(/\/applications\/[\da-f-]+$/);
       await applicant.getByRole('link', { name: 'Interview Guide', exact: true }).click();
       await expect(applicant).toHaveURL('/interview-guide');
-      expect(await applicant.getByRole('main').innerText()).toBe(publishedGuide);
+      await expect(applicant.getByRole('main')).toHaveText(publishedGuide, { useInnerText: true });
     } finally {
       await applicant.close();
     }

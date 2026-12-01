@@ -1,4 +1,8 @@
 import { redirect } from 'next/navigation';
-export default function Home() {
-  redirect('/teams/fieldwork/fall-2026');
+import { activeMemberships, identity } from '@/modules/identity/service';
+
+export default async function Home() {
+  const { user } = await identity();
+  if (!user) redirect('/teams/fieldwork/fall-2026');
+  redirect((await activeMemberships()).length ? '/workspace' : '/dashboard');
 }

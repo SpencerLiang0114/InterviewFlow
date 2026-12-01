@@ -11,11 +11,13 @@ import { Button } from '@/components/ui/button';
 export function DraftDecision({
   applicationId,
   draft,
+  published,
   subteams,
   previewHref,
 }: {
   applicationId: string;
   draft: Tables<'draft_decisions'> | null;
+  published: boolean;
   subteams: Subteam[];
   previewHref: string;
 }) {
@@ -29,6 +31,12 @@ export function DraftDecision({
         <h2 id="decision-heading">Draft decision</h2>
         <Link href={previewHref}>Decision preview</Link>
       </div>
+      {published && (
+        <p className="small muted">
+          This version is published. Save and publish a new draft to change the applicant’s
+          decision.
+        </p>
+      )}
       <form
         onChange={() => {
           if (!status?.conflict) setStatus(null);

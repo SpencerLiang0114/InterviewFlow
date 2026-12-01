@@ -18,6 +18,10 @@ export type StaffRow = {
   unlocked: boolean;
   myCompleted: boolean;
   myOpenInterview: boolean;
+  myInterview: boolean;
+  openSlots: number;
+  interviewStatus: 'unassigned' | 'assigned' | 'submitted' | null;
+  decisionStatus: 'needs_draft' | 'ready_to_publish' | 'published' | null;
 };
 export type StaffQueue = {
   rows: StaffRow[];
@@ -30,9 +34,10 @@ export type StaffQueue = {
   pages: number;
   pageSize: number;
   continueId: string | null;
+  continueInterview: boolean;
 };
 type ReviewQueue = {
-  row: Pick<StaffRow, 'stage' | 'completed' | 'required'>;
+  row: Pick<StaffRow, 'stage' | 'completed' | 'required' | 'decisionStatus'>;
   rows: (Pick<StaffRow, 'id' | 'name' | 'myCompleted'> & {
     preference: string | null;
     myAssignment: boolean;

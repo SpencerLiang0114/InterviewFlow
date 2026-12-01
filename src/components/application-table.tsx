@@ -12,10 +12,44 @@ import {
 } from 'lucide-react';
 import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from '@tanstack/react-table';
 import type { StaffQueue, StaffRow } from '@/modules/reviews/service';
-import { readFilters, reviewHref, views } from '@/lib/queue';
+import { readFilters, reviewHref, staffHref, stageLabel, views } from '@/lib/queue';
 import { formatDate, type Subteam } from '@/lib/domain';
 import { Empty } from '@/components/states';
 import { ScreeningAssignments } from '@/components/screening-assignments';
+
+function nextAction(row: StaffRow, personal: boolean, application: string, decisions: string) {
+  if (personal) {
+    if (row.myInterview)
+      return {
+        label: row.myOpenInterview ? 'Open interview' : 'View interview',
+        href: application + '#interview-heading',
+      };
+    return { label: row.myCompleted ? 'View review' : 'Review application', href: application };
+  }
+  if (row.decisionStatus === 'published' || row.decisionStatus === 'ready_to_publish') {
+    return {
+      label: row.decisionStatus === 'published' ? 'View publication' : 'Preview decision',
+      href: decisions + '#decision-' + row.id,
+    };
+  }
+  if (row.decisionStatus === 'needs_draft')
+    return { label: 'Draft decision', href: application + '#decision' };
+  if (row.stage === 'deliberation')
+    return { label: 'Choose interview or waiver', href: application + '#interview-heading' };
+  if (row.interviewStatus) {
+    const labels = {
+      unassigned: 'Assign replacement',
+      assigned: 'View interview',
+      submitted: 'Review evaluation',
+    };
+    return { label: labels[row.interviewStatus], href: application + '#interview-heading' };
+  }
+  return {
+    label: row.openSlots ? 'Assign reviewers' : 'View screening',
+    href: application + '#manage-screening',
+  };
+}
+
 export function ApplicationTable({
   queue,
   subteams,
@@ -113,15 +147,9 @@ export function ApplicationTable({
       {
         accessorKey: 'stage',
         header: 'Internal stage',
-        cell: ({ getValue }) => (
+        cell: ({ getValue, row }) => (
           <span className={`badge ${getValue() === 'deliberation' ? 'green' : 'subtle'}`}>
-            {getValue() === 'deliberation'
-              ? 'Deliberation'
-              : getValue() === 'decision_ready'
-                ? 'Decision ready'
-                : getValue() === 'interview'
-                  ? 'Interview'
-                  : 'Screening'}
+            {stageLabel(row.original.stage, row.original.decisionStatus === 'published')}
           </span>
         ),
       },
@@ -161,22 +189,32 @@ export function ApplicationTable({
         ),
       },
       {
+        id: 'task',
+        header: 'My task',
+        cell: ({ row }) => (row.original.myInterview ? 'Interview' : 'Screening review'),
+      },
+      {
+        id: 'status',
+        header: 'My progress',
+        cell: ({ row }) => (row.original.myCompleted ? 'Submitted' : 'To do'),
+      },
+      {
         id: 'next',
         header: 'Next action',
-        cell: ({ row }) => (
-          <Link className="row-action" href={reviewHref(row.original.id, orgId, cycleId, returnTo)}>
-            {myReviews
-              ? row.original.myOpenInterview
-                ? 'Open interview'
-                : row.original.myCompleted
-                  ? 'View review'
-                  : 'Review application'
-              : row.original.unlocked
-                ? 'Read evidence'
-                : 'View application'}
-            <ArrowUpRight size={14} />
-          </Link>
-        ),
+        cell: ({ row }) => {
+          const action = nextAction(
+            row.original,
+            myReviews,
+            reviewHref(row.original.id, orgId, cycleId, returnTo),
+            staffHref('/workspace/decisions', { org: orgId, cycle: cycleId }),
+          );
+          return (
+            <Link className="row-action" href={action.href}>
+              {action.label}
+              <ArrowUpRight size={14} />
+            </Link>
+          );
+        },
       },
     ],
     [returnTo, subteams, myReviews, orgId, cycleId, timezone],
@@ -184,6 +222,15 @@ export function ApplicationTable({
   const table = useReactTable({
     data,
     columns,
+    state: {
+      columnVisibility: {
+        task: myReviews,
+        status: myReviews,
+        progress: !myReviews,
+        reviewers: !myReviews,
+        stage: !myReviews,
+      },
+    },
     getCoreRowModel: getCoreRowModel(),
     manualPagination: true,
     autoResetPageIndex: false,
@@ -199,8 +246,14 @@ export function ApplicationTable({
           </h1>
         </div>
         {queue.continueId && (
-          <Link className="button" href={reviewHref(queue.continueId, orgId, cycleId, returnTo)}>
-            Continue reviewing
+          <Link
+            className="button"
+            href={
+              reviewHref(queue.continueId, orgId, cycleId, returnTo) +
+              (queue.continueInterview ? '#interview-heading' : '')
+            }
+          >
+            {queue.continueInterview ? 'Continue interview' : 'Continue reviewing'}
             <ArrowUpRight size={16} />
           </Link>
         )}
@@ -209,7 +262,7 @@ export function ApplicationTable({
         <div className="attention-line">
           <CircleCheck size={17} />
           <span>
-            {queue.myCompleted} of {total} reviews submitted. {outstanding} remaining.
+            Work submitted for {queue.myCompleted} of {total} applications. {outstanding} remaining.
           </span>
         </div>
       ) : (
@@ -256,21 +309,33 @@ export function ApplicationTable({
             ))}
           </select>
         </label>
-        <label>
-          <span className="sr-only">Reviewer</span>
-          <select
-            aria-label="Filter by reviewer"
-            value={f.reviewer}
-            onChange={(e) => set('reviewer', e.target.value)}
-          >
-            <option value="">All reviewers</option>
-            {queue.staff.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!myReviews && (
+          <label>
+            <span className="sr-only">Reviewer</span>
+            <select
+              aria-label="Filter by reviewer"
+              value={f.reviewer}
+              onChange={(e) => set('reviewer', e.target.value)}
+            >
+              <option value="">All reviewers</option>
+              {queue.staff.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {myReviews && (
+          <label>
+            <span className="sr-only">My progress</span>
+            <select value={f.completion} onChange={(e) => set('completion', e.target.value)}>
+              <option value="">All my work</option>
+              <option value="incomplete">To do</option>
+              <option value="complete">Submitted</option>
+            </select>
+          </label>
+        )}
         <details className="filter-menu">
           <summary>
             <SlidersHorizontal size={16} />
@@ -282,19 +347,22 @@ export function ApplicationTable({
               <select value={f.stage} onChange={(e) => set('stage', e.target.value)}>
                 <option value="">All stages</option>
                 <option value="screening">Screening</option>
-                <option value="deliberation">Deliberation</option>
+                <option value="deliberation">Screening complete</option>
                 <option value="interview">Interview</option>
                 <option value="decision_ready">Decision ready</option>
+                {!myReviews && <option value="published">Published</option>}
               </select>
             </label>
-            <label>
-              Review completion
-              <select value={f.completion} onChange={(e) => set('completion', e.target.value)}>
-                <option value="">All reviews</option>
-                <option value="complete">Complete</option>
-                <option value="incomplete">Incomplete</option>
-              </select>
-            </label>
+            {!myReviews && (
+              <label>
+                Review completion
+                <select value={f.completion} onChange={(e) => set('completion', e.target.value)}>
+                  <option value="">All reviews</option>
+                  <option value="complete">Complete</option>
+                  <option value="incomplete">Incomplete</option>
+                </select>
+              </label>
+            )}
           </div>
         </details>
         <label className="sort-control">
@@ -337,7 +405,8 @@ export function ApplicationTable({
                   {!myReviews && (
                     <td>
                       {!row.original.unlocked &&
-                        row.original.reviewers.length < row.original.required && (
+                        row.original.stage === 'screening' &&
+                        row.original.openSlots > 0 && (
                           <label className="screening-select">
                             <input
                               type="checkbox"

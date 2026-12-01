@@ -60,8 +60,12 @@ test('a designated reviewer copies each published outcome to Bcc and loses acces
       return row.n;
     };
     const before = await outboxCount();
+    await reviewer.goto(`/workspace?org=${org}&cycle=${cycle}`);
+    await expect(reviewer.getByRole('link', { name: 'Decision emails' })).toHaveCount(0);
     await reviewer.goto(path);
     await expect(reviewer.getByRole('button', { name: 'Copy emails' })).toHaveCount(0);
+    await lead.goto('/');
+    await expect(lead.getByRole('heading', { name: /^Applications/ })).toBeVisible();
     await lead.goto(path);
     const permission = lead.getByRole('checkbox', { name: 'Allow email export for Alex Reviewer' });
     await permission.check();
@@ -128,6 +132,8 @@ test('a designated reviewer copies each published outcome to Bcc and loses acces
       reviewer.getByRole('alert').filter({ hasText: /access|unavailable/i }),
     ).toBeVisible();
     expect(await outboxCount()).toBe(before);
+    await reviewer.reload();
+    await expect(reviewer.getByRole('heading', { name: 'Access unavailable' })).toBeVisible();
   } finally {
     await Promise.all([reviewerContext.close(), sql.end()]);
   }

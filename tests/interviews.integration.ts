@@ -53,15 +53,22 @@ export async function testInterviews(
     ok(
       await lead.client.from('application_workflow').select('*').eq('application_id', app).single(),
     );
-  const queue = async (actor: Session, mine = false) =>
+  const queue = async (actor: Session, mine = false, completion = '') =>
     ok(
       await actor.client.rpc('staff_queue', {
         p_org_id: org,
         p_cycle_id: cycle,
         p_my_reviews: mine,
+        p_filters: { completion },
       }),
     ) as {
-      rows: { completed: number; required: number; stage: string; myOpenInterview: boolean }[];
+      rows: {
+        completed: number;
+        required: number;
+        stage: string;
+        myOpenInterview: boolean;
+        interviewStatus: string | null;
+      }[];
       continueId: string | null;
     };
 
@@ -229,6 +236,18 @@ export async function testInterviews(
     },
   );
   assert.equal(myQueue.continueId, app);
+  assert.equal((await queue(interviewer, true, 'incomplete')).rows.length, 1);
+  assert.equal((await queue(interviewer, true, 'complete')).rows.length, 0);
+  assert.equal((await queue(lead)).rows[0].interviewStatus, 'assigned');
+  assert.equal(ok(await interviewer.client.rpc('next_review_cycle', { p_org_id: org })), cycle);
+  const openRooms = async (actor: Session) => ok(await actor.client.rpc('own_open_interviews'));
+  assert.deepEqual(
+    (await openRooms(applicant)).find((row) => row.application_id === app),
+    { application_id: app },
+  );
+  for (const actor of [lead, interviewer, outsider]) {
+    assert.ok(!(await openRooms(actor)).some((row) => row.application_id === app));
+  }
   await assert.rejects(
     sql`update public.interview_rubrics set definition='[]' where cycle_id=${cycle}`,
     /frozen/,
@@ -268,6 +287,8 @@ export async function testInterviews(
   assert.ok((await close(first, original, 'recused')).error);
   assert.ok((await close(interviewer, original, 'revoked')).error);
   ok(await close(interviewer, original, 'recused'));
+  assert.ok(!(await openRooms(applicant)).some((row) => row.application_id === app));
+  assert.equal((await queue(lead)).rows[0].interviewStatus, 'unassigned');
   assert.ok((await savePrompts(interviewer, original, 4)).error);
   assert.ok((await saveNotes(interviewer, original, 3, 4)).error);
   assert.equal((await queue(interviewer, true)).rows.length, 0);
@@ -371,6 +392,8 @@ export async function testInterviews(
   assert.equal(ok(await evaluation(interviewer, final))[0].status, 'submitted');
   assert.deepEqual(ok(await evaluation(interviewer, original)), []);
   assert.ok((await decisionReady(first)).error);
+  assert.equal((await queue(lead)).rows[0].interviewStatus, 'submitted');
+  assert.ok(!(await openRooms(applicant)).some((row) => row.application_id === app));
   assert.equal((await decisionReady(lead)).error, null);
   assert.equal((await decisionReady(lead)).error, null);
   assert.deepEqual(await workflow(), { ...frozen, stage: 'decision_ready' });

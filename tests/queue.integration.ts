@@ -55,17 +55,26 @@ export async function testStaffQueue(
     }[]
   >`
     select sum(assignment_count)::integer as assignments,
-      (count(*) filter (where assigned < 2))::integer as unassigned,
-      (count(*) filter (where assigned = 2 and completed < 2))::integer as awaiting
+      (count(*) filter (where stage = 'screening' and assigned < 2))::integer as unassigned,
+      (count(*) filter (where stage = 'screening' and assigned = 2 and completed < 2))::integer as awaiting
     from (
-      select a.id, count(r.id) as assignment_count,
+      select a.id, w.stage, count(r.id) as assignment_count,
         count(*) filter (where r.state = 'active' or r.completed_at is not null) as assigned,
         count(r.completed_at) as completed
-      from public.applications a left join public.review_assignments r on r.application_id = a.id
-      where a.cycle_id = ${cycle} group by a.id
+      from public.applications a join public.application_workflow w on w.application_id = a.id
+      left join public.review_assignments r on r.application_id = a.id
+      where a.cycle_id = ${cycle} group by a.id, w.stage
     ) progress`;
   assert.ok(assignments > 1000);
-  assert.deepEqual(first.views, { all: size, unassigned, awaiting, ready: 0, pending: 1 });
+  assert.deepEqual(first.views, {
+    all: size,
+    unassigned,
+    awaiting,
+    ready: 0,
+    interview: 0,
+    pending: 1,
+    published: 0,
+  });
   assert.equal(first.staff.length, 2);
 
   const needle = await read(lead, {
@@ -78,6 +87,7 @@ export async function testStaffQueue(
   });
   assert.equal(completed.filtered, 1);
   assert.equal(completed.rows[0].completed, 1);
+  assert.equal(completed.rows[0].openSlots, 0);
   assert.deepEqual(
     completed.rows[0].reviewers.map((r) => r.id),
     [id('reviewer:2')],
@@ -98,6 +108,13 @@ export async function testStaffQueue(
   const mine = await read(reviewer, { p_filters: { sort: 'name' }, p_page: 21 });
   assert.equal(mine.total, 1050);
   assert.equal(mine.myCompleted, 524);
+  const personalDone = await read(reviewer, { p_filters: { completion: 'complete' } });
+  assert.equal(personalDone.filtered, mine.myCompleted);
+  assert.ok(personalDone.rows.every((r) => r.myCompleted && r.decisionStatus === null));
+  assert.equal(
+    (await read(reviewer, { p_filters: { completion: 'incomplete' } })).filtered,
+    mine.total - mine.myCompleted,
+  );
   assert.equal(mine.rows.length, 50);
   assert.equal(mine.rows.at(-1)?.name, 'Queue Applicant 1051 % Needle');
   assert.equal(mine.continueId, applications.find((r) => r.name === 'Queue Applicant 0001')?.id);
@@ -133,7 +150,8 @@ export async function testStaffQueue(
   for (const smallCycle of smallCycles) {
     const small = await read(lead, { p_cycle_id: smallCycle, p_page: 4 });
     assert.equal(small.total, 200);
-    assert.equal(small.views.unassigned, 200);
+    assert.equal(small.views.unassigned, 199);
+    assert.equal(small.views.pending, 1);
     assert.equal(small.rows.length, 50);
     assert.ok(
       small.rows.every(

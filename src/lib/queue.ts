@@ -16,6 +16,14 @@ export function reviewHref(id: string, org: string, cycle: string, from: string)
   return staffHref(`/review/${id}`, { org, cycle, from });
 }
 
+export function stageLabel(stage: string, published: boolean) {
+  if (published) return 'Published';
+  if (stage === 'decision_ready') return 'Decision ready';
+  if (stage === 'interview') return 'Interview';
+  if (stage === 'deliberation') return 'Screening complete';
+  return 'Screening';
+}
+
 export type Filters = {
   view: string;
   q: string;
@@ -43,6 +51,8 @@ export const views = [
   { id: 'all', label: 'All submitted' },
   { id: 'unassigned', label: 'Needs assignment' },
   { id: 'awaiting', label: 'Awaiting reviews' },
-  { id: 'ready', label: 'Ready to discuss' },
+  { id: 'ready', label: 'Screening complete' },
+  { id: 'interview', label: 'Interviews' },
   { id: 'pending', label: 'Decision pending' },
+  { id: 'published', label: 'Published' },
 ] as const;

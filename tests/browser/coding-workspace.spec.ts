@@ -87,7 +87,11 @@ test('applicant runs each offered language and the interviewer reviews the submi
     await reviewer.getByText('Add a coding question', { exact: true }).click();
     await reviewer.getByLabel('Question', { exact: true }).selectOption(question);
     await reviewer.getByRole('button', { name: 'Assign version 2' }).click();
-    await applicant.goto(`/applications/${coding}`);
+    await applicant.goto('/dashboard');
+    await expect(applicant.getByRole('link', { name: /Coding cycle/ })).toContainText(
+      'Interview open',
+    );
+    await expect(applicant.getByRole('link', { name: 'Team workspace' })).toHaveCount(0);
     await applicant.getByRole('link', { name: 'Enter interview room' }).click();
     await expect(
       applicant.getByText('Waiting for your interviewer to release a question.'),

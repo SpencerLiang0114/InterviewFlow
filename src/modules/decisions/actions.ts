@@ -46,6 +46,7 @@ export async function saveDraftDecision(input: unknown) {
   });
   if (error) return failure(error);
   revalidatePath(`/review/${applicationId}`);
+  revalidatePath('/workspace');
   revalidatePath('/workspace/decisions');
   return { ok: true as const, revision: data.revision };
 }
@@ -85,6 +86,7 @@ export async function publishDecisionSelection(
     return operationalFailure(context, null);
   }
   revalidatePath('/workspace/decisions');
+  revalidatePath('/workspace');
   revalidatePath('/dashboard');
   revalidatePath('/applications/[id]', 'page');
   revalidatePath('/review/[id]', 'page');

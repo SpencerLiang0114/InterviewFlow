@@ -27,7 +27,7 @@ The Fieldwork Collective demo has two recruitment cycles, [Fall 2026](http://127
 
 `pnpm local:env` generates the ignored `.env.local` and `.env.worker.local` files from the local Supabase stack. Next.js uses the Supabase publishable key and the caller’s session for application data. Server-only credentials protect résumé storage, OTP rate counters, and the notification worker. Fixture tests and explicit administrator commands use `DATABASE_URL`.
 
-For later sessions, start Docker and run `pnpm db:start` and `pnpm dev`. Use `pnpm db:reset` only when you want to replace local data with demo fixtures.
+For later sessions, start Docker and run `pnpm db:start` and `pnpm dev`. After pulling schema changes, apply them to an existing local database with `pnpm exec supabase migration up`. Use `pnpm db:reset` only when you want to replace local data with demo fixtures.
 
 For coding interviews, run the C++20, Python 3, and Java judge as a Docker Compose service on the server. For local development you can also run `pnpm judge:start` in a second terminal. [Judge setup and verification](docs/coding-judge.md)
 
@@ -66,7 +66,7 @@ Owners and leads use **Cycles & profile** to maintain the team’s public profil
 
 After publication, the deadline can be extended. Closing a cycle stops new applications and submissions. Existing assignments can still be completed, and applicants retain access to saved drafts and submitted copies. Closed cycles can be archived. Archiving is terminal and retains cycle records.
 
-**Applications** and **My reviews** share the selected organization and cycle. The queue loads 50 rows at a time and counts all matches within the selected scope. Returning from an application restores the filters, sort order, and page.
+**Applications** and **My reviews** share the selected organization and cycle. Opening **My reviews** without a cycle selects one with unfinished assignments first. The queue loads 50 rows at a time and counts all matches within the selected scope. Its personal progress filter tracks the evaluator’s own work. Returning from an application restores the filters, sort order, and page. [Role responsibilities and recruitment handoffs](docs/PRODUCT.md)
 
 ### Staff access
 
@@ -86,7 +86,7 @@ The first interview assignment freezes the cycle’s interview rubric. An interv
 
 Owners and leads can draft Accepted, Waitlisted, or Rejected outcomes, with an optional subteam for Accepted. The internal rationale stays private. In **Decisions**, **Needs attention** shows drafts or applications with missing publication prerequisites. Reload the preview if a draft changes or an applicant withdraws before confirmation.
 
-To correct a published decision or promote a waitlisted applicant, update the draft and publish a new version. The existing outcome remains visible until the correction is published. Each publication records an audit event and queues a notification. Withdrawal preserves the submitted copy and any published result.
+Publishing moves the application from **Decision pending** to **Published** in the team queue. To correct a decision or promote a waitlisted applicant, update the draft. The application returns to **Decision pending**, and the applicant sees the existing outcome until the lead publishes the new version. Each publication records an audit event and queues a notification. Withdrawal preserves the submitted copy and any published result.
 
 ## Private résumés
 

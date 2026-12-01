@@ -31,10 +31,13 @@ export function WorkspaceShell({
   role: string;
   tab: string;
   orgId: string;
-  organizations: { id: string; name: string; role: string }[];
+  organizations: { id: string; name: string; role: string; exportCycles: string[] }[];
   cycleId?: string;
 }) {
   const scope = { org: orgId, cycle: cycleId };
+  const canExport =
+    role !== 'reviewer' ||
+    (cycleId && organizations.find((o) => o.id === orgId)?.exportCycles.includes(cycleId));
   return (
     <div className="workspace-shell">
       <aside className="global-sidebar">
@@ -95,13 +98,15 @@ export function WorkspaceShell({
               Activity
             </Link>
           )}
-          <Link
-            aria-current={tab === 'decision-emails' ? 'page' : undefined}
-            href={staffHref('/workspace/decision-emails', scope)}
-          >
-            <Mail size={18} />
-            Decision emails
-          </Link>
+          {canExport && (
+            <Link
+              aria-current={tab === 'decision-emails' ? 'page' : undefined}
+              href={staffHref('/workspace/decision-emails', scope)}
+            >
+              <Mail size={18} />
+              Decision emails
+            </Link>
+          )}
           <Link
             aria-current={tab === 'reviews' ? 'page' : undefined}
             href={staffHref('/workspace', { ...scope, tab: 'reviews' })}
@@ -181,7 +186,11 @@ export function WorkspaceShell({
                       tab === 'activity') &&
                       organization.role !== 'reviewer'
                       ? `/workspace/${tab}`
-                      : tab === 'staff' || tab === 'questions' || tab === 'decision-emails'
+                      : tab === 'staff' ||
+                          tab === 'questions' ||
+                          (tab === 'decision-emails' &&
+                            (organization.role !== 'reviewer' ||
+                              organization.exportCycles.length > 0))
                         ? `/workspace/${tab}`
                         : '/workspace',
                     {

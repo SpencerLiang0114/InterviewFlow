@@ -21,7 +21,7 @@ import {
   type ReviewContent,
   type Subteam,
 } from '@/lib/domain';
-import { reviewHref, staffHref } from '@/lib/queue';
+import { reviewHref, staffHref, stageLabel } from '@/lib/queue';
 import { saveReview, loadReviewDraft } from '@/modules/reviews/actions';
 import { useAutosave } from '@/hooks/use-autosave';
 import { SaveStatus, Conflict } from '@/components/save-status';
@@ -100,13 +100,6 @@ export function ReviewWorkspace({
           <ClipboardCheck size={18} />
           <h2>{locked ? 'Submitted review' : 'Independent review'}</h2>
         </div>
-        {!canReview && (
-          <p className="muted small">
-            {data.interview?.own
-              ? 'No screening assignment.'
-              : 'You are not assigned to review this application.'}
-          </p>
-        )}
       </div>
       {canReview ? (
         <>
@@ -361,7 +354,7 @@ export function ReviewWorkspace({
       <nav className="focus-tabs" aria-label="Review sections">
         {[
           { id: 'application', label: 'Application', icon: FileText },
-          { id: 'review', label: 'My review', icon: ClipboardCheck },
+          ...(canReview ? [{ id: 'review', label: 'My review', icon: ClipboardCheck }] : []),
           { id: 'discussion', label: 'Discussion', icon: MessageSquare },
         ].map((t) => (
           <button
@@ -385,7 +378,9 @@ export function ReviewWorkspace({
           <div className="rail-heading">
             <h2>{isMyQueue ? 'My queue' : 'Applications'}</h2>
             <p>
-              {queue.myCompleted} of {queue.myAssigned} assigned reviews done
+              {isMyQueue
+                ? `Work submitted for ${queue.myCompleted} of ${queue.myAssigned} applications`
+                : `${queue.row.completed} of ${queue.row.required} screening reviews submitted`}
             </p>
           </div>
           <div className="rail-list">
@@ -403,13 +398,7 @@ export function ReviewWorkspace({
                 <span className="queue-meta">
                   {data.application.snapshot.subteams.find((s) => s.id === r.preference)?.name ??
                     r.preference}
-                  <span>
-                    {r.myAssignment
-                      ? r.myCompleted
-                        ? 'Submitted'
-                        : 'To review'
-                      : 'Unassigned to you'}
-                  </span>
+                  {isMyQueue && <span>{r.myCompleted ? 'Submitted' : 'To do'}</span>}
                 </span>
               </button>
             ))}
@@ -421,13 +410,7 @@ export function ReviewWorkspace({
         <div className="reading-column">
           <div className="document-topline">
             <span className="badge subtle">
-              {queue.row.stage === 'decision_ready'
-                ? 'Decision ready'
-                : queue.row.stage === 'interview'
-                  ? 'Interview'
-                  : queue.row.stage === 'deliberation'
-                    ? 'Ready to discuss'
-                    : 'Screening'}
+              {stageLabel(queue.row.stage, queue.row.decisionStatus === 'published')}
             </span>
             <span>Submitted {formatDate(data.application.submittedAt, timezone)}</span>
           </div>
@@ -438,7 +421,7 @@ export function ReviewWorkspace({
             snapshot={data.application.snapshot}
             applicationId={data.application.id}
           />
-          {data.screening && !data.unlockedAt && (
+          {data.screening && !data.unlockedAt && queue.row.stage === 'screening' && (
             <section className="screening-management" aria-labelledby="manage-screening">
               <h2 id="manage-screening">Manage screening assignments</h2>
               <p role="status">
@@ -485,17 +468,23 @@ export function ReviewWorkspace({
             <DraftDecision
               applicationId={data.application.id}
               draft={data.decision}
+              published={queue.row.decisionStatus === 'published'}
               subteams={data.cycle.subteams as unknown as Subteam[]}
-              previewHref={staffHref('/workspace/decisions', {
-                org: data.org.id,
-                cycle: data.cycle.id,
-              })}
+              previewHref={
+                staffHref('/workspace/decisions', {
+                  org: data.org.id,
+                  cycle: data.cycle.id,
+                }) +
+                (data.decision || queue.row.stage === 'decision_ready'
+                  ? '#decision-' + data.application.id
+                  : '')
+              }
             />
           )}
           {activity}
           <div className="discussion-column">{discussion}</div>
         </div>
-        <div className="evaluation-column">{evaluation}</div>
+        {canReview && <div className="evaluation-column">{evaluation}</div>}
       </main>
     </div>
   );
