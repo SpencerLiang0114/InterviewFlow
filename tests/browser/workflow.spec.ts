@@ -17,6 +17,7 @@ import {
   draft,
   id,
   questions,
+  rubric,
   subteams,
   reviewerNames,
 } from '../../scripts/fixtures';
@@ -164,10 +165,13 @@ test('staff invitation survives email OTP and opens the invited reviewer workspa
   await expect(revokedRow.getByText('reviewer · Revoked')).toBeVisible();
 });
 async function fillReview(page: Page, note: string) {
-  for (const criterion of ['motivation', 'learning', 'collaboration']) {
-    await page.locator(`#level-${criterion}`).selectOption('3');
-    await page
-      .locator(`#note-${criterion}`)
+  for (const criterion of rubric) {
+    const group = page
+      .locator('.evaluation-panel')
+      .getByRole('group', { name: criterion.name, exact: true });
+    await group.getByLabel('Assessment').selectOption('3');
+    await group
+      .getByLabel('Supporting evidence')
       .fill(`${note}: the applicant explains their contribution and what changed after feedback.`);
   }
   await page.getByLabel('Overall recommendation').selectOption('advance');
@@ -207,7 +211,18 @@ test('real email OTP application through screening, staff discussion, and interv
   await applicant.getByLabel('Major').fill('Information science');
   await applicant.getByRole('button', { name: 'Continue', exact: true }).click();
   await applicant.getByLabel('First preference').selectOption('build');
-  await applicant.getByRole('button', { name: 'Continue', exact: true }).click();
+  await applicant.getByRole('button', { name: 'Continue', exact: true }).press('Enter');
+  await expect(applicant.getByRole('heading', { name: 'Application answers' })).toBeFocused();
+  const errors = applicant.getByRole('alert').filter({ hasText: 'Please check these fields' });
+  await expect(errors).toHaveCount(0);
+  await applicant.getByRole('button', { name: 'Review application' }).press('Enter');
+  await expect(errors).toBeFocused();
+  await errors
+    .getByRole('button', { name: /Tell us about something you learned by making or trying/ })
+    .press('Enter');
+  await expect(
+    applicant.getByLabel('Tell us about something you learned by making or trying.'),
+  ).toBeFocused();
   await applicant
     .getByLabel('What would you like to work on with us?')
     .fill('I would like to build helpful tools with people who learn by trying.');

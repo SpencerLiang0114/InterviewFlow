@@ -21,10 +21,10 @@ export function ReviewCriterion({
   onChange: (value: Assessment) => void;
 }) {
   return (
-    <div className="criterion">
+    <div className="criterion" role="group" aria-labelledby={`${idPrefix}criterion-${c.id}`}>
       <div className="criterion-title">
         <span>{i + 1}</span>
-        <Heading>{c.name}</Heading>
+        <Heading id={`${idPrefix}criterion-${c.id}`}>{c.name}</Heading>
       </div>
       <details className="rating-guide">
         <summary>Rating guide</summary>
