@@ -36,7 +36,7 @@ For local Compose testing with Supabase CLI, use its Docker network and database
 
 ## Run in a local terminal
 
-After starting local Supabase and generating `.env.local` with `pnpm local:env`, pull the three runtime images once. An existing database needs the current migrations (`pnpm exec supabase migration up --local`). Keep `pnpm dev` running in the app terminal and start the worker in a second terminal.
+After starting local Supabase and generating `.env.local` with `pnpm local:env`, pull the three runtime images once. Apply pending migrations to an existing local database with `pnpm exec supabase migration up`. Keep the web app running in its terminal and start the worker in a second terminal.
 
 ```sh
 docker pull gcc:14.2.0@sha256:b99b86a28812b1e6453a231a947dc43d76fe192788a12f344a9b568bf9f5d24c

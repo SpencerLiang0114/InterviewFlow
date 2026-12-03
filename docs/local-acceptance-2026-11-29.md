@@ -1,6 +1,6 @@
 # Local pilot acceptance, November 29, 2026
 
-Tested the working tree based on `25629da` for [issue #21](https://github.com/SpencerLiang0114/InterviewFlow/issues/21), including the local split between demo and test seed data and the invitation and assignment changes described below. Manual screen-reader sign-off remains open.
+Tested the working tree based on `25629da` for [issue #21](https://github.com/SpencerLiang0114/InterviewFlow/issues/21), including the local split between demo and test seed data and the invitation and assignment changes described below. The [December 3 follow-up](local-acceptance-2026-12-03.md) records the completed screen-reader walkthrough.
 
 ## CI findings
 
