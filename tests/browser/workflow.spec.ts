@@ -1122,11 +1122,11 @@ test('connected M2 journey configures, invites, assigns, replaces, reviews and d
   await applicant.getByLabel('First preference').selectOption('studio');
   await applicant.getByRole('button', { name: 'Continue', exact: true }).click();
   expect(await applicant.locator('.answer-field > label').allTextContents()).toEqual([
-    'Describe a change you madeRequired',
-    'Project titleRequired',
-    'Preferred studio timeRequired',
-    'Techniques you triedRequired',
-    'Portfolio URLRequired',
+    'Describe a change you made Required',
+    'Project title Required',
+    'Preferred studio time Required',
+    'Techniques you tried Required',
+    'Portfolio URL Required',
   ]);
   await expect(applicant.getByLabel('Project title')).toHaveAttribute('id', projectField);
   await applicant.getByLabel('Project title').fill('Paper model');
