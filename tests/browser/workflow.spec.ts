@@ -681,6 +681,7 @@ test('owner previews and publishes a selected decision to the applicant portal',
     await expect(decision).toHaveCount(0);
     await ready.getByRole('button', { name: 'Confirm publication' }).click();
     await expect(ready.getByRole('status')).toHaveText('1 decision published.');
+    await expect(ready.getByRole('status')).toBeFocused();
     await expect(ready.getByText('applicant24@example.test')).toHaveCount(0);
     await expect(ready.getByText('applicant25@example.test')).toBeVisible();
     await expect(ready.getByText('applicant26@example.test')).toBeVisible();

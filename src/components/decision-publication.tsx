@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, type ReactNode } from 'react';
+import { useActionState, useEffect, useRef, type ReactNode } from 'react';
 import { publishDecisionSelection } from '@/modules/decisions/actions';
 import { Button } from '@/components/ui/button';
 
@@ -19,6 +19,10 @@ export function DecisionPublication({
     publishDecisionSelection.bind(null, cycleId),
     null,
   );
+  const feedback = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (result) feedback.current?.focus();
+  }, [result]);
   if (readyCount === 0 && !result) return null;
   return (
     <section className="cycle-section decision-preview" aria-label="Ready to publish">
@@ -38,14 +42,19 @@ export function DecisionPublication({
             </Button>
           </fieldset>
         )}
-        {result?.ok === false && (
-          <p className="error-text" role="alert">
-            {result.error} {result.conflict && <a href={reloadHref}>Reload preview</a>}
-          </p>
-        )}
-        <p role="status">
+        <p
+          ref={feedback}
+          tabIndex={-1}
+          role={result?.ok === false ? 'alert' : 'status'}
+          className={result?.ok === false ? 'error-text' : undefined}
+        >
           {result?.ok &&
             (result.count === 1 ? '1 decision published.' : `${result.count} decisions published.`)}
+          {result?.ok === false && (
+            <>
+              {result.error} {result.conflict && <a href={reloadHref}>Reload preview</a>}
+            </>
+          )}
         </p>
       </form>
     </section>
