@@ -4,6 +4,8 @@ InterviewFlow is a recruitment workspace for student teams. Applicants sign in w
 
 The app uses Next.js App Router, React, and TypeScript. Supabase provides PostgreSQL, row-level access policies, private file storage, and email one-time passwords (OTP).
 
+**[Deploy the local release](docs/local-deployment.md)** for the production build, coding judge, local email and upgrades. For active development, use the setup below.
+
 ## Architecture
 
 InterviewFlow runs as a modular monolith with two background workers. The Next.js app owns the browser-facing workflows. PostgreSQL enforces tenant access and queues receipts, invitations, and decision notices in the same transaction as the change that triggered them. The notification worker claims those events for delivery. The coding judge claims grading jobs and runs them in Docker.
@@ -29,7 +31,7 @@ The Fieldwork Collective demo has two recruitment cycles, [Fall 2026](http://127
 
 For later sessions, start Docker and run `pnpm db:start` and `pnpm dev`. After pulling schema changes, apply them to an existing local database with `pnpm exec supabase migration up`. Use `pnpm db:reset` only when you want to replace local data with demo fixtures.
 
-For coding interviews, run the C++20, Python 3, and Java judge as a Docker Compose service on the server. For local development you can also run `pnpm judge:start` in a second terminal. [Judge setup and verification](docs/coding-judge.md)
+For coding interviews, pull the pinned C++20, Python 3 and Java images and run `pnpm judge:start` in a second terminal, or use the local Docker Compose judge. [Judge setup and verification](docs/coding-judge.md)
 
 ## Local pilot roadmap
 
@@ -43,7 +45,7 @@ You can run a cycle from application and private PDF upload through screening, i
 - **Python and Java.** Applicants can choose C++20, Python 3, or Java on a question prepared for those languages, run examples, and submit a solution. The interviewer sees the language with the source and verdict. [#55](https://github.com/SpencerLiang0114/InterviewFlow/issues/55)
 - **Decision email lists.** Owners, leads, and designated reviewers can select Accepted, Waitlisted, or Rejected and copy the cycle’s matching addresses in one click for a Bcc email. Lists use each applicant’s latest published decision. [Email lists #48](https://github.com/SpencerLiang0114/InterviewFlow/issues/48)
 
-M4 ends with a full recruitment and accessibility check on localhost. Live mailbox verification, production deployment, and a hosted restore rehearsal are deferred to M5. Prior staging results are recorded in the release history. [Roadmap #22](https://github.com/SpencerLiang0114/InterviewFlow/issues/22) · [Local acceptance #21](https://github.com/SpencerLiang0114/InterviewFlow/issues/21) · [M5 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/4) · [Staging evidence](docs/PLAN.md#hosted-release-history-19)
+The local release passed the full recruitment workflow and an interactive screen-reader walkthrough on December 3. Live mailbox verification, hosted rollout and a hosted restore rehearsal are tracked separately in M5. [Local acceptance report](docs/local-acceptance-2026-12-03.md) · [Roadmap #22](https://github.com/SpencerLiang0114/InterviewFlow/issues/22) · [M5 milestone](https://github.com/SpencerLiang0114/InterviewFlow/milestone/4)
 
 ## Try the recruitment workflow
 

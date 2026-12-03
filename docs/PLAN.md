@@ -11,9 +11,9 @@ The local pilot includes the following workflows.
 - Staff can edit application and spoken questions in Markdown, preview the split, and save separate answer or note fields for each prompt. [#54](https://github.com/SpencerLiang0114/InterviewFlow/issues/54)
 - The coding room supports C++20, Python 3, and Java from question setup through example runs, offline kits, graded submissions, and review. [#55](https://github.com/SpencerLiang0114/InterviewFlow/issues/55)
 
-M4 sign-off requires a full local cycle and a documented manual screen-reader pass. [Local acceptance #21](https://github.com/SpencerLiang0114/InterviewFlow/issues/21) · [M4 issues](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3)
+M4 passed local acceptance on December 3, including the complete recruitment workflow, production build and an interactive Firefox/Orca walkthrough. [Acceptance report](local-acceptance-2026-12-03.md) · [Local deployment guide](local-deployment.md) · [M4 issues](https://github.com/SpencerLiang0114/InterviewFlow/milestone/3)
 
-M5 follows local acceptance. It covers live mailbox delivery, the remaining hosted staging and production work, and a database and private-file restore rehearsal. [M5 issues](https://github.com/SpencerLiang0114/InterviewFlow/milestone/4) · [Roadmap #22](https://github.com/SpencerLiang0114/InterviewFlow/issues/22)
+M5 is deferred to a future hosted rollout. It covers live mailbox delivery, hosted staging and production, and a database and private-file restore rehearsal. [M5 issues](https://github.com/SpencerLiang0114/InterviewFlow/milestone/4) · [Roadmap #22](https://github.com/SpencerLiang0114/InterviewFlow/issues/22)
 
 ## Milestone 1 — complete locally
 

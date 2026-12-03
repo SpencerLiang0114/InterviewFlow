@@ -69,7 +69,11 @@ export function ApplicationForm({
     reset,
     handleSubmit,
     formState: { errors },
-  } = useForm<ApplicationDraft>({ defaultValues: initial, resolver: zodResolver(schema) });
+  } = useForm<ApplicationDraft>({
+    defaultValues: initial,
+    resolver: zodResolver(schema),
+    shouldFocusError: false,
+  });
   const saver = useAutosave(initial, revision, (r, v) => saveApplication(id!, r, v), updatedAt);
   const { change } = saver;
   useEffect(() => {
@@ -175,17 +179,22 @@ export function ApplicationForm({
             <div className="error-summary" role="alert" ref={errorSummary} tabIndex={-1}>
               <strong>Please check these fields</strong>
               <ul>
-                {shownErrors.map((e, i) => (
-                  <li key={i}>
-                    <button
-                      type="button"
-                      className="text-button"
-                      onClick={() => goToField(e.path.join('.'))}
-                    >
-                      {e.message}
-                    </button>
-                  </li>
-                ))}
+                {shownErrors.map((issue, i) => {
+                  const question =
+                    issue.path[0] === 'answers' && questions.find((q) => q.id === issue.path[1]);
+                  return (
+                    <li key={i}>
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => goToField(issue.path.join('.'))}
+                      >
+                        {question && <MarkdownLabel links={false}>{question.label}</MarkdownLabel>}{' '}
+                        {issue.message}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -289,7 +298,7 @@ export function ApplicationForm({
                       id={`label-${q.id}`}
                       htmlFor={q.type === 'multi_select' ? undefined : `answers.${q.id}`}
                     >
-                      <MarkdownLabel>{q.label}</MarkdownLabel>
+                      <MarkdownLabel>{q.label}</MarkdownLabel>{' '}
                       <span className={q.required ? 'required' : 'muted'}>
                         {q.required ? 'Required' : 'Optional'}
                       </span>
@@ -433,7 +442,7 @@ export function ApplicationForm({
               </Button>
             )}
             {step < 2 ? (
-              <Button type="button" onClick={() => setStep(step + 1)}>
+              <Button key="continue" type="button" onClick={() => setStep(step + 1)}>
                 Continue
                 <ArrowRight size={16} />
               </Button>

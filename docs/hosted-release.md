@@ -1,6 +1,6 @@
 # Hosted release runbook
 
-Use this runbook for M5, after local pilot acceptance. For day-to-day development and the M4 pilot, start the app, Supabase, and Mailpit on localhost using the README. Prior staging deployment and smoke-test results are in the release history. [Run locally](../README.md#run-locally) · [Staging evidence](PLAN.md#hosted-release-history-19) · [M5 issues](https://github.com/SpencerLiang0114/InterviewFlow/milestone/4)
+Use this runbook for a future hosted rollout. For a release on one computer, follow the [local deployment guide](local-deployment.md). Prior staging results are in the [release history](PLAN.md#hosted-release-history-19).
 
 ## Environments and ownership
 
@@ -19,17 +19,18 @@ The release operator owns CI, target selection, the deployment record, and rollb
 2. Apply the migrations below. Verify `application-resumes` is private, its limit is 3 MiB, and its MIME allowlist is `application/pdf`. Set the app's server key and public credentials for this same project. [Résumé storage](resume-storage.md)
 3. Verify the Resend sending domain, separate SMTP and outbox sending keys, and use distinct senders for staging and production. Deploy and configure the signature-verified `resend-delivery` Edge Function using the [delivery runbook](notification-delivery.md#hosted-setup). Test and record one signed delivery update for each environment before accepting real recipients.
 4. Deploy the Node.js worker scripts from the same release SHA on a scheduler with durable storage. Use separate process credentials and environment files for staging and production. Use a dedicated `interviewflow_retention` login over verified TLS and a per-environment deletion ledger. [Retention runbook](retention.md#maintenance-setup)
-5. For coding interviews, apply the judge migration and start the persistent C++ worker on the judge host. Verify an applicant can run examples and submit against the same environment the web app uses. [Judge deployment](coding-judge.md#run-on-a-server)
+5. For coding interviews, apply all current migrations and start the persistent judge with its dedicated PostgreSQL login. Verify example runs and submissions in C++20, Python 3 and Java against the same environment the web app uses. [Judge deployment](coding-judge.md#run-on-a-server)
 
-| Runtime                        | Environment variables                                                                                                                  |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Next.js browser build          | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                                                                     |
-| Next.js server                 | `SUPABASE_RESUME_SECRET_KEY` in addition to the two public variables                                                                   |
-| Notification worker            | `OUTBOX_TRANSPORT=resend`, `OUTBOX_APP_ORIGIN`, `OUTBOX_SUPABASE_URL`, `OUTBOX_SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, `OUTBOX_FROM`   |
-| Retention runner               | `RETENTION_DATABASE_URL`, `RETENTION_SUPABASE_URL`, `RETENTION_STORAGE_SECRET_KEY`, `RETENTION_LEDGER_PATH`                            |
-| Orphan résumé sweep            | `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_RESUME_SECRET_KEY`, bound to the maintenance runtime's storage key                            |
-| Supabase Edge Function secrets | `RESEND_WEBHOOK_SECRET`, `RESEND_WEBHOOK_FROM`                                                                                         |
-| Operator shell only            | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` for migrations or `DATABASE_URL` for the one-off `pnpm bootstrap organization` command |
+| Runtime                        | Environment variables                                                                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Next.js browser build          | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                                                                   |
+| Next.js server                 | `SUPABASE_RESUME_SECRET_KEY` in addition to the two public variables                                                                 |
+| Coding judge                   | `JUDGE_DATABASE_URL` for the restricted judge login, `DOCKER_SOCKET_GID` for the dedicated host's socket                             |
+| Notification worker            | `OUTBOX_TRANSPORT=resend`, `OUTBOX_APP_ORIGIN`, `OUTBOX_SUPABASE_URL`, `OUTBOX_SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, `OUTBOX_FROM` |
+| Retention runner               | `RETENTION_DATABASE_URL`, `RETENTION_SUPABASE_URL`, `RETENTION_STORAGE_SECRET_KEY`, `RETENTION_LEDGER_PATH`                          |
+| Orphan résumé sweep            | `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_RESUME_SECRET_KEY`, bound to the maintenance runtime's storage key                          |
+| Supabase Edge Function secrets | `RESEND_WEBHOOK_SECRET`, `RESEND_WEBHOOK_FROM`                                                                                       |
+| Operator shell only            | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` for migrations or `DATABASE_URL` for organization bootstrap                          |
 
 Issue a separate Supabase server key for each runtime that uses one so it can be rotated independently. Supabase secret keys still carry `service_role` privileges. Store them in the relevant runtime's secret store. Keep the Resend API key domain-scoped and sending-only. Keep the database administrator credential in the operator secret store and the worker and maintenance secrets outside Vercel. The only `NEXT_PUBLIC_` values are the Supabase URL and publishable key.
 
@@ -59,16 +60,20 @@ Run each command from the deployed checkout with the frozen dependencies install
 
    ```sh
    vercel env ls --scope "$VERCEL_SCOPE" --project "$VERCEL_PROJECT" --environment production
-   vercel deploy --scope "$VERCEL_SCOPE" --project "$VERCEL_PROJECT" --prod \
-     --meta releaseSha="$(git rev-parse HEAD)"
+   DEPLOYMENT_URL=$(vercel deploy --scope "$VERCEL_SCOPE" --project "$VERCEL_PROJECT" --prod \
+     --skip-domain --meta releaseSha="$(git rev-parse HEAD)")
+   vercel inspect "$DEPLOYMENT_URL" --scope "$VERCEL_SCOPE"
    ```
+
+   Check the public guide and sign-in page on the candidate URL. After verifying the target and commit, run `vercel promote "$DEPLOYMENT_URL" --scope "$VERCEL_SCOPE"`. Use the promoted staging origin for OTP and email links. [Vercel staged deployment](https://vercel.com/docs/cli/deploying-from-cli)
 
 4. Resume jobs for the deployed SHA once the app and provider configuration are healthy. Confirm the first runs against the selected target. Perform the smoke checks below on staging and repeat a controlled login and operator health check on production before the pilot opens.
 
 ## Staging smoke and release evidence
 
-- **Real OTP and staff invitation.** Verify signup and returning-user OTP delivery to controlled inboxes. Bootstrap the verified owner with the administrator command, create a fictional cycle, and invite two controlled reviewer accounts. Open the email link, sign in, and redeem one invitation only once.
+- **Real OTP and staff invitation.** Verify signup and returning-user OTP delivery at `/sign-in` using controlled inboxes. With the target's `DATABASE_URL` injected into the operator shell, run `pnpm exec tsx scripts/bootstrap.ts organization "$TEAM_SLUG" "$TEAM_NAME" "$VERIFIED_OWNER_EMAIL"`. Create a fictional cycle and invite two controlled reviewer accounts. Open the email link, sign in, and redeem one invitation only once.
 - **Application and private PDF.** Submit a fictional application with a PDF. Follow the real receipt email. Verify the applicant and authorized staff can download the PDF with `Cache-Control: private, no-store`. Verify a signed-out browser, another applicant, and a reviewer after revocation cannot download it. Verify the bucket blocks direct anonymous access.
+- **Interview and communications.** Open the Interview Guide from the public cycle. Release a coding question, submit a solution, and check its language, source and verdict as the interviewer. After publication, have a designated reviewer copy each outcome’s Bcc list and compare it with the cycle’s latest published decisions.
 - **Decision and delivery.** Submit two immutable screening reviews, mark the application decision-ready, then draft and publish a decision. Verify the applicant reads only the published outcome and message from the real email link. Confirm acceptance and signed delivery for the receipt, invitation, and decision. [Delivery smoke matrix](notification-delivery.md#staging-verification)
 - **Limits and operations.** Verify provider and application rate limits using controlled sessions, confirm the rate-limit and maintenance jobs ran, and find a redacted diagnostic by correlation or event ID. [Rate-limit checks](rate-limits.md#verify-before-the-pilot)
 - **Environment and browser assets.** Check the staging and production Supabase project refs, app origins, senders, and job credentials against the inventory. Scan browser assets from the staged build with `node scripts/check-client-bundle.mjs <downloaded-static-assets>` and inject the staging `SUPABASE_RESUME_SECRET_KEY` through the operator secret store. CI uses the same check with its local build key. Inspect deployment configuration to verify that worker, migration, and maintenance credentials are absent from the Next.js environment.

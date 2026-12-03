@@ -19,11 +19,11 @@ export function MarkdownPrompt({ children }: { children: string }) {
   );
 }
 
-export function MarkdownLabel({ children }: { children: string }) {
+export function MarkdownLabel({ children, links = true }: { children: string; links?: boolean }) {
   return (
     <span className="markdown-label">
       <Markdown
-        allowedElements={['p', 'strong', 'em', 'code', 'a', 'del']}
+        allowedElements={['p', 'strong', 'em', 'code', 'del', ...(links ? ['a'] : [])]}
         unwrapDisallowed
         components={{
           p: ({ children }) => <span>{children}</span>,
